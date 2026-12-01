@@ -797,6 +797,17 @@ def main(argv) -> int:
             except Exception as e:  # noqa: BLE001 - 부가 자료라 실패해도 계속
                 collect_status.mark("야후 5분봉·60분봉", False, e)
                 annotate("warning", f"야후 분봉 받기 실패: {e}")
+        # 텔레그램 공개 채널 (시장 전반 흐름): 새 글
+        from core import collect_status, telegram
+        for ch, name in telegram.CHANNELS.items():
+            try:
+                got = telegram.sync(ch)
+                collect_status.mark(f"텔레그램 {name}", True)
+                if got:
+                    log.info("텔레그램 %s: 새 글 %d", name, got)
+            except Exception as e:  # noqa: BLE001 - 부가 자료라 실패해도 계속
+                collect_status.mark(f"텔레그램 {name}", False, e)
+                annotate("warning", f"텔레그램 {name} 받기 실패: {e}")
     except Exception as e:  # noqa: BLE001 - 수집이 실패해도 사이트와 기록은 저장
         failed = e
         log.exception("수집·분석 중 오류: %s", e)

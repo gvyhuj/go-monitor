@@ -1573,3 +1573,12 @@ dialog[open].disc-pop::backdrop { animation: mv-fade var(--dur) var(--ease); }
   .art-list button:hover { transform: none; }
   .mv-confetti { display: none; }
 }
+
+/* 시황 (텔레그램) */
+.mk-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 16px; }
+.mk-list { list-style: none; margin: 0; padding: 0; }
+.mk-item { display: grid; gap: 4px; padding: 12px 0; border-bottom: 1px solid var(--line); }
+.mk-item:last-child { border-bottom: 0; }
+.mk-item summary { cursor: pointer; }
+.mk-body { margin: 8px 0 0; line-height: 1.6; }
+.mk-item > a { justify-self: start; font-size: 13px; }
