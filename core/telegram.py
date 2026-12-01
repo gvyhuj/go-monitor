@@ -13,7 +13,7 @@ from datetime import datetime, timedelta, timezone
 
 from .db import connect
 
-CHANNELS = {"shStrategy": "신한 리서치 시황", "report_figure_by_offset": "리포트 갤러리"}
+CHANNELS = {"hedgecat0301": "키움 전략·시황 한지영", "report_figure_by_offset": "리포트 갤러리"}
 KST = timezone(timedelta(hours=9))
 
 
@@ -72,14 +72,20 @@ def sync(channel: str, pause: float = 1.0) -> int:
     return added
 
 
+def _in() -> str:
+    """지금 받는 채널만 보여 줌 (예전에 받던 채널 글은 기록에만 남음)"""
+    return ", ".join("?" * len(CHANNELS))
+
+
 def months() -> list[dict]:
     with connect() as conn:
         return [dict(r) for r in conn.execute(
-            "SELECT substr(ts, 1, 7) AS month, COUNT(*) AS n FROM telegram_posts GROUP BY month ORDER BY month DESC")]
+            f"SELECT substr(ts, 1, 7) AS month, COUNT(*) AS n FROM telegram_posts WHERE channel IN ({_in()}) "
+            "GROUP BY month ORDER BY month DESC", list(CHANNELS))]
 
 
 def month_posts(month: str) -> list[dict]:
     with connect() as conn:
         return [{**dict(r), "photo": bool(r["photo"]), "url": f"https://t.me/{r['channel']}/{r['id']}"} for r in conn.execute(
-            "SELECT channel, id, ts, text, file, photo FROM telegram_posts WHERE ts LIKE ? ORDER BY ts DESC, id DESC",
-            (month + "%",))]
+            f"SELECT channel, id, ts, text, file, photo FROM telegram_posts WHERE ts LIKE ? AND channel IN ({_in()}) "
+            "ORDER BY ts DESC, id DESC", (month + "%", *CHANNELS))]
