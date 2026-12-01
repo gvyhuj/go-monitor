@@ -35,9 +35,15 @@ def database(tmp_path, monkeypatch):
     db.init_db()
 
 
-def test_sync_new_and_backfill_to_first_post(database, monkeypatch):
-    # 채널 글 1~10, 한 쪽에 3개씩. 그림만 있는 글(5)은 저장하지 않음
-    posts = {i: (i, f"2026-11-{i:02d}T01:00:00+00:00", "" if i == 5 else f"글 {i}", "") for i in range(1, 11)}
+def test_sync_starts_today_then_only_new(database, monkeypatch):
+    # 채널 글 1~10, 한 쪽에 3개씩. 8~10이 오늘 글, 9는 그림만 (저장 안 함)
+    class Day(telegram.datetime):
+        @classmethod
+        def now(cls, tz=None):
+            return telegram.datetime(2026, 12, 1, 18, 0, tzinfo=tz)
+    monkeypatch.setattr(telegram, "datetime", Day)
+    posts = {i: (i, f"2026-11-{20 + i:02d}T01:00:00+00:00" if i < 8 else "2026-12-01T01:00:00+00:00",
+                 "" if i == 9 else f"글 {i}", "") for i in range(1, 11)}
     calls = []
 
     def fake_fetch(ch, before=None):
@@ -45,15 +51,13 @@ def test_sync_new_and_backfill_to_first_post(database, monkeypatch):
         top = (before or max(posts) + 1) - 1
         return telegram.parse(page(*[posts[i] for i in range(max(1, top - 2), top + 1)]), ch)
     monkeypatch.setattr(telegram, "fetch", fake_fetch)
-    first = telegram.sync("ch", backfill_pages=1, pause=0)
-    assert first == {"new": 3, "old": 2}                           # 첫 쪽 8~10 + 지난 글 한 쪽 5~7(5는 그림만)
-    posts[11] = (11, "2026-11-11T01:00:00+00:00", "글 11", "")
-    second = telegram.sync("ch", backfill_pages=5, pause=0)
-    assert second == {"new": 1, "old": 4}                          # 새 글 11 + 지난 글 1~4 끝까지
-    assert db.get_state("telegram:ch:backfilled")
-    with db.connect() as conn:
-        assert [r[0] for r in conn.execute("SELECT id FROM telegram_posts ORDER BY id")] == [1, 2, 3, 4, 6, 7, 8, 9, 10, 11]
+    assert telegram.sync("ch", pause=0) == 2                       # 오늘 글 8·10만 (지난 글은 받지 않음)
+    assert calls == [None]
+    for i in range(11, 16):                                        # 다음 실행 전까지 새 글 5개
+        posts[i] = (i, "2026-12-01T05:00:00+00:00", f"글 {i}", "")
     calls.clear()
-    assert telegram.sync("ch", pause=0) == {"new": 0, "old": 0}
-    assert calls == [None]                                         # 다 채운 뒤에는 첫 쪽만 봄
-    assert telegram.months() == [{"month": "2026-11", "n": 10}]
+    assert telegram.sync("ch", pause=0) == 5                       # 이미 받은 글(10)이 나올 때까지 쪽을 넘김
+    assert calls == [None, 13]
+    with db.connect() as conn:
+        assert [r[0] for r in conn.execute("SELECT id FROM telegram_posts ORDER BY id")] == [8, 10, 11, 12, 13, 14, 15]
+    assert telegram.months() == [{"month": "2026-12", "n": 7}]

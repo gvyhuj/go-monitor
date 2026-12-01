@@ -1,6 +1,6 @@
 """텔레그램 공개 채널 글 (시장 전반 흐름용): 공개 미리보기 t.me/s/<채널>에서 읽음. 로그인·열쇠 없음.
 
-새 글은 실행마다 받고, 지난 글은 실행마다 몇 쪽씩 거슬러 올라가 채널 첫 글까지 채움.
+처음 받은 날(오늘)의 글부터 쌓고, 그 뒤로는 실행마다 새 글만 받음 (지난 글은 받지 않음).
 글 본문과 파일 이름만 저장 (사진·PDF 내용은 원문 링크로).
 """
 from __future__ import annotations
@@ -11,11 +11,10 @@ import time
 import urllib.request
 from datetime import datetime, timedelta, timezone
 
-from .db import connect, get_state, set_state
+from .db import connect
 
 CHANNELS = {"shStrategy": "신한 리서치 시황", "report_figure_by_offset": "리포트 갤러리"}
 KST = timezone(timedelta(hours=9))
-BACKFILL_PAGES = 20          # 실행마다 지난 글 쪽 수 (한 쪽 약 20개)
 
 
 def _clean(x: str) -> str:
@@ -55,32 +54,22 @@ def _save(rows: list[dict]) -> int:
         return conn.total_changes - n
 
 
-def sync(channel: str, backfill_pages: int = BACKFILL_PAGES, pause: float = 1.0) -> dict:
-    """새 글(이미 받은 글이 나올 때까지)과 지난 글(이번 실행 몫만큼)을 받아 저장."""
+def sync(channel: str, pause: float = 1.0) -> int:
+    """새 글을 이미 받은 글이 나올 때까지 받아 저장. 처음에는 오늘(한국 시각) 글부터."""
     with connect() as conn:
-        lo, hi = conn.execute("SELECT MIN(id), MAX(id) FROM telegram_posts WHERE channel=?", (channel,)).fetchone()
+        hi = conn.execute("SELECT MAX(id) FROM telegram_posts WHERE channel=?", (channel,)).fetchone()[0]
+    today = datetime.now(KST).date().isoformat()
     added, before = 0, None
-    while True:                                   # 새 글
+    while True:
         rows = fetch(channel, before)
+        if hi is None:
+            rows = [r for r in rows if r["ts"][:10] >= today]
         added += _save(rows)
         if not rows or hi is None or min(r["id"] for r in rows) <= hi:
             break
         before = min(r["id"] for r in rows)
         time.sleep(pause)
-    if lo is None and rows:
-        lo = min(r["id"] for r in rows)
-    done_key = f"telegram:{channel}:backfilled"
-    old = 0
-    if lo and not get_state(done_key):            # 지난 글: 첫 글까지
-        for _ in range(backfill_pages):
-            time.sleep(pause)
-            rows = [r for r in fetch(channel, lo) if r["id"] < lo]
-            if not rows:
-                set_state(done_key, datetime.now(KST).isoformat(timespec="minutes"))
-                break
-            old += _save(rows)
-            lo = min(r["id"] for r in rows)
-    return {"new": added, "old": old}
+    return added
 
 
 def months() -> list[dict]:
