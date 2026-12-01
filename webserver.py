@@ -884,16 +884,6 @@ def api_share(_q):
     return share.status()
 
 
-def api_telegram(_q):
-    from core import telegram
-    return {"channels": telegram.CHANNELS, "months": telegram.months()}
-
-
-def api_telegram_month(_q, month):
-    from core import telegram
-    return {"month": month, "items": telegram.month_posts(month)}
-
-
 def api_cloud(_q):
     return cloud.status()
 
@@ -917,8 +907,6 @@ GET_ROUTES = [
     (re.compile(r"^/api/observatory/(ne-[a-f0-9]+)$"), api_observatory),
     (re.compile(r"^/api/share$"), api_share),
     (re.compile(r"^/api/cloud$"), api_cloud),
-    (re.compile(r"^/api/telegram$"), api_telegram),
-    (re.compile(r"^/api/telegram/(\d{4}-\d{2})$"), api_telegram_month),
 ]
 
 

@@ -315,9 +315,6 @@
       return { ...a, items: a.items.filter((x) => x.category !== "단순 언급").slice(0, +q.limit), summary: null };
     }
     if (p === "/api/disclosures") return kv("disclosures");
-    if (p === "/api/telegram") return kv("telegram");
-    m = p.match(/^\/api\/telegram\/(\d{4}-\d{2})$/);
-    if (m) return kv(`telegram:${m[1]}`);
     if (p === "/api/daily") return kv("daily");
     if (p === "/api/coarse") return kv("coarse").catch(() => ({ days: {} }));
     if (p === "/api/reactions") return kv("reactions");
@@ -3733,37 +3730,6 @@ async function observationExtras(host, eid) {
 
   // ---------------------------------------------------------------- router
   // ---------------------------------------------------------------- 수집 현황 (오른쪽 위 갱신 표시를 누르면)
-  // ---------------------------------------------------------------- 시황 (텔레그램 공개 채널, 시장 전반 흐름)
-  // 달마다 두 채널 글을 최신 순으로. 시황 글은 첫 줄을 제목으로 하고 나머지는 펼쳐 봄, 리포트 갤러리는 파일 이름(증권사_애널리스트_제목)
-  const mkState = { month: null, ch: "all" };
-  async function pageMarket() {
-    main.innerHTML = `<div class="wrap"><div class="page-head"><div><h1 class="page-title">시황</h1>
-      <p class="page-sub">텔레그램 공개 채널 글입니다. 그림·PDF는 원문에서 볼 수 있습니다.</p></div></div>
-      <div id="mk-out"><p class="loading">불러오는 중…</p></div></div>`;
-    let idx;
-    try { idx = await api("/api/telegram"); } catch (_) { idx = null; }
-    const out = $("#mk-out");
-    if (!idx || !idx.months || !idx.months.length) { out.innerHTML = `<div class="empty"><strong>아직 받은 글이 없습니다.</strong>다음 자동 수집부터 쌓입니다.</div>`; return; }
-    const months = idx.months.map((x) => x.month);
-    if (!months.includes(mkState.month)) mkState.month = months[0];
-    const d = await api(`/api/telegram/${mkState.month}`).catch(() => ({ items: [] }));
-    const items = d.items.filter((x) => mkState.ch === "all" || x.channel === mkState.ch);
-    const fileLine = (f) => f.replace(/\.pdf$/i, "").replace(/_/g, " ");
-    const when = (t) => `${t.slice(5, 10).replace("-", "/")} ${t.slice(11, 16)}`;
-    const item = (x) => {
-      const lines = (x.text || "").split("\n").filter(Boolean), head = x.text ? lines[0] : fileLine(x.file || ""), rest = x.text ? lines.slice(1).join("\n") : "";
-      return `<li class="mk-item"><span class="muted">${when(x.ts)} · ${esc(idx.channels[x.channel] || x.channel)}</span>
-        ${rest ? `<details><summary><b>${esc(head)}</b></summary><p class="mk-body">${esc(rest).replace(/\n/g, "<br>")}</p></details>` : `<b>${esc(head)}</b>`}
-        <a href="${esc(x.url)}" target="_blank" rel="noopener">원문 ↗</a></li>`;
-    };
-    out.innerHTML = `<div class="view-bar mk-bar"><div class="seg" role="tablist" aria-label="채널">${[["all", "전체"], ...Object.entries(idx.channels)].map(([v, t]) =>
-        `<button type="button" data-ch="${esc(v)}" aria-pressed="${mkState.ch === v}">${esc(t)}</button>`).join("")}</div>
-        <label class="art-dd">달 <select id="mk-month" aria-label="달">${idx.months.map((x) => `<option value="${x.month}" ${x.month === mkState.month ? "selected" : ""}>${x.month} (${x.n})</option>`).join("")}</select></label></div>
-      <section class="panel">${items.length ? `<ul class="mk-list">${items.map(item).join("")}</ul>` : `<p class="muted">이 달에는 글이 없습니다.</p>`}</section>`;
-    out.querySelectorAll("[data-ch]").forEach((b) => { b.onclick = () => { mkState.ch = b.dataset.ch; pageMarket(); }; });
-    $("#mk-month").onchange = (ev) => { mkState.month = ev.target.value; pageMarket(); };
-  }
-
   async function pageStatus() {
     main.innerHTML = `<div class="wrap"><div class="page-head"><div><h1 class="page-title">수집 현황</h1>
       <p class="page-sub">출처마다 마지막으로 받은 시각과 쌓인 양입니다. '확인 필요'는 실패가 이어진 채 장중 1시간·장 밖 6시간이 지난 것입니다.</p></div></div>
@@ -3924,7 +3890,6 @@ async function observationExtras(host, eid) {
     else if (page === "pivot") { document.title = "기사 대시보드 | 주가 모니터"; await pagePivot(); }
     else if (page === "react") { history.replaceState(null, "", parts[1] === "event" && parts[2] ? `#/pr/${parts[2]}` : "#/pr"); return route(); }   // 예전 뉴스 반응 주소 → 뉴스 목록
     else if (page === "method") { history.replaceState(null, "", "#/"); return route(); }      // README 탭은 없앰: 예전 주소는 주가 기록으로
-    else if (page === "market") { document.title = "시황 | 주가 모니터"; await pageMarket(); }
     else if (page === "status") { document.title = "수집 현황 | 주가 모니터"; await pageStatus(); }
     else if (page === "search") { document.title = "검색 | 주가 모니터"; await pageSearch(decodeURIComponent(parts.slice(1).join("/"))); }
     else { document.title = "주가 모니터"; await pageDashboard(); }

@@ -251,12 +251,6 @@ def refresh_items(now: datetime, log=None, history=None) -> list[tuple[str, str,
         keep(key, lambda d=d: ws.api_intraday({"date": d}), c is None or c["built_at"][:10] <= d)
 
     lap("지난 장중")
-    want.add("telegram")                                         # 텔레그램 시황: 달 목록 + 달마다 글 (가벼워서 매번)
-    tg = ws.api_telegram({})
-    keep("telegram", lambda: tg, True)
-    for m in tg["months"]:
-        want.add(f"telegram:{m['month']}")
-        keep(f"telegram:{m['month']}", lambda m=m["month"]: ws.api_telegram_month({}, m), True)
     want.add("daily")
     keep("daily", lambda: ws.api_daily({}), True)               # 달력용 일별 등락 (가벼워서 매번)
     want.add("coarse")
