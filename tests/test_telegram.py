@@ -51,6 +51,7 @@ def test_sync_starts_today_then_only_new(database, monkeypatch):
         top = (before or max(posts) + 1) - 1
         return telegram.parse(page(*[posts[i] for i in range(max(1, top - 2), top + 1)]), ch)
     monkeypatch.setattr(telegram, "fetch", fake_fetch)
+    monkeypatch.setattr(telegram, "CHANNELS", {"ch": "시험 채널"})
     assert telegram.sync("ch", pause=0) == 2                       # 오늘 글 8·10만 (지난 글은 받지 않음)
     assert calls == [None]
     for i in range(11, 16):                                        # 다음 실행 전까지 새 글 5개
@@ -61,3 +62,12 @@ def test_sync_starts_today_then_only_new(database, monkeypatch):
     with db.connect() as conn:
         assert [r[0] for r in conn.execute("SELECT id FROM telegram_posts ORDER BY id")] == [8, 10, 11, 12, 13, 14, 15]
     assert telegram.months() == [{"month": "2026-12", "n": 7}]
+
+
+def test_only_current_channels_shown(database, monkeypatch):
+    monkeypatch.setattr(telegram, "CHANNELS", {"new": "새 채널"})
+    with db.connect() as conn:
+        conn.executemany("INSERT INTO telegram_posts(channel, id, ts, text, file, photo) VALUES (?,?,?,?,?,?)",
+                         [("new", 1, "2026-12-01T09:00", "새 글", "", 0), ("old", 1, "2026-12-01T08:00", "예전 채널 글", "", 0)])
+    assert telegram.months() == [{"month": "2026-12", "n": 1}]
+    assert [p["channel"] for p in telegram.month_posts("2026-12")] == ["new"]
