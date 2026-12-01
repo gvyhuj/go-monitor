@@ -193,14 +193,6 @@ CREATE TABLE IF NOT EXISTS macro_news (
 );
 CREATE INDEX IF NOT EXISTS idx_macro_ts ON macro_news(ts);
 
--- 텔레그램 공개 채널 글 (시장 전반 흐름, core/telegram.py)
-CREATE TABLE IF NOT EXISTS telegram_posts (
-    channel TEXT NOT NULL, id INTEGER NOT NULL, ts TEXT NOT NULL,
-    text TEXT, file TEXT, photo INTEGER,
-    PRIMARY KEY(channel, id)
-);
-CREATE INDEX IF NOT EXISTS idx_telegram_ts ON telegram_posts(ts);
-
 -- 테마 (네이버 테마 분류)
 CREATE TABLE IF NOT EXISTS stock_themes (
     code TEXT NOT NULL, theme_no INTEGER NOT NULL, theme_name TEXT, reason TEXT, updated_at TEXT,
