@@ -75,7 +75,7 @@ async function main() {
       // One page: no separate 뉴스 반응 view; '회사 발표' articles are in 자사 보도자료.
       assert.deepEqual(await page.locator(".view-seg a").allInnerTexts(), ["목록", "대시보드"]);
       // README 탭 없음, 맨 아래 출처 문구·로그아웃 없음
-      assert.deepEqual(await page.locator(".tabs a").allInnerTexts(), ["주가 기록", "뉴스"]);
+      assert.deepEqual(await page.locator(".tabs a").allInnerTexts(), ["주가 기록", "뉴스", "시황"]);
       assert.equal((await page.locator("#foot").innerText()).trim(), "");
       assert.deepEqual((await list.evaluateAll((xs) => xs.map((x) => x.dataset.id))).sort(), ["2001", "2002", "2003"]);
       // 목록 숫자는 기본 +60분, 겹쳐 보기의 +30분을 누르면 목록도 +30분으로

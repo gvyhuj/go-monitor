@@ -110,6 +110,12 @@ def main(out: Path) -> None:
     db.set_state(f"after_days:{SYMBOL}", json.dumps({"2026-10-27": {"price": 12345, "volume": 5}}))
     # 실시간 중계 (주소·들어가는 값은 암호화된 상태 자료에만)
     db.set_state("relay:info", json.dumps({"url": "https://go-relay.test.workers.dev", "auth": "RELAY-AUTH", "ns": "ns", "fp": "x"}))
+    # 텔레그램 시황 (가상 글): 신한 시황 두 달, 리포트 갤러리 파일 하나
+    with db.connect() as conn:
+        conn.executemany("INSERT INTO telegram_posts(channel, id, ts, text, file, photo) VALUES (?,?,?,?,?,?)", [
+            ("shStrategy", 101, "2026-10-28T17:10", "검증 마감 시황 - 10월 28일\n『검증 지수 반등』\n코스닥 800.00 (+1.00%)", "", 0),
+            ("shStrategy", 90, "2026-09-30T17:10", "검증 9월 마감 시황\n9월 본문", "", 0),
+            ("report_figure_by_offset", 501, "2026-10-28T12:00", "", "검증증권_홍길동_방산_검증_리포트.pdf", 0)])
     items = sitebuild.refresh_items(datetime(2026, 10, 28, 18, 0))
     sitebuild.build(out, PASSWORD, SALT, items)
 

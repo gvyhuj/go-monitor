@@ -1,0 +1,59 @@
+from __future__ import annotations
+
+import pytest
+
+from core import db, telegram
+
+
+def page(*posts):
+    """t.me/s 미리보기 모양의 가상 페이지. posts: (id, UTC 시각, 글, 파일 이름)"""
+    out = ""
+    for pid, ts, text, file in posts:
+        out += f'<div class="tgme_widget_message_wrap"><div data-post="ch/{pid}">'
+        if text:
+            out += f'<div class="tgme_widget_message_text js-message_text" dir="auto">{text}</div>'
+        if file:
+            out += f'<div class="tgme_widget_message_document_title accent_color" dir="auto">{file}</div>'
+        if not text and not file:
+            out += '<a class="tgme_widget_message_photo_wrap"><i class="tgme_widget_message_photo"></i></a>'
+        out += f'<time datetime="{ts}"></time></div></div>'
+    return out
+
+
+def test_parse_text_file_and_kst():
+    rows = telegram.parse(page((7, "2026-12-01T08:12:00+00:00", "마감 시황<br/>『제목』 &amp; 본문", ""),
+                               (8, "2026-12-01T03:20:00+00:00", "", "증권사_이름_제목.pdf")), "ch")
+    assert rows[0]["id"] == 7 and rows[0]["ts"] == "2026-12-01T17:12"      # UTC → 한국 시각
+    assert rows[0]["text"] == "마감 시황\n『제목』 & 본문"
+    assert rows[1]["file"] == "증권사_이름_제목.pdf" and rows[1]["text"] == ""
+
+
+@pytest.fixture()
+def database(tmp_path, monkeypatch):
+    monkeypatch.setattr(db, "DATA_DIR", tmp_path)
+    monkeypatch.setattr(db, "DB_PATH", tmp_path / "monitor.db")
+    db.init_db()
+
+
+def test_sync_new_and_backfill_to_first_post(database, monkeypatch):
+    # 채널 글 1~10, 한 쪽에 3개씩. 그림만 있는 글(5)은 저장하지 않음
+    posts = {i: (i, f"2026-11-{i:02d}T01:00:00+00:00", "" if i == 5 else f"글 {i}", "") for i in range(1, 11)}
+    calls = []
+
+    def fake_fetch(ch, before=None):
+        calls.append(before)
+        top = (before or max(posts) + 1) - 1
+        return telegram.parse(page(*[posts[i] for i in range(max(1, top - 2), top + 1)]), ch)
+    monkeypatch.setattr(telegram, "fetch", fake_fetch)
+    first = telegram.sync("ch", backfill_pages=1, pause=0)
+    assert first == {"new": 3, "old": 2}                           # 첫 쪽 8~10 + 지난 글 한 쪽 5~7(5는 그림만)
+    posts[11] = (11, "2026-11-11T01:00:00+00:00", "글 11", "")
+    second = telegram.sync("ch", backfill_pages=5, pause=0)
+    assert second == {"new": 1, "old": 4}                          # 새 글 11 + 지난 글 1~4 끝까지
+    assert db.get_state("telegram:ch:backfilled")
+    with db.connect() as conn:
+        assert [r[0] for r in conn.execute("SELECT id FROM telegram_posts ORDER BY id")] == [1, 2, 3, 4, 6, 7, 8, 9, 10, 11]
+    calls.clear()
+    assert telegram.sync("ch", pause=0) == {"new": 0, "old": 0}
+    assert calls == [None]                                         # 다 채운 뒤에는 첫 쪽만 봄
+    assert telegram.months() == [{"month": "2026-11", "n": 10}]
