@@ -175,7 +175,7 @@ jobs:
     needs: monitor
     if: always() && github.event_name != 'issues'
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 30      # 14분 대기 + gh 호출 다시 시도(최대 약 7분)
     steps:
       - name: 다음 실행 예약
         env:
@@ -186,12 +186,14 @@ jobs:
           elif [ "$dow" -le 5 ] && [ "$now" -ge 0815 ] && [ "$now" -lt 0845 ]; then wait=60
           else wait=840; fi
           sleep $wait
-          others=$(gh run list -R "$GITHUB_REPOSITORY" --workflow monitor.yml --limit 20 --json databaseId,status \
-            --jq "[.[] | select(.status != \"completed\" and .databaseId != ${GITHUB_RUN_ID})] | length")
+          # gh 호출이 응답 없이 멈추면 작업 시간 제한에 걸려 다음 실행이 안 잡힘 (2026-12-04 04:03~09:16 멈춤) → 60초에 끊음
+          # 대기 중인 실행을 못 물어보면 그냥 예약 (겹쳐도 concurrency가 대기 중 실행을 하나로 줄임)
+          others=$(timeout 60 gh run list -R "$GITHUB_REPOSITORY" --workflow monitor.yml --limit 20 --json databaseId,status \
+            --jq "[.[] | select(.status != \"completed\" and .databaseId != ${GITHUB_RUN_ID})] | length") || others=0
           if [ "$others" = "0" ]; then
             # GitHub API가 잠깐 오류(HTTP 500 등)를 내면 다음 실행이 안 잡혀 감시가 멈춤 (2026-11-06 08:24) → 30·60·90초 뒤 다시 (최대 4번)
             for i in 1 2 3 4; do
-              if gh workflow run monitor.yml -R "$GITHUB_REPOSITORY" --ref main; then echo "다음 실행을 예약했습니다 (${wait}초 대기 후)."; break; fi
+              if timeout 60 gh workflow run monitor.yml -R "$GITHUB_REPOSITORY" --ref main; then echo "다음 실행을 예약했습니다 (${wait}초 대기 후)."; break; fi
               [ "$i" = 4 ] && exit 1
               sleep $((i * 30))
             done
