@@ -185,6 +185,8 @@ jobs:
           if [ "$dow" -le 5 ] && [ "$now" -ge 0845 ] && [ "$now" -lt 1600 ]; then wait=20
           elif [ "$dow" -le 5 ] && [ "$now" -ge 0815 ] && [ "$now" -lt 0845 ]; then wait=60
           else wait=840; fi
+          # 멈춤 감시 타이머(stall-timer.yml)를 새로 감음: 이 실행이 다음 실행을 못 잡아도 30분 뒤 다시 시작·알림
+          timeout 60 gh workflow run stall-timer.yml -R "$GITHUB_REPOSITORY" --ref main || echo "::warning::멈춤 감시 타이머를 시작하지 못했습니다."
           sleep $wait
           # gh 호출이 응답 없이 멈추면 작업 시간 제한에 걸려 다음 실행이 안 잡힘 (2026-12-04 04:03~09:16 멈춤) → 60초에 끊음
           # 대기 중인 실행을 못 물어보면 그냥 예약 (겹쳐도 concurrency가 대기 중 실행을 하나로 줄임)

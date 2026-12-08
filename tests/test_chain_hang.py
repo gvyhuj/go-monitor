@@ -68,4 +68,9 @@ def test_stuck_queued_run_does_not_block_next_run(tmp_path):
 
 
 def test_recent_queued_run_still_prevents_double_schedule(tmp_path):
-    assert _chain(tmp_path, [(1, "in_progress", 15), (2, "queued", 5)]) == ""
+    assert "workflow run monitor.yml" not in _chain(tmp_path, [(1, "in_progress", 15), (2, "queued", 5)])
+
+
+def test_chain_starts_stall_timer(tmp_path):
+    # 12/08: 'workflow_run'으로는 GitHub 기본 토큰이 예약한 실행이 끝나도 타이머가 안 생김 → 이어달리기가 타이머를 직접 시작
+    assert "workflow run stall-timer.yml" in _chain(tmp_path, [(1, "in_progress", 1), (2, "queued", 1)])
