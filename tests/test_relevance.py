@@ -106,3 +106,15 @@ def test_theme_roundup_titles_and_office_are_dropped(tmpdb):
     assert articles.classify(t, "", NAME)[0] == "단순 언급"
     assert relevance.blocked("현대경제신문", "https://www.finomy.com/news/articleView.html?idxno=1")
     assert articles._save("000", [_item("h1", f"{NAME} 공급계약", office="현대경제신문")], "naver") == 0
+
+
+def test_blogchart_is_blocked(tmpdb):
+    # 블로그 검색 순위 사이트(검색어 '그린광학 매출' 등)가 외부 기사로 들어옴 → 사용자가 수집에서 완전히 빼라고 함
+    url = "https://www.blogchart.co.kr/trend/%EA%B7%B8%EB%A6%B0%EA%B4%91%ED%95%99-%EB%A7%A4%EC%B6%9C"
+    assert relevance.blocked("", url)
+    assert relevance.blocked("blogchart.co.kr", "https://news.google.com/rss/articles/x")    # 매체 이름이 주소로 남은 때
+    with db.connect() as conn:
+        conn.execute("INSERT INTO articles(id, symbol, ts, office, title, url) VALUES ('bc', '000', '2026-12-08T10:00', "
+                     f"'blogchart.co.kr', 't', '{url}')")
+    assert relevance.purge_blocked("000") == 1
+    assert articles._save("000", [_item("b1", f"{NAME} 매출", url=url)], "naver") == 0
