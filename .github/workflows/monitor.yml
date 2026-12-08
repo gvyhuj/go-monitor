@@ -188,8 +188,9 @@ jobs:
           sleep $wait
           # gh 호출이 응답 없이 멈추면 작업 시간 제한에 걸려 다음 실행이 안 잡힘 (2026-12-04 04:03~09:16 멈춤) → 60초에 끊음
           # 대기 중인 실행을 못 물어보면 그냥 예약 (겹쳐도 concurrency가 대기 중 실행을 하나로 줄임)
-          others=$(timeout 60 gh run list -R "$GITHUB_REPOSITORY" --workflow monitor.yml --limit 20 --json databaseId,status \
-            --jq "[.[] | select(.status != \"completed\" and .databaseId != ${GITHUB_RUN_ID})] | length") || others=0
+          # 1시간 넘게 끝나지 않은 다른 실행은 (정상 실행은 길어야 약 50분) GitHub에서 '대기 중'으로 굳은 것이라 무시 (2026-12-08 01:24 KST 예약분이 굳어 05:55부터 멈춤)
+          others=$(timeout 60 gh run list -R "$GITHUB_REPOSITORY" --workflow monitor.yml --limit 20 --json databaseId,status,createdAt \
+            --jq "[.[] | select(.status != \"completed\" and .databaseId != ${GITHUB_RUN_ID} and (.createdAt | fromdateiso8601) > now - 3600)] | length") || others=0
           if [ "$others" = "0" ]; then
             # GitHub API가 잠깐 오류(HTTP 500 등)를 내면 다음 실행이 안 잡혀 감시가 멈춤 (2026-11-06 08:24) → 30·60·90초 뒤 다시 (최대 4번)
             for i in 1 2 3 4; do

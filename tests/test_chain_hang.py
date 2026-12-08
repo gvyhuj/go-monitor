@@ -30,3 +30,42 @@ def test_hung_gh_still_schedules_next_run(tmp_path):
     r = subprocess.run(["bash", "-e", "-o", "pipefail", "-c", script], env=env, capture_output=True, text=True, timeout=30)
     assert r.returncode == 0, r.stdout + r.stderr
     assert "workflow run monitor.yml" in calls.read_text()
+
+
+# run list는 실제 jq로 --jq 식을 적용해 돌려줌 (RUNS에 든 실행 목록)
+FAKE_GH_JQ = """#!/bin/bash
+case "$*" in
+  *"run list"*)
+    while [ $# -gt 0 ]; do [ "$1" = "--jq" ] && { echo "$RUNS" | jq "$2"; exit; }; shift; done ;;
+  *"workflow run"*) echo "$*" >> "$CALLS" ;;
+esac
+"""
+
+
+def _chain(tmp_path, runs):
+    from datetime import datetime, timedelta, timezone
+    text = Path(".github/workflows/monitor.yml").read_text(encoding="utf-8")
+    script = textwrap.dedent(text.split("      - name: 다음 실행 예약\n", 1)[1].split("        run: |\n", 1)[1])
+    for name, body in {"gh": FAKE_GH_JQ, "sleep": "#!/bin/bash\n"}.items():
+        f = tmp_path / name
+        f.write_text(body)
+        f.chmod(0o755)
+    ago = lambda m: (datetime.now(timezone.utc) - timedelta(minutes=m)).strftime("%Y-%m-%dT%H:%M:%SZ")
+    import json
+    data = json.dumps([{"databaseId": i, "status": s, "createdAt": ago(m)} for i, s, m in runs])
+    calls = tmp_path / "calls"
+    env = {**os.environ, "PATH": f"{tmp_path}:{os.environ['PATH']}", "CALLS": str(calls),
+           "GITHUB_REPOSITORY": "o/r", "GITHUB_RUN_ID": "1", "RUNS": data}
+    r = subprocess.run(["bash", "-e", "-o", "pipefail", "-c", script], env=env, capture_output=True, text=True, timeout=30)
+    assert r.returncode == 0, r.stdout + r.stderr
+    return calls.read_text() if calls.exists() else ""
+
+
+def test_stuck_queued_run_does_not_block_next_run(tmp_path):
+    # 2026-12-08: 19:24 UTC에 예약한 실행이 GitHub에서 '대기 중'으로 굳어(작업이 안 만들어짐) 다음 실행들이
+    # "다른 실행이 이미 대기 중"이라며 예약하지 않아 05:55 KST부터 감시가 멈춤 → 오래된 대기 실행은 무시
+    assert "workflow run monitor.yml" in _chain(tmp_path, [(1, "in_progress", 15), (2, "queued", 300)])
+
+
+def test_recent_queued_run_still_prevents_double_schedule(tmp_path):
+    assert _chain(tmp_path, [(1, "in_progress", 15), (2, "queued", 5)]) == ""
