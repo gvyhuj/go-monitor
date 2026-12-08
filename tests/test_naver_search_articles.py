@@ -201,3 +201,16 @@ def test_merge_same_article_into_two_stories_keeps_both(tmpdb, monkeypatch):
     with db.connect() as conn:
         st = dict(conn.execute("SELECT id, story FROM articles").fetchall())
     assert len({st["a"], st["b"], st["c"]}) == 3
+
+
+def test_blogchart_is_not_kept_in_issue_news(tmpdb):
+    # 사용자 요청: 블로그차트(blogchart.co.kr)는 이슈 기사(macro_news)에서도 완전 제외 (다른 막은 매체는 이슈 기사에 그대로)
+    url = "https://www.blogchart.co.kr/trend/x"
+    with db.connect() as conn:
+        conn.execute("INSERT INTO macro_news(id, ts, office, title, body, url, topics, first_seen) "
+                     "VALUES ('old', '2026-12-08T10:00', 'blogchart.co.kr', '방산주', '', ?, '', '')", (url,))
+    n = newssearch._save([_hit("b1", "방산주 순위", "", url, "blogchart.co.kr"),
+                          _hit("p1", "방산주 강세", "", "https://www.pinpointnews.co.kr/x", "핀포인트뉴스")])
+    assert n == 1
+    with db.connect() as conn:
+        assert [r[0] for r in conn.execute("SELECT id FROM macro_news")] == ["p1"]
