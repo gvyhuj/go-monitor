@@ -1,0 +1,45 @@
+# 멈춤 감시 타이머 (주가 감시의 이어달리기가 끊길 때 대비)
+# - '주가 감시' 실행이 끝날 때마다 30분 타이머를 새로 시작하고, 앞 타이머는 취소 (항상 하나만 살아 있음)
+# - 30분 동안 다음 실행이 끝나지 않았고 지금 실행 중인 것도 없으면 → 다시 시작하고 알림 이슈(메일)를 남김
+#   (2026-12-04 예약 단계가 시간 제한에 걸려, 12-08 예약한 실행이 '대기 중'으로 굳어 몇 시간씩 멈춤)
+# - GitHub이 주는 기본 권한만 씀. 수집·사이트·중계는 건드리지 않음
+
+name: 멈춤 감시 타이머
+
+on:
+  workflow_run:
+    workflows: ["주가 감시"]
+    types: [completed]
+
+concurrency:
+  group: stall-timer
+  cancel-in-progress: true
+
+permissions:
+  actions: write      # 멈춘 '주가 감시'를 다시 시작
+  issues: write       # 알림 이슈
+
+jobs:
+  timer:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    env:
+      GH_TOKEN: ${{ github.token }}
+      OWNER: ${{ github.repository_owner }}
+    steps:
+      - name: 30분 기다린 뒤 실행 중인 '주가 감시'가 없으면 다시 시작하고 알림
+        run: |
+          sleep 1800
+          running=$(timeout 60 gh run list -R "$GITHUB_REPOSITORY" --workflow monitor.yml --limit 20 --json status \
+            --jq '[.[] | select(.status == "in_progress")] | length') || running=0
+          if [ "$running" != "0" ]; then echo "실행 중인 '주가 감시'가 있어 그대로 둡니다."; exit 0; fi
+          ok=1
+          timeout 60 gh workflow run monitor.yml -R "$GITHUB_REPOSITORY" --ref main || ok=0
+          when=$(TZ=Asia/Seoul date +"%m/%d %H:%M")
+          if [ "$ok" = 1 ]; then result="다시 시작했습니다."; else result="다시 시작하지 못했습니다. Actions 탭에서 확인해 주세요."; fi
+          num=$(timeout 60 gh api repos/$GITHUB_REPOSITORY/issues -f title="[멈춤] 주가 감시가 30분 넘게 멈춤 ($when)" \
+            -f body="@$OWNER 주가 감시가 30분 넘게 새로 끝난 실행이 없어 $result
+
+          _자동 알림입니다. 이 글은 알림용이라 바로 닫힙니다._" --jq .number)
+          timeout 60 gh api repos/$GITHUB_REPOSITORY/issues/$num -X PATCH -f state=closed >/dev/null || true
+          [ "$ok" = 1 ]
