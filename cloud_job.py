@@ -105,7 +105,9 @@ def apply_inbox(item: dict, log):
         elif t in ("hide", "show"):             # 한 건(id) 또는 여러 건(ids, 소식 목록 '여러 개 고르기')
             ids = [str(x) for x in (item.get("ids") or [item.get("id")]) if x]
             for aid in ids:
-                conn.execute("UPDATE articles SET hidden=? WHERE id=? OR story=?", (1 if t == "hide" else 0, aid, aid))
+                # 목록 대표와 묶음 번호가 다른 기사일 수 있어(같은 시각 같은 매체로 두 번 들어온 기사) 그 기사의 묶음 전체를
+                conn.execute("UPDATE articles SET hidden=? WHERE id=? OR story=? OR story=(SELECT story FROM articles WHERE id=?)",
+                             (1 if t == "hide" else 0, aid, aid, aid))
             log.info("사이트에서 기사 %s: %s", "빼기" if t == "hide" else "다시 표시", ", ".join(ids))
         elif t == "event_delete":               # 직접 기록한 구간(요청)만 지움 + 그 구간에 붙인 장중 원인도 함께
             eid = int(item.get("id") or 0)
