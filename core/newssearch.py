@@ -255,12 +255,17 @@ def search(query: str, start: int = 1, display: int = 100) -> list[dict]:
     return out
 
 
+BLOCKED = "blogchart.co.kr"      # 블로그 검색어 순위 사이트, 기사가 아님 (사용자 요청. 회사 뉴스는 relevance.BLOCKED_OFFICES)
+
+
 def _save(items: list[dict]) -> int:
     from .macro import topics_of
+    items = [i for i in items if BLOCKED not in (i["url"] + " " + i["office"]).lower()]
     if not items:
         return 0
     now = datetime.now().isoformat(timespec="minutes")
     with connect() as conn:
+        conn.execute("DELETE FROM macro_news WHERE url LIKE ? OR office LIKE ?", (f"%{BLOCKED}%", f"%{BLOCKED}%"))   # 전에 받은 것
         before = conn.total_changes
         conn.executemany(
             "INSERT OR IGNORE INTO macro_news(id, ts, office, title, body, url, topics, first_seen) VALUES (?,?,?,?,?,?,?,?)",

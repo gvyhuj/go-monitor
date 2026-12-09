@@ -118,3 +118,15 @@ def test_blogchart_is_blocked(tmpdb):
                      f"'blogchart.co.kr', 't', '{url}')")
     assert relevance.purge_blocked("000") == 1
     assert articles._save("000", [_item("b1", f"{NAME} 매출", url=url)], "naver") == 0
+
+
+def test_user_dropped_titles_2026_12_09(tmpdb):
+    # 사이트에서 삭제해도 남은 두 기사 (사용자가 지워 달라고 함): 다른 매체·다른 번호로 다시 들어와도 지움
+    titles = ["제63회 무역의 날 충북 기념식 개최", "충북 수출 일등공신 한자리에…71개사 '수출의 탑'"]
+    with db.connect() as conn:
+        for i, (t, o) in enumerate(zip(titles, ["충청일보", "동양일보"])):
+            conn.execute("INSERT INTO articles(id, symbol, ts, office, title, url) VALUES (?, '000', '2026-12-09T18:04', ?, ?, '')",
+                         (f"d{i}", o, t))
+    assert relevance.purge_blocked("000") == 2
+    with db.connect() as conn:
+        assert conn.execute("SELECT COUNT(*) FROM articles").fetchone()[0] == 0
