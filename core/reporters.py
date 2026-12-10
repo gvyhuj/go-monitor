@@ -41,6 +41,7 @@ AUTHOR_RAW = [
     re.compile(r'<meta[^>]+(?:name|property)="dd:author"[^>]*content="([^"]{1,60})"'),
     re.compile(r'class="reporter_name"[^>]*>(?:\s*<[^>]+>)*\s*([^<]{1,60})<'),
     re.compile(r'class="show-for-sr">기자명</span>\s*(?:</i>\s*)?([^<]{1,60})<'),    # 와이드경제·디지털투데이 같은 모양
+    re.compile(r'id="customByline"[^>]*>(?:\s*<a[^>]*>[^<]*</a>)?\s*([^<]{1,60})<'),   # 파이낸셜뉴스: [이메일] 문영진기자
 ]
 
 
