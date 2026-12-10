@@ -329,3 +329,11 @@ def test_diagnose_saves_name_when_page_now_reads(tmp_path, monkeypatch):
     assert reporters.diagnose("X", fetch=lambda u: page) == {"가매체": {"지금은 읽힘(저장함)": 1}}
     with db.connect() as conn:
         assert conn.execute("SELECT reporter FROM articles").fetchone()[0] == "홍길동"
+
+
+def test_fnnews_custom_byline():
+    # 파이낸셜뉴스 원문: 이메일(클라우드플레어로 가린 것)이 이름 앞, '문영진기자'처럼 붙여 씀. 네이버판에는 이름이 없음 (2026-12-10)
+    page = ('<meta property="article:author" content="파이낸셜뉴스"><p><span id="customByline"> '
+            '<a href="/cdn-cgi/l/email-protection" class="__cf_email__" data-cfemail="46">[email&#160;protected]</a> '
+            '문영진기자</span></p>')
+    assert reporters.parse(page, "파이낸셜뉴스") == "문영진"
