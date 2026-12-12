@@ -21,10 +21,12 @@ from .db import connect
 BLOCKED_OFFICES = {"핀포인트뉴스": "pinpointnews.co.kr",       # 매체 이름: 주소
                    "Investing.com 한국어": "kr.investing.com",    # 다른 매체 기사를 다시 싣기만 함 (원문도 접속 차단)
                    "현대경제신문": "finomy.com",                  # 테마주 등락 나열 기사만 냄 ('○○ 관련주, '웃음꽃' 종목·종목…')
-                   "블로그차트": "blogchart.co.kr"}               # 블로그 검색어 순위 사이트, 기사가 아님 (사용자 요청)
+                   "블로그차트": "blogchart.co.kr",               # 블로그 검색어 순위 사이트, 기사가 아님 (사용자 요청)
+                   "와이드경제": None}                            # 2026-12-12 사용자 요청 (주소를 몰라 이름으로만 막음)
 # 원문을 열 수 없어(접속 차단) 자동 판단이 안 되는 기사 중 사용자가 지우라고 한 것 (제목 일부)
 DROP_TITLES = ("스페이스X(SPCX) 보호예수 해제 충격파",
                "무역의 날 충북 기념식", "충북 수출 일등공신 한자리에")     # 2026-12-09 사이트에서 삭제해도 남아 사용자가 지우라고 함
+DROP_OFFICE_DAYS = (("매일경제TV", "2026-01-07"),)      # 2026-12-12 사용자가 지우라고 함 (공개 저장소라 제목 대신 매체·날짜)
 NOISE_CATEGORIES = ("단순 언급", "시황·특징주")
 MAX_NAME_COUNT = 2         # 원문 전체에 이름이 이만큼 이하이면 '이름만 언급'
 BATCH = 20                 # 실행 한 번에 여는 기사 수
@@ -37,7 +39,7 @@ def _norm(s: str) -> str:
 
 def blocked(office: str | None, url: str | None) -> bool:
     o, u = _norm(office), (url or "").lower()
-    return any(_norm(name) in o or host in u or host in o.lower() for name, host in BLOCKED_OFFICES.items())   # 매체 이름이 주소로 남은 때도
+    return any(_norm(name) in o or (host and (host in u or host in o.lower())) for name, host in BLOCKED_OFFICES.items())   # 매체 이름이 주소로 남은 때도
 
 
 def dropped_ids(conn) -> set[str]:
@@ -56,9 +58,10 @@ def purge_blocked(symbol: str) -> int:
     """막은 매체 기사, 지우라고 한 제목의 기사, 단순 언급·시황 기사를 지움. 지운 개수."""
     n = 0
     with connect() as conn:
-        rows = [dict(r) for r in conn.execute("SELECT id, symbol, url, office, title, category FROM articles WHERE symbol=?", (symbol,))]
+        rows = [dict(r) for r in conn.execute("SELECT id, symbol, ts, url, office, title, category FROM articles WHERE symbol=?", (symbol,))]
         for r in rows:
-            if blocked(r["office"], r["url"]) or any(t in (r["title"] or "") for t in DROP_TITLES):
+            if (blocked(r["office"], r["url"]) or any(t in (r["title"] or "") for t in DROP_TITLES)
+                    or any(_norm(o) == _norm(r["office"]) and (r["ts"] or "")[:10] == d for o, d in DROP_OFFICE_DAYS)):
                 drop(conn, r, "blocked")
                 n += 1
             elif r["category"] in NOISE_CATEGORIES:

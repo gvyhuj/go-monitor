@@ -109,8 +109,8 @@ def test_theme_roundup_titles_and_office_are_dropped(tmpdb):
 
 
 def test_blogchart_is_blocked(tmpdb):
-    # 블로그 검색 순위 사이트(검색어 '그린광학 매출' 등)가 외부 기사로 들어옴 → 사용자가 수집에서 완전히 빼라고 함
-    url = "https://www.blogchart.co.kr/trend/%EA%B7%B8%EB%A6%B0%EA%B4%91%ED%95%99-%EB%A7%A4%EC%B6%9C"
+    # 블로그 검색 순위 사이트(검색어 '회사 이름 매출' 등)가 외부 기사로 들어옴 → 사용자가 수집에서 완전히 빼라고 함
+    url = "https://www.blogchart.co.kr/trend/x-sales"
     assert relevance.blocked("", url)
     assert relevance.blocked("blogchart.co.kr", "https://news.google.com/rss/articles/x")    # 매체 이름이 주소로 남은 때
     with db.connect() as conn:
@@ -130,3 +130,24 @@ def test_user_dropped_titles_2026_12_09(tmpdb):
     assert relevance.purge_blocked("000") == 2
     with db.connect() as conn:
         assert conn.execute("SELECT COUNT(*) FROM articles").fetchone()[0] == 0
+
+
+def test_wide_economy_is_blocked(tmpdb):
+    # 2026-12-12 사용자: 와이드경제 기사는 모두 지우고 앞으로 모으지 않음 (주소를 몰라 매체 이름으로 막음)
+    assert relevance.blocked("와이드경제", "https://news.example.com/1")
+    assert not relevance.blocked("이데일리", "https://news.example.com/1")      # 주소 없이 막은 매체가 다른 매체를 막지 않음
+    with db.connect() as conn:
+        conn.execute("INSERT INTO articles(id, symbol, ts, office, title, url) VALUES ('w', '000', '2026-07-01T10:00', '와이드경제', 't', '')")
+    assert relevance.purge_blocked("000") == 1
+    assert articles._save("000", [_item("w2", f"{NAME} 공급계약", office="와이드경제")], "naver") == 0
+
+
+def test_user_dropped_office_day_2026_12_12(tmpdb):
+    # 사용자가 지우라고 한 기사: 공개 저장소에 제목을 남기지 않게 매체·날짜로 찾음
+    with db.connect() as conn:
+        for aid, office, ts in (("m1", "매일경제TV", "2026-01-07T09:00"), ("m2", "매일경제TV", "2026-01-08T09:00"),
+                                ("m3", "이데일리", "2026-01-07T09:00")):
+            conn.execute("INSERT INTO articles(id, symbol, ts, office, title, url) VALUES (?, '000', ?, ?, 't', '')", (aid, ts, office))
+    assert relevance.purge_blocked("000") == 1
+    with db.connect() as conn:
+        assert {r[0] for r in conn.execute("SELECT id FROM articles")} == {"m2", "m3"}
