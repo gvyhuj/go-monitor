@@ -162,3 +162,19 @@ def test_dropped_office_day_only_blank_reporter(tmpdb, monkeypatch):
     assert relevance.purge_blocked("000") == 1
     with db.connect() as conn:
         assert [r[0] for r in conn.execute("SELECT id FROM articles")] == ["j2"]
+
+
+def test_dropped_office_day_takes_same_story_same_day(tmpdb, monkeypatch):
+    # 사용자: 지우라고 한 기사와 같은 날 같은 내용(같은 묶음)인 기사도 모두 지움. 다른 날 것은 남김
+    monkeypatch.setattr(relevance, "DROP_OFFICE_DAYS", (("중앙일보", "2026-03-20"),))
+    rows = [("j1", "2026-03-20T05:30", "중앙일보", None, "s1"), ("j3", "2026-03-20T08:00", "이데일리", "가기자", "s1"),
+            ("j4", "2026-03-21T08:00", "뉴스1", None, "s1"), ("j2", "2026-03-20T09:00", "중앙일보", "나기자", "j2")]
+    with db.connect() as conn:
+        for aid, ts, office, rep, story in rows:
+            conn.execute("INSERT INTO articles(id, symbol, ts, office, title, url, reporter, story) VALUES (?, '000', ?, ?, 't', '', ?, ?)",
+                         (aid, ts, office, rep, story))
+    seen = []
+    assert relevance.purge_blocked("000", log=seen.append) == 2
+    with db.connect() as conn:
+        assert sorted(r[0] for r in conn.execute("SELECT id FROM articles")) == ["j2", "j4"]
+    assert seen == ["사용자가 지우라고 한 기사: 중앙일보 2026-03-20 1건 · 같은 날 같은 내용 1건"]

@@ -674,7 +674,7 @@ def main(argv) -> int:
     try:
         from core import relevance
         from core.articles import company_name
-        n_blk = relevance.purge_blocked(code)
+        n_blk = relevance.purge_blocked(code, log=lambda m: annotate("notice", m))
         n_only = relevance.check(code, company_name(), log=log.info)
         with connect() as conn:
             left = conn.execute("SELECT COUNT(*) FROM articles WHERE symbol=? AND mention_checked_at IS NULL", (code,)).fetchone()[0]

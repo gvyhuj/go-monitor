@@ -56,19 +56,33 @@ def drop(conn, row: dict, reason: str) -> None:
     conn.execute("DELETE FROM articles WHERE id=?", (row["id"],))
 
 
-def purge_blocked(symbol: str) -> int:
-    """막은 매체 기사, 지우라고 한 제목의 기사, 단순 언급·시황 기사를 지움. 지운 개수."""
+def purge_blocked(symbol: str, log=None) -> int:
+    """막은 매체 기사, 지우라고 한 기사(와 같은 날 같은 내용 기사), 단순 언급·시황 기사를 지움. 지운 개수.
+    log에는 지우라고 한 기사의 매체·날짜·건수만 남김 (실행 기록이 공개)."""
     n = 0
     with connect() as conn:
-        rows = [dict(r) for r in conn.execute("SELECT id, symbol, ts, url, office, title, category, reporter FROM articles WHERE symbol=?", (symbol,))]
+        rows = [dict(r) for r in conn.execute("SELECT id, symbol, ts, url, office, title, category, reporter, story "
+                                              "FROM articles WHERE symbol=?", (symbol,))]
+        asked = {}                                  # (묶음, 날짜) → 지우라고 한 (매체, 날짜)
         for r in rows:
-            if (blocked(r["office"], r["url"]) or any(t in (r["title"] or "") for t in DROP_TITLES)
-                    or not r["reporter"] and any(_norm(o) == _norm(r["office"]) and (r["ts"] or "")[:10] == d for o, d in DROP_OFFICE_DAYS)):
+            for o, d in DROP_OFFICE_DAYS:
+                if not r["reporter"] and _norm(o) == _norm(r["office"]) and (r["ts"] or "")[:10] == d:
+                    asked[(r["story"] or r["id"], d)] = (o, d)
+        hits = {}
+        for r in rows:
+            key = asked.get((r["story"] or r["id"], (r["ts"] or "")[:10]))
+            if blocked(r["office"], r["url"]) or any(t in (r["title"] or "") for t in DROP_TITLES) or key:
                 drop(conn, r, "blocked")
                 n += 1
+                if key:
+                    h = hits.setdefault(key, [0, 0])
+                    h[0 if not r["reporter"] and _norm(key[0]) == _norm(r["office"]) else 1] += 1
             elif r["category"] in NOISE_CATEGORIES:
                 drop(conn, r, "noise")
                 n += 1
+    for (o, d), (a, same) in hits.items():
+        if log:
+            log(f"사용자가 지우라고 한 기사: {o} {d} {a}건 · 같은 날 같은 내용 {same}건")
     return n
 
 
