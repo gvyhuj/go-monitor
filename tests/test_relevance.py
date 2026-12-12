@@ -151,3 +151,14 @@ def test_user_dropped_office_day_2026_12_12(tmpdb):
     assert relevance.purge_blocked("000") == 1
     with db.connect() as conn:
         assert {r[0] for r in conn.execute("SELECT id FROM articles")} == {"m2", "m3"}
+
+
+def test_dropped_office_day_only_blank_reporter(tmpdb, monkeypatch):
+    # 매체·날짜로 지울 때 기자명이 있는 같은 날 같은 매체 기사는 남김 (사용자가 지우라고 한 기사는 기자명이 빈 기사)
+    monkeypatch.setattr(relevance, "DROP_OFFICE_DAYS", (("중앙일보", "2026-03-20"),))
+    with db.connect() as conn:
+        conn.execute("INSERT INTO articles(id, symbol, ts, office, title, url, reporter) VALUES ('j1', '000', '2026-03-20T05:30', '중앙일보', 't', '', NULL)")
+        conn.execute("INSERT INTO articles(id, symbol, ts, office, title, url, reporter) VALUES ('j2', '000', '2026-03-20T09:00', '중앙일보', 't', '', '가기자')")
+    assert relevance.purge_blocked("000") == 1
+    with db.connect() as conn:
+        assert [r[0] for r in conn.execute("SELECT id FROM articles")] == ["j2"]
