@@ -26,7 +26,9 @@ BLOCKED_OFFICES = {"핀포인트뉴스": "pinpointnews.co.kr",       # 매체 �
 # 원문을 열 수 없어(접속 차단) 자동 판단이 안 되는 기사 중 사용자가 지우라고 한 것 (제목 일부)
 DROP_TITLES = ("스페이스X(SPCX) 보호예수 해제 충격파",
                "무역의 날 충북 기념식", "충북 수출 일등공신 한자리에")     # 2026-12-09 사이트에서 삭제해도 남아 사용자가 지우라고 함
-DROP_OFFICE_DAYS = (("매일경제TV", "2026-01-07"),)      # 2026-12-12 사용자가 지우라고 함 (공개 저장소라 제목 대신 매체·날짜)
+# 2026-12-12 사용자가 지우라고 한 기사 (공개 저장소라 제목 대신 매체·날짜, 그중 기자명이 빈 기사만)
+DROP_OFFICE_DAYS = (("매일경제TV", "2026-01-07"), ("kukinews.com", "2026-12-07"), ("광주매일신문", "2026-11-18"),
+                    ("동아일보", "2026-09-18"), ("중앙일보", "2026-03-20"))
 NOISE_CATEGORIES = ("단순 언급", "시황·특징주")
 MAX_NAME_COUNT = 2         # 원문 전체에 이름이 이만큼 이하이면 '이름만 언급'
 BATCH = 20                 # 실행 한 번에 여는 기사 수
@@ -54,19 +56,33 @@ def drop(conn, row: dict, reason: str) -> None:
     conn.execute("DELETE FROM articles WHERE id=?", (row["id"],))
 
 
-def purge_blocked(symbol: str) -> int:
-    """막은 매체 기사, 지우라고 한 제목의 기사, 단순 언급·시황 기사를 지움. 지운 개수."""
+def purge_blocked(symbol: str, log=None) -> int:
+    """막은 매체 기사, 지우라고 한 기사(와 같은 날 같은 내용 기사), 단순 언급·시황 기사를 지움. 지운 개수.
+    log에는 지우라고 한 기사의 매체·날짜·건수만 남김 (실행 기록이 공개)."""
     n = 0
     with connect() as conn:
-        rows = [dict(r) for r in conn.execute("SELECT id, symbol, ts, url, office, title, category FROM articles WHERE symbol=?", (symbol,))]
+        rows = [dict(r) for r in conn.execute("SELECT id, symbol, ts, url, office, title, category, reporter, story "
+                                              "FROM articles WHERE symbol=?", (symbol,))]
+        asked = {}                                  # (묶음, 날짜) → 지우라고 한 (매체, 날짜)
         for r in rows:
-            if (blocked(r["office"], r["url"]) or any(t in (r["title"] or "") for t in DROP_TITLES)
-                    or any(_norm(o) == _norm(r["office"]) and (r["ts"] or "")[:10] == d for o, d in DROP_OFFICE_DAYS)):
+            for o, d in DROP_OFFICE_DAYS:
+                if not r["reporter"] and _norm(o) == _norm(r["office"]) and (r["ts"] or "")[:10] == d:
+                    asked[(r["story"] or r["id"], d)] = (o, d)
+        hits = {}
+        for r in rows:
+            key = asked.get((r["story"] or r["id"], (r["ts"] or "")[:10]))
+            if blocked(r["office"], r["url"]) or any(t in (r["title"] or "") for t in DROP_TITLES) or key:
                 drop(conn, r, "blocked")
                 n += 1
+                if key:
+                    h = hits.setdefault(key, [0, 0])
+                    h[0 if not r["reporter"] and _norm(key[0]) == _norm(r["office"]) else 1] += 1
             elif r["category"] in NOISE_CATEGORIES:
                 drop(conn, r, "noise")
                 n += 1
+    for (o, d), (a, same) in hits.items():
+        if log:
+            log(f"사용자가 지우라고 한 기사: {o} {d} {a}건 · 같은 날 같은 내용 {same}건")
     return n
 
 
