@@ -89,9 +89,6 @@ def main(out: Path) -> None:
         for aid, ts in (("2005", "2026-10-16T10:00"), ("2006", "2026-10-19T10:30")):
             conn.execute("INSERT INTO articles(id,symbol,ts,office,title,url,category,mention,story,first_seen) VALUES (?,?,?,?,?,?,?,?,?,?)",
                          (aid, SYMBOL, ts, "검증지역", "충북TP 우주항공 기업 지원사업 선정", f"https://example.org/{aid}", "언론 분석", "제목", aid, ts))
-        # 기자명·언론사 빠진 기사 목록: 2003만 기자명이 있고, 2006은 언론사가 한글 이름 대신 주소로 남음
-        conn.execute("UPDATE articles SET reporter='검증기자' WHERE id='2003'")
-        conn.execute("UPDATE articles SET office='kukinews.com' WHERE id='2006'")
         # 네이버 테마 (이 종목이 속한 테마 2개, 10/27~10/28 기록)
         conn.executemany("INSERT INTO stock_themes(code, theme_no, theme_name, reason, updated_at) VALUES (?,?,?,?,?)",
                          [(SYMBOL, 7, "우주항공산업(누리호/인공위성 등)", "위성용 광학계 공급", "2026-10-20T09:00"),

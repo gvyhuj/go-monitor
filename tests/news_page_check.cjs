@@ -619,19 +619,6 @@ async function main() {
       await page.locator("#dash-office.mv-grow .dash-row .bar").first().waitFor({ state: "attached" });
       assert.ok(await page.locator("#dash-office .dash-row .bar").first().evaluate((el) => el.getAnimations().length > 0), "막대 자라기");
       assert.ok(await page.locator("#dash-office .ct b[data-count]").count() > 0);
-      // 기자명·언론사 빠진 기사만 보기: 기사마다 언론사·제목·날짜·빠진 것·원문 링크
-      await page.locator("#dash-miss-go").click();
-      await page.locator("#dash-list .k-miss").first().waitFor();
-      const missRows = await page.locator("#dash-list li").evaluateAll((ls) => ls.map((li) => li.textContent.replace(/\s+/g, " ")));
-      assert.ok(missRows.length > 0 && missRows.every((t) => /빠짐/.test(t)), missRows.join("\n"));
-      assert.ok(!missRows.some((t) => t.includes("반도체 장비용 렌즈 수주")), "기자명이 있는 기사는 빠짐");
-      assert.equal(await page.locator("#dash-list li a[target=_blank]").count(), missRows.length, "기사마다 원문 링크");
-      await page.locator("#dash-feed-pager .pg-btn[data-pg='1']:not([aria-label])").click();      // 10건씩: 2쪽
-     
-      await page.waitForFunction(() => document.querySelector("#dash-list").textContent.includes("kukinews.com"));
-      assert.ok((await page.locator("#dash-list").textContent()).includes("기자명·언론사 빠짐"), "주소로 남은 언론사도 빠진 것으로");
-      await page.locator("#dash-miss-go").click();
-      await page.waitForFunction(() => !document.querySelector("#dash-list .k-miss"));
       await page.goto(`${base}/#/days`);
       await page.locator(".ps-cards").waitFor();
       assert.equal(await page.locator(".ps-cards").evaluate((el) => getComputedStyle(el).display), "grid", "기간 카드 옆으로 넘기기는 되돌림");

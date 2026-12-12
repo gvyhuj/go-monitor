@@ -2543,7 +2543,7 @@ async function observationExtras(host, eid) {
 
 
   // 기사 대시보드: 월별·주제·언론사·기자 막대를 누르면 서로 걸러짐 (다시 누르면 풀림). 원본은 언제든 엑셀로
-  const pivotState = { range: "all", unit: "outlet", kind: "all", miss: false, f: {}, pages: { office: 0, reporter: 0, feed: 0 }, q: { office: "", reporter: "" } };
+  const pivotState = { range: "all", unit: "outlet", kind: "all", f: {}, pages: { office: 0, reporter: 0, feed: 0 }, q: { office: "", reporter: "" } };
   const DASH_PER = 10;           // 순위·기사 목록 한 쪽에 보이는 줄 수
   // 쪽 번호: ‹ 1 2 3 … 9 › (지금 쪽 앞뒤 2쪽과 처음·끝)
   function dashPager(key, page, total) {
@@ -2582,8 +2582,6 @@ async function observationExtras(host, eid) {
     if (dim === "reporter") return r.reporter || "(미확인)";
     return r[dim] || "-";
   };
-  // 빠진 것: 기자명이 없거나, 언론사가 비었거나 한글 이름 대신 주소(kukinews.com)로 남은 기사
-  const lacks = (r) => [!r.reporter && "기자명", (r.office === "-" || /\.[a-z]{2,}$/i.test(r.office.replace(" (외신)", ""))) && "언론사"].filter(Boolean);
   // 한 기준(dim)으로 세기: [{key, n, by: {구분: 건수}}] 많은 순 (시간 기준은 시간 순)
   const DASH_KINDS = ["자사 보도자료", "외부 기사"];
   const dashKey = (r, dim) => (dim === "reporter" ? (r.reporter ? `${r.reporter} · ${r.office}` : "") : pivotKey(r, dim));
@@ -2695,12 +2693,11 @@ async function observationExtras(host, eid) {
       // 막대가 위에서부터 차례로 왼쪽→오른쪽으로 자라고 건수는 올라감 (조건·쪽·찾기가 바뀔 때만, 창 크기만 바뀌면 안 함)
       const bk = JSON.stringify([pivotState.range, pivotState.unit, pivotState.kind, F, pages[dim], pivotState.q[dim]]);
       if (bk !== boardKeys[dim]) { boardKeys[dim] = bk; drawOnce(el, "mv-grow", 1400); countUp(el); }
-      if (dim === "reporter") {               // 기자명·언론사가 빠진 기사도 숫자로 (언론사별), 누르면 아래 목록에 그 기사만
-        const miss = all.filter((r) => lacks(r).length);
+      if (dim === "reporter") {               // 기자 이름을 못 읽은 기사도 숫자로 (언론사별)
+        const miss = all.filter((r) => !r.reporter);
         if (miss.length) {
           const by = dashAgg(miss, "office").slice(0, 5).map((x) => `${esc(x.key)} ${x.n}`).join(" · ");
-          el.insertAdjacentHTML("beforeend", `<p class="dash-miss muted">기자명·언론사 빠진 기사 <b>${miss.length}건</b> (${by})
-            <button type="button" class="btn-link" id="dash-miss-go">${pivotState.miss ? "모든 기사 보기" : "목록 보기"}</button></p>`);
+          el.insertAdjacentHTML("beforeend", `<p class="dash-miss muted">기자 미확인 <b>${miss.length}건</b> (${by})</p>`);
         }
       }
     }
@@ -2722,7 +2719,7 @@ async function observationExtras(host, eid) {
     function draw() {
       const since = pivotState.range === "all" ? "" : isoDate(new Date(Date.now() - +pivotState.range * 864e5));
       base = pivotRows(items, pivotState.unit).filter((r) => (!since || r.ts.slice(0, 10) >= since)
-        && (pivotState.kind === "all" || r.kind === pivotState.kind) && (!pivotState.miss || lacks(r).length));
+        && (pivotState.kind === "all" || r.kind === pivotState.kind));
       shown = base.filter((r) => pass(r)).sort((x, y) => (x.ts < y.ts ? 1 : -1));
       const offices = new Set(shown.map((r) => r.office)).size;
       const monthsAll = dashAgg(shown, "month");
@@ -2754,7 +2751,6 @@ async function observationExtras(host, eid) {
       $("#dash-list").innerHTML = shown.slice(pg.feed * DASH_PER, (pg.feed + 1) * DASH_PER).map((r) => `<li><div>
         <a href="#/pr/${esc(r.lead)}" class="t">${esc(r.title)}</a>
         <div class="meta"><span class="ktag ${r.kind === "자사 보도자료" ? "k-pr" : "k-ext"}">${r.kind === "자사 보도자료" ? "보도자료" : "외부"}</span>
-          ${pivotState.miss ? `<span class="ktag k-miss">${lacks(r).join("·")} 빠짐</span>` : ""}
           <span class="muted">${r.ts.slice(0, 10)} ${hhmm(r.ts)} · ${esc(r.office)}${r.reporter ? ` · ${esc(r.reporter)} 기자` : ""} · ${esc(r.topic)}</span>
           ${r.url ? `<a class="muted" href="${esc(r.url)}" target="_blank" rel="noopener">원문</a>` : ""}</div></div></li>`).join("")
         || `<li class="empty"><strong>조건에 맞는 기사가 없습니다.</strong></li>`;
@@ -2783,11 +2779,6 @@ async function observationExtras(host, eid) {
     dashPick = (ev) => toggle(ev.detail.d, ev.detail.v);
     dashClick = (ev) => {
       if (!$("#dash-list")) return;
-      if (ev.target.closest("#dash-miss-go")) {
-        pivotState.miss = !pivotState.miss; firstPages(); draw();
-        $("#dash-list").closest(".dash-card").scrollIntoView({ block: "start", behavior: "smooth" });
-        return;
-      }
       if (ev.target.closest("#dash-clear")) { for (const k of Object.keys(F)) delete F[k]; firstPages(); draw(); return; }
       const pb = ev.target.closest(".pg-btn[data-pg-k]");
       if (pb) {
