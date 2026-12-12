@@ -66,6 +66,8 @@ TIME_PATTERNS = [
     re.compile(r'(?:입력|등록|승인)\s*:?\s*(20\d\d[.-]\d\d[.-]\d\d\s+\d\d:\d\d)'),
 ]
 MAX_TRIES = 10         # 기사 페이지를 못 열면 다음 실행에 다시 (10번까지)
+# 페이지에서 못 읽어 사용자가 원문을 보고 알려 준 기자명 {(매체, 날짜): 이름}. 공개 저장소라 제목·주소 대신 매체·날짜로 찾음
+MANUAL = {("더벨", "2026-08-07"): "김혜선", ("더벨", "2026-04-14"): "정동진"}     # 2026-12-12 사용자가 알려 줌
 BATCH = 15             # 실행 한 번에 여는 기사 수 (새 기사 먼저, 남으면 지난 기사)
 
 
@@ -128,6 +130,15 @@ def naver_link(title: str, url: str) -> str | None:
 
 def fetchable(url: str) -> bool:
     return bool(url) and url.startswith("http") and "news.google.com" not in url
+
+
+def apply_manual(symbol: str) -> int:
+    """MANUAL의 기자명을 아직 기자명이 빈 기사에 넣음. 넣은 개수."""
+    with connect() as conn:
+        return sum(conn.execute("UPDATE articles SET reporter=? WHERE symbol=? AND reporter IS NULL "
+                                "AND REPLACE(COALESCE(office, ''), ' ', '')=? AND substr(ts, 1, 10)=?",
+                                (name, symbol, office.replace(" ", ""), day)).rowcount
+                   for (office, day), name in MANUAL.items())
 
 
 def fill(symbol: str, limit: int = BATCH, fetch=None, resolve=None, log=None, naver=None) -> int:

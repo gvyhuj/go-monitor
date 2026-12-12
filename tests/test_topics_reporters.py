@@ -337,3 +337,20 @@ def test_fnnews_custom_byline():
             '<a href="/cdn-cgi/l/email-protection" class="__cf_email__" data-cfemail="46">[email&#160;protected]</a> '
             '문영진기자</span></p>')
     assert reporters.parse(page, "파이낸셜뉴스") == "문영진"
+
+
+def test_manual_reporters_by_office_and_day(tmp_path, monkeypatch):
+    # 2026-12-12 사용자가 원문을 보고 알려 준 기자명: 제목은 공개 저장소에 안 남기고 매체·날짜로 찾음, 이미 읽은 이름은 안 바꿈
+    from core import db
+    monkeypatch.setattr(db, "DATA_DIR", tmp_path)
+    monkeypatch.setattr(db, "DB_PATH", tmp_path / "t.db")
+    db.init_db()
+    monkeypatch.setattr(reporters, "MANUAL", {("더벨", "2026-08-07"): "가기자"})
+    with db.connect() as conn:
+        for aid, office, ts, rep in (("a", "더벨", "2026-08-07T08:00", None), ("b", "더벨", "2026-08-07T09:00", "나기자"),
+                                     ("c", "더벨", "2026-08-08T08:00", None), ("d", "이데일리", "2026-08-07T08:00", None)):
+            conn.execute("INSERT INTO articles(id, symbol, ts, office, title, url, reporter) VALUES (?, '000', ?, ?, 't', '', ?)",
+                         (aid, ts, office, rep))
+    assert reporters.apply_manual("000") == 1
+    with db.connect() as conn:
+        assert dict(conn.execute("SELECT id, reporter FROM articles")) == {"a": "가기자", "b": "나기자", "c": None, "d": None}

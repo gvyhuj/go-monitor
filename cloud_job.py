@@ -627,6 +627,15 @@ def main(argv) -> int:
     except Exception as e:      # noqa: BLE001
         annotate("warning", f"기자명 읽기 실패: {type(e).__name__}: {str(e)[:150]}")
 
+    # 매번: 사용자가 알려 준 기자명 넣기 (건수만 기록, 매체·날짜·이름은 안 남김)
+    try:
+        from core import reporters
+        n_man = reporters.apply_manual(code)
+        if n_man:
+            annotate("notice", f"사용자가 알려 준 기자명 {n_man}건 넣음")
+    except Exception as e:      # noqa: BLE001
+        annotate("warning", f"사용자가 알려 준 기자명 넣기 실패: {type(e).__name__}")
+
     # 매번: 기자명이 빈 기사가 많은 언론사와 그 까닭 (네이버 주소 / 원문 주소 / 못 엶 3번)
     try:
         with connect() as conn:
