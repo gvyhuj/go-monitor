@@ -128,7 +128,9 @@ class Collector:
         today = now.date()
         if self.daily_synced_on != today:
             self.daily_synced_on = today
-            self._safe("투자자별 순매수", feed.sync_investor, self.code)
+            # 평일 15:40부터 한 시간마다 받아 둠. 0시엔 지난 거래일 값이 비었을 때만 (0시 한투 500 한 번에 알림이 가던 문제, #282)
+            if feed.investor_stale(self.code, today):
+                self._safe("투자자별 순매수", feed.sync_investor, self.code)
             self._safe("뉴스", feed.sync_news, self.code)
             self._safe("공시", feed.sync_disclosures, self.code)
             self._safe("증권사 리포트", feed.sync_research, self.code)
