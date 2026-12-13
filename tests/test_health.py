@@ -101,8 +101,10 @@ def test_collect_status_marks_and_finds_stuck_sources(tmpdb):
     from core import collect_status
     t0 = NOW - timedelta(hours=2)
     collect_status.mark("이 종목 기사", True, at=t0.isoformat(timespec="seconds"))
-    collect_status.mark("이 종목 기사", False, OSError("네이버 접속 실패"), at=(NOW - timedelta(minutes=5)).isoformat(timespec="seconds"))
+    for m in (10, 5):            # 연속 두 번 실패
+        collect_status.mark("이 종목 기사", False, OSError("네이버 접속 실패"), at=(NOW - timedelta(minutes=m)).isoformat(timespec="seconds"))
     collect_status.mark("공시", True, at=(NOW - timedelta(minutes=10)).isoformat(timespec="seconds"))
+    collect_status.mark("종목토론방", False, "막힘", at=(NOW - timedelta(minutes=1)).isoformat(timespec="seconds"))
     collect_status.mark("종목토론방", False, "막힘", at=NOW.isoformat(timespec="seconds"))
     rows = {r["name"]: r for r in collect_status.snapshot(NOW, market=True)}
     assert rows["이 종목 기사"]["stale"] and rows["이 종목 기사"]["key"] and "네이버" in rows["이 종목 기사"]["error"]
@@ -118,13 +120,34 @@ def test_key_source_failure_alerts_once(tmpdb, monkeypatch):
     monkeypatch.setattr(alerts, "_site_modified", lambda: NOW)
     set_state("data_last_ok", NOW.isoformat(timespec="seconds"))
     collect_status.mark("공시", True, at=(NOW - timedelta(hours=3)).isoformat(timespec="seconds"))
-    collect_status.mark("공시", False, "DART 오류", at=(NOW - timedelta(minutes=1)).isoformat(timespec="seconds"))
+    for m in (2, 1):
+        collect_status.mark("공시", False, "DART 오류", at=(NOW - timedelta(minutes=m)).isoformat(timespec="seconds"))
     alerts.check_health(NOW, trading_day=True)
     alerts.check_health(NOW + timedelta(minutes=3), trading_day=True)
     assert len(posted) == 1 and "기사·공시 수집 실패" in posted[0][0] and "공시" in posted[0][0] and "DART 오류" in posted[0][1]
     collect_status.mark("공시", True, at=(NOW + timedelta(minutes=5)).isoformat(timespec="seconds"))
     alerts.check_health(NOW + timedelta(minutes=6), trading_day=True)
     assert len(posted) == 2 and posted[1][0].startswith("[복구]")
+
+
+def test_single_failure_is_not_stuck(tmpdb, monkeypatch):
+    # 하루 한두 번 묻는 출처가 한 번 일시 오류(한투 500 '재 조회 부탁')로 실패하면, 마지막 성공이 오래돼도 알림 안 함.
+    # 다음 시도도 실패하면 알림 (2026-12-14 00:01 #282, 10/25 00:06 #38)
+    from core import collect_status
+    posted = []
+    monkeypatch.setattr(alerts, "_post_issue", lambda t, b: posted.append((t, b)) or 1)
+    monkeypatch.setattr(alerts, "_site_modified", lambda: NOW)
+    set_state("data_last_ok", NOW.isoformat(timespec="seconds"))
+    collect_status.mark("투자자별 순매수", True, at=(NOW - timedelta(hours=24)).isoformat(timespec="seconds"))
+    collect_status.mark("투자자별 순매수", False, "500 재 조회 부탁", at=(NOW - timedelta(minutes=1)).isoformat(timespec="seconds"))
+    assert not {r["name"]: r for r in collect_status.snapshot(NOW)}["투자자별 순매수"]["stale"]
+    alerts.check_health(NOW, trading_day=False)
+    assert posted == []
+    collect_status.mark("투자자별 순매수", True, at=NOW.isoformat(timespec="seconds"))           # 성공하면 세던 것을 지움
+    collect_status.mark("투자자별 순매수", False, "500", at=(NOW + timedelta(hours=7)).isoformat(timespec="seconds"))
+    assert not {r["name"]: r for r in collect_status.snapshot(NOW + timedelta(hours=8))}["투자자별 순매수"]["stale"]
+    collect_status.mark("투자자별 순매수", False, "500", at=(NOW + timedelta(hours=8)).isoformat(timespec="seconds"))
+    assert {r["name"]: r for r in collect_status.snapshot(NOW + timedelta(hours=8))}["투자자별 순매수"]["stale"]
 
 
 def test_investor_stale_when_last_trading_day_missing(tmp_path, monkeypatch):
