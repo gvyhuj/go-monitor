@@ -1,7 +1,8 @@
 """수집 현황: 출처마다 마지막 성공·실패 시각을 남기고, 오래 실패 중인 출처를 찾음.
 
 monitor.Collector._safe가 부를 때마다 system_state 'collect:<이름>'에 기록합니다.
-'확인 필요' = 마지막 실패가 마지막 성공보다 나중이고, 성공이 장중 1시간·장 밖 6시간보다 오래됨.
+'확인 필요' = 연속 두 번 넘게 실패 중이고, 마지막 성공이 장중 1시간·장 밖 6시간보다 오래됨.
+(한 번만 실패한 것은 일시 오류일 수 있어 알리지 않음: 하루 한두 번 묻는 출처는 한 번 실패에도 성공이 오래돼 보임, #282)
 """
 from __future__ import annotations
 
@@ -30,9 +31,11 @@ def mark(name: str, ok: bool, error: Exception | str | None = None, at: str | No
     at = at or _now()
     if ok:
         cur["last_ok"] = at
+        cur["fails"] = 0
     else:
         cur["last_err"] = at
         cur["error"] = str(error or "")[:300]
+        cur["fails"] = cur.get("fails", 0) + 1     # 이 이름이 생기기 전 기록은 0부터 셈
     set_state(key, json.dumps(cur, ensure_ascii=False))
 
 
@@ -54,7 +57,7 @@ def snapshot(now: datetime | None = None, market: bool = False) -> list[dict]:
             continue
         ok, err = v.get("last_ok"), v.get("last_err")
         failing = bool(err and (not ok or err > ok))
-        stale = failing and (not ok or now - datetime.fromisoformat(ok) > limit(now, market))
+        stale = failing and v.get("fails", 1) >= 2 and (not ok or now - datetime.fromisoformat(ok) > limit(now, market))
         out.append({"name": key[len(PREFIX):], "last_ok": ok, "last_err": err,
                     "error": v.get("error") if failing else None, "failing": failing, "stale": stale,
                     "key": key[len(PREFIX):] in KEY_SOURCES})
