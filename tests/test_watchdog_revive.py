@@ -43,3 +43,7 @@ def test_running_or_recent_chain_is_left_alone(tmp_path):
 def test_long_outage_still_fails(tmp_path):
     r, calls = _run(tmp_path, newest_min=600, status="completed", success_min=600)
     assert "workflow run monitor.yml" in calls and r.returncode == 1
+
+
+def test_old_queued_run_is_restarted(tmp_path):
+    assert "workflow run monitor.yml" in _run(tmp_path, newest_min=35, status="queued")[1]
