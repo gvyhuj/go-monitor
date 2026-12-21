@@ -37,7 +37,7 @@ jobs:
           # 가장 최근 실행이 끝난 채로 30분 넘게 새 실행이 없으면 이어달리기가 끊긴 것 → 다시 시작
           # (정상일 때는 실행이 다음 실행을 예약할 때까지 '진행 중'으로 남아 있음)
           read -r created status <<< "$(gh run list -R "$GITHUB_REPOSITORY" --workflow monitor.yml --limit 1 --json createdAt,status --jq '.[0] | "\(.createdAt) \(.status)"')"
-          if [ -n "$created" ] && [ "$status" = "completed" ]; then
+          if [ -n "$created" ] && { [ "$status" = "completed" ] || [ "$status" = "queued" ]; }; then
             idle=$(( ( $(date +%s) - $(date -d "$created" +%s) ) / 60 ))
             if [ "$idle" -gt 30 ]; then
               echo "::warning::'주가 감시'가 ${idle}분째 새로 시작되지 않아 다시 시작합니다."

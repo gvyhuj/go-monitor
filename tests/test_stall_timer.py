@@ -16,16 +16,16 @@ esac
 """
 
 
-def _timer(tmp_path, statuses):
+def _timer(tmp_path, statuses, minutes=30):
     text = Path(".github/workflows/stall-timer.yml").read_text(encoding="utf-8")      # 자동 검사 환경에는 yaml 모듈이 없어 글자로 잘라 냄
     script = textwrap.dedent(text.split("        run: |\n", 1)[1])
-    for name, body in {"gh": FAKE_GH, "sleep": "#!/bin/bash\n"}.items():     # 30분 대기는 건너뜀
+    for name, body in {"gh": FAKE_GH, "sleep": '#!/bin/bash\necho "sleep $1" >> "$CALLS"\n'}.items():     # 30분 대기는 건너뜀
         f = tmp_path / name
         f.write_text(body)
         f.chmod(0o755)
     calls = tmp_path / "calls"
     env = {**os.environ, "PATH": f"{tmp_path}:{os.environ['PATH']}", "CALLS": str(calls), "GITHUB_REPOSITORY": "o/r",
-           "OWNER": "o", "RUNS": json.dumps([{"status": s} for s in statuses])}
+           "WAIT_MINUTES": str(minutes), "OWNER": "o", "RUNS": json.dumps([{"status": s} for s in statuses])}
     r = subprocess.run(["bash", "-e", "-o", "pipefail", "-c", script], env=env, capture_output=True, text=True, timeout=30)
     assert r.returncode == 0, r.stdout + r.stderr
     return calls.read_text()
@@ -42,3 +42,8 @@ def test_stalled_chain_is_restarted_and_alerted(tmp_path):
 def test_running_monitor_is_left_alone(tmp_path):
     calls = _timer(tmp_path, ["in_progress", "queued"])
     assert "workflow run" not in calls and "issues" not in calls
+
+
+def test_market_timer_restarts_after_shorter_wait(tmp_path):
+    calls = _timer(tmp_path, ["queued"], minutes=8)
+    assert "sleep 480" in calls and "workflow run monitor.yml" in calls
