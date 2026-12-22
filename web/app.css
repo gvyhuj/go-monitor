@@ -478,7 +478,7 @@ table.data tbody tr.day-head:hover td { background: var(--canvas); }
 .pr-article-title a { color: inherit; text-decoration: none; }
 .pr-article-title a:hover, .pr-article-title a:focus-visible { color: var(--link); }
 .pr-meta { color: var(--muted); margin: 4px 0 18px; font-size: 14px; }
-.pr-meta a { color: var(--link); }
+.pr-meta a { color: var(--link); white-space: nowrap; }
 .summary { font-size: 19px; font-weight: 600; line-height: 1.5; letter-spacing: -.01em; margin: 0 0 22px; max-width: 62ch; }
 
 .ladder { width: 100%; border-collapse: collapse; font-size: 14px; margin-bottom: 8px; }
@@ -1724,7 +1724,7 @@ button.seg-chip:hover { text-decoration: underline; text-underline-offset: 4px; 
   /* 주가 기록 */
   .rec-card { padding: 14px 16px 12px; }
   .rh-box, .rh-box:has(.rh-kq) { grid-template-columns: minmax(0, 1fr) auto; gap: 8px; }
-  .rh-after { white-space: normal; }
+  .rh-after { white-space: normal; font-size: 12px; }
   .rh-l { grid-column: 1 / -1; justify-self: stretch; }
   .rh-kq { flex-direction: column; align-items: flex-end; align-self: end; }
   .rh-kq b { font-size: 17px; }
@@ -1796,4 +1796,8 @@ button.seg-chip:hover { text-decoration: underline; text-underline-offset: 4px; 
 @media (max-width: 380px) {      /* 아주 좁은 폰: 날짜 줄이 두 줄로 갈라지지 않게 */
   .rh-date i { display: none; }
   .rh-arw { width: 34px; }
+}
+@media (min-width: 981px) {      /* 반 칸 카드: 제목·범례가 글자 중간에서 갈라지지 않게 */
+  .d-half .dash-card-head { flex-wrap: wrap; }
+  .d-half .dash-card-head > * { white-space: nowrap; }
 }

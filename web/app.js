@@ -3265,7 +3265,7 @@ async function observationExtras(host, eid) {
     const askButton = d.observation_event_id ? `<button type="button" class="btn small primary" id="obs-question" disabled>AI에게 묻기</button>` : "";
     let html = `<div class="pr-close-row"><span class="obs-eyebrow">선택한 ${noun}</span>${isDisc && !askButton ? closeButton : `<div class="pr-detail-actions">${askButton}${isDisc ? "" : dayChartButton}${closeButton}</div>`}</div>
       <h2 class="pr-title${isDisc ? "" : " pr-article-title"}">${!isDisc && a.url ? `<a href="${esc(a.url)}" target="_blank" rel="noopener">${esc(a.title)}</a>` : esc(a.title)}</h2>`;
-    if (isDisc) html += `<p class="pr-meta">${a.office ? `${esc(a.office)} 제출 · ` : ""}${dayLabel(a.ts)} ${a.untimed ? "접수 (시각 미상)" : `${hhmm(a.ts)} 접수`}${a.url ? ` · <a class="nowrap" href="${esc(a.url)}" target="_blank" rel="noopener">${a.pblntf === "K" ? "KIND에서 원문 보기" : "DART에서 원문 보기"}</a>` : ""}${dayChartButton}</p>`;
+    if (isDisc) html += `<p class="pr-meta">${a.office ? `${esc(a.office)} 제출 · ` : ""}${dayLabel(a.ts)} ${a.untimed ? "접수 (시각 미상)" : `${hhmm(a.ts)} 접수`}${a.url ? ` · <a href="${esc(a.url)}" target="_blank" rel="noopener">${a.pblntf === "K" ? "KIND에서 원문 보기" : "DART에서 원문 보기"}</a>` : ""}${dayChartButton}</p>`;
     if (!isDisc) html += timeForm(a);
     const leadDisc = e.disclosure ? [...discById.values()].find((x) => x.ts === e.disclosure.ts && x.title === e.disclosure.title) || e.disclosure : null;
     if (leadDisc) {
