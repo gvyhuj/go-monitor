@@ -288,7 +288,7 @@ def refresh_items(now: datetime, log=None, history=None) -> list[tuple[str, str,
     want.add("reactions")             # 뉴스 반응: 위에서 계산한 상세에서 바로 (다시 계산하지 않음)
     if not {"articles", "article_details", "disclosures", "disclosure_details"}.issubset(fresh):
         raise RuntimeError("기사·공시 재계산 실패: 이전 계산값으로 새 사이트를 배포하지 않습니다.")
-    from .observatory import build, migrate, VERSION
+    from .observatory import add_hour, build, migrate, VERSION
     reactions = ws.reactions_from(lst.get("items") or [], art_det, dl.get("items") or [], disc_det)
     with connect() as conn:
         migrate(conn)
@@ -297,7 +297,10 @@ def refresh_items(now: datetime, log=None, history=None) -> list[tuple[str, str,
             conn.execute('INSERT OR IGNORE INTO news_calculation_migrations VALUES(?,?,?)',
                          (VERSION, stamp, old['value']))
         observations, aliases = build(conn, ws.load_settings()['symbol'], reactions['items'])
+        add_hour(conn, ws.load_settings()['symbol'], reactions['items'])
     keep('reactions', lambda: reactions, True)
+    want.add('hours')
+    keep('hours', lambda: {r['id']: r['hour'] for r in reactions['items']}, True)
     want.add('observatory')
     keep('observatory', lambda: {'items':[ws.observation_summary(d) for d in observations.values()], 'aliases':aliases}, True)
     for eid, detail in observations.items():

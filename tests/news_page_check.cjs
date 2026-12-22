@@ -55,7 +55,11 @@ async function main() {
       const list = page.locator("#art-list button[data-id]");
       await list.first().waitFor();
 
-      // 뉴스 기본 진입: 가장 최근 보도자료가 선택되고 상세가 열림 (PC·모바일).
+      // 뉴스 기본 진입: PC는 가장 최근 보도자료가 열리고, 폰은 목록부터 (기사를 누르면 그 기사만 한 화면에)
+      if (width < 900) {
+        assert.equal(await page.locator("#pr-close").count(), 0);
+        await page.locator('#art-list button[data-id="2001"]').click();
+      }
       await page.locator("#pr-close").waitFor();
       assert.equal(await page.evaluate(() => location.hash), "#/pr/2001");
       assert.equal(await page.locator('#art-list button[aria-current="true"]').getAttribute("data-id"), "2001");
@@ -75,14 +79,17 @@ async function main() {
       // One page: no separate 뉴스 반응 view; '회사 발표' articles are in 자사 보도자료.
       assert.deepEqual(await page.locator(".view-seg a").allInnerTexts(), ["목록", "대시보드"]);
       // README 탭 없음, 맨 아래 출처 문구·로그아웃 없음
-      assert.deepEqual(await page.locator(".tabs a").allInnerTexts(), ["주가 기록", "뉴스"]);
+      assert.deepEqual(await page.locator(".tabs :is(a, button):visible").allInnerTexts(), width > 720 ? ["주가 기록", "뉴스"] : ["주가 기록", "일별 표", "뉴스", "검색"]);
       assert.equal((await page.locator("#foot").innerText()).trim(), "");
       assert.deepEqual((await list.evaluateAll((xs) => xs.map((x) => x.dataset.id))).sort(), ["2001", "2002", "2003"]);
-      // 목록 숫자는 기본 +60분, 겹쳐 보기의 +30분을 누르면 목록도 +30분으로
-      assert.match(await page.locator('#art-list button[data-id="2001"] .al-rx').innerText(), /^−2\.\d\d%\s*\+60분$/);
+      // 목록 숫자는 언제나 공개 1시간 뒤: 이 종목, 같은 시간 KOSDAQ(빼지 않고 나란히), 평소 폭. 아래 +30분을 눌러도 그대로
+      const rx = page.locator('#art-list button[data-id="2001"] .al-rx');
+      assert.match(await rx.innerText(), /^−2\.\d\d%\s*KOSDAQ [+−]?\d\.\d\d%\s*평소 (자료 부족|±\d\.\d\d%)$/);
+      const rxText = await rx.innerText();
       await page.locator('#pr-detail .rx-ov-tools button[data-h="30"]').click();
-      assert.match(await page.locator('#art-list button[data-id="2001"] .al-rx').innerText(), /^−1\.\d\d%\s*\+30분$/);
+      assert.equal(await rx.innerText(), rxText);
       await page.locator('#pr-detail .rx-ov-tools button[data-h="60"]').click();
+      assert.match(await page.locator(".al-note").innerText(), /공개 1시간 뒤 이 종목[\s\S]*KOSDAQ[\s\S]*평소/);
 
       // Nothing selected: the right side is the overview of exactly the listed articles (median line).
       await page.locator("#pr-detail .rx-ov").waitFor();
@@ -101,18 +108,18 @@ async function main() {
       await page.locator("#art-cond").click();
       assert.deepEqual(await page.locator('#art-pop button[data-ck="range"]').allInnerTexts(), ["전체", "3달", "6달", "1년", "직접 고르기"]);
       // 위 요약 칸은 조건을 따라감 (기본 1년, 이름도 1년)
-      assert.match(await page.locator("#pr-score").innerText(), /기준\s*최근 1년\s*자사 보도자료 · 2025-10-29 ~ 2026-10-29[\s\S]*한 달 평균[\s\S]*한 건당 실린 매체[\s\S]*전체\s*3건\s*매체 기사 합계 10개/);
+      assert.match(await page.locator("#pr-score").textContent(), /기준\s*최근 1년\s*자사 보도자료 · 2025-10-29 ~ 2026-10-29[\s\S]*한 달 평균[\s\S]*한 건당 실린 매체[\s\S]*전체\s*3건/);
       await page.locator('#art-pop button[data-ck="mode"][data-cv="late"]').click();
       assert.equal(await list.count(), 0);
-      assert.match(await page.locator("#pr-score").innerText(), /15시 이후[\s\S]*전체\s*0건/);
+      assert.match(await page.locator("#pr-score").textContent(), /15시 이후[\s\S]*전체\s*0건/);
       // 기간을 3달·직접 고르기로 바꾸면 이름과 숫자가 따라감
       await page.locator('#art-pop button[data-ck="mode"][data-cv="all"]').click();
       await page.locator('#art-pop button[data-ck="range"][data-cv="92"]').click();
-      assert.match(await page.locator("#pr-score").innerText(), /기준\s*최근 3달\s*자사 보도자료 · 2026-07-29 ~ 2026-10-29[\s\S]*전체\s*3건/);
+      assert.match(await page.locator("#pr-score").textContent(), /기준\s*최근 3달\s*자사 보도자료 · 2026-07-29 ~ 2026-10-29[\s\S]*전체\s*3건/);
       await page.locator('#art-pop button[data-ck="range"][data-cv="custom"]').click();
       await page.locator("#art-from").fill("2026-10-16"); await page.locator("#art-from").dispatchEvent("change");
       await page.locator("#art-to").fill("2026-10-22"); await page.locator("#art-to").dispatchEvent("change");
-      assert.match(await page.locator("#pr-score").innerText(), /기준\s*직접 고른 기간\s*자사 보도자료 · 2026-10-16 ~ 2026-10-22[\s\S]*전체\s*2건/);
+      assert.match(await page.locator("#pr-score").textContent(), /기준\s*직접 고른 기간\s*자사 보도자료 · 2026-10-16 ~ 2026-10-22[\s\S]*전체\s*2건/);
       await page.locator('#art-pop button[data-ck="range"][data-cv="365"]').click();
       await page.locator('#art-pop button[data-ck="mode"][data-cv="all"]').click();
       assert.equal(await list.count(), 3);
@@ -130,9 +137,10 @@ async function main() {
       assert.equal(await page.locator("#pr-close").innerText(), "← 전체 기사 보기");
       assert.equal(await page.locator("#obs-question").innerText(), "AI에게 묻기");
       assert.equal(await page.locator("#rx-tab-note").innerText(), "", "공개 직후 탭 아래 안내 문장 없음");
-      assert.match(await page.locator("#pr-cards").innerText(), /\+30분[\s\S]*\+60분[\s\S]*시장 대비 \+60분/);
+      assert.match(await page.locator("#pr-cards").innerText(), /1시간 뒤 이 종목\s*−2\.\d\d%\s*같은 1시간 KOSDAQ\s*[+−]?\d\.\d\d%\s*30분 뒤 이 종목\s*−1\.\d\d%/);
+      assert.match(await page.locator("#pr-detail .fact").innerText(), /공개 전 1시간[\s\S]*앞뒤 1시간 소식/);
+      assert.doesNotMatch(await page.locator("#pr-detail").innerText(), /평소/, "평소 폭은 목록에만");
       assert.doesNotMatch(await page.locator("#pr-cards").innerText(), /중앙값/);
-      assert.doesNotMatch(await page.locator("#pr-cards").innerText(), /KOSDAQ/, "코스닥 값은 '코스닥과 비교' 표에만");
       assert.match(await page.locator("#pr-detail .obs-fold > summary", { hasText: "코스닥과 비교" }).first().innerText(), /코스닥과 비교/);
       // '수정' 메뉴: 여러 개 고르기·기사 등록·고른 기사의 목록에서 삭제
       assert.equal(await page.locator(".art-more > summary").innerText(), "수정 ▾");
@@ -228,8 +236,8 @@ async function main() {
       await page.locator("#pr-detail .pr-title").filter({ hasText: "광학미러 공급 계약 체결" }).waitFor();
       assert.equal(await page.evaluate(() => location.hash), "#/pr/2001");
       await page.goto(`${base}/#/react`);
-      await page.locator("#pr-close").waitFor();
-      assert.equal(await page.evaluate(() => location.hash), "#/pr/2001");
+      if (width > 900) await page.locator("#pr-close").waitFor(); else await page.locator("#pr-close").waitFor({ state: "detached" });
+      assert.equal(await page.evaluate(() => location.hash), width > 900 ? "#/pr/2001" : "#/pr");
 
       // 시각 고치기는 수정 메뉴에서 동작하고, 카드 3개는 줄을 꽉 채움.
       await page.goto(`${base}/#/pr/2003`);
@@ -256,7 +264,7 @@ async function main() {
         return g.getBoundingClientRect().right - Math.max(...c.map((x) => x.getBoundingClientRect().right)); });
       assert.ok(cardGap < 2, `카드 오른쪽 빈 공간 ${cardGap}px`);
       const cardH = await page.evaluate(() => document.querySelector("#pr-cards > div").getBoundingClientRect().height);
-      assert.ok(cardH < (width > 700 ? 45 : 64), `카드 높이 ${cardH}px (넓으면 한 줄, 좁으면 이름 위·값 아래)`);
+      assert.ok(cardH < (width > 700 ? 45 : 80), `카드 높이 ${cardH}px (넓으면 한 줄, 좁으면 이름 두 줄까지·값 아래)`);
       const hs = await page.evaluate(() => [...document.querySelectorAll("#pr-cards > div")].map((x) => Math.round(x.getBoundingClientRect().height)));
       assert.equal(new Set(hs).size, 1, `카드 높이가 모두 같음 ${hs}`);
       // 선행 공시: 이름이 보이고, 누르면 팝업으로 공시 내용
@@ -304,7 +312,7 @@ async function main() {
       await page.locator("#days-body tr.is-flash").waitFor();
       // 기간 소식 → 같은 기간 뉴스 목록
       await page.locator("[data-news]").click();
-      await page.waitForFunction(() => location.hash.startsWith("#/pr/"));
+      await page.waitForFunction(() => location.hash.startsWith("#/pr"));
       await page.locator("#art-cond-txt").waitFor();
       assert.match(await page.locator("#art-cond-txt").innerText(), /2026-09-21|9\/21|09-21/);
 
@@ -319,15 +327,11 @@ async function main() {
       await page.goto(`${base}/#/`);
       const jump = page.locator("[data-jump]");
       await jump.waitFor();
-      // 머리 박스: 장중 최고·최저는 가격과 %, '종목이 시장보다' 문구 없음
-      assert.match(await page.locator("#rec-head .rh-box").innerText(), /장중 최고 [\d,]+원 \([+−-]?\d+\.\d\d%\) \/ 최저 [\d,]+원 \(/);
-      assert.doesNotMatch(await page.locator("#rec-head .rh-box").innerText(), /종목이 시장보다/);
-      // 최고·최저 가격과 %는 같은 색 (오르면 빨강·내리면 파랑, 같으면 기본색)
-      assert.deepEqual(await page.locator("#rec-head .rh-s span").evaluateAll((xs) => xs.map((x) => /원 \(/.test(x.textContent))), [true, true]);
+      // 고가·저가는 주요 숫자에 가격과 %로
+      assert.match(await page.locator("#rec-side").innerText(), /고가\s*[\d,]+ [+−]?\d+\.\d\d%[\s\S]*저가\s*[\d,]+ [+−]?\d+\.\d\d%/);
       // 주가 기록 맨 위 박스: 시간외 문구처럼 긴 글도 박스 안에서 줄바꿈 (모바일 넘침 방지)
       const head = await page.evaluate(() => {
-        const s = document.querySelector(".rh-s"), k = document.querySelector(".rh-kq small:last-child"), box = document.querySelector(".rh-box");
-        s.textContent = "기준가 10,740원 → 시간외 포함 최종가 10,150원 · 장중 최고 −0.09% / 최저 −6.98% · 매우 긴 설명 문구 시험";
+        const k = document.querySelector(".rh-kq small:last-child"), box = document.querySelector(".rh-box");
         if (k) k.textContent = "종목이 시장보다 −5.49%p · 시간외 포함 최종가 기준 비교";
         const r = box.getBoundingClientRect();
         return [...box.querySelectorAll("*")].map((x) => x.getBoundingClientRect().right - r.right).reduce((m, v) => Math.max(m, v), -1e9);

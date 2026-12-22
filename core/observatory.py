@@ -8,7 +8,9 @@ from __future__ import annotations
 import hashlib
 import json
 import uuid
+from bisect import bisect_left
 from datetime import datetime, timedelta
+from statistics import median
 from . import yahoo
 
 VERSION = 'observatory-3-krx-close'
@@ -398,7 +400,7 @@ def build(conn,symbol,rows):
                 r['kind']='pr'
             r.update(event_kind=kind,untimed=not bool(public),analysis_ts=result[eid]['analysis_at'],start=obs.get('start'),mode=obs.get('mode'),reaction_day=obs.get('day'),
                      interval=f.get('interval'),kq_interval=f.get('kq_interval'),steps=f.get('steps',{}),
-                     calculation_version=VERSION,base_price_time=f.get('base_own_time'),price_source=f.get('source'),
+                     calculation_version=VERSION,base_price_time=f.get('base_own_time'),base_price=f.get('base_own'),price_source=f.get('source'),
                      path={'own':[[p['offset'],p['own'],None,p['own_source']] for p in f.get('points',[]) if p['own'] is not None],
                            'kq':[[p['offset'],p['kq'],None,p['kq_source']] for p in f.get('points',[]) if p['kq'] is not None and f.get('comparable')]})
     for eid,detail in result.items():
@@ -415,3 +417,36 @@ def build(conn,symbol,rows):
             result[eid]['notes']=[{'id':r['id'],'created_at':r['created_at'],**json.loads(r['payload'])} for r in conn.execute('SELECT * FROM news_event_notes WHERE event_id=? ORDER BY created_at,id',(eid,))]
     aliases={r[0]:resolve(conn,r[1]) for r in conn.execute('SELECT * FROM news_event_aliases')}
     return result,aliases
+
+
+def add_hour(conn, symbol, rows):
+    """화면에 쓰는 '공개 1시간 뒤' 값 r['hour']: 종목(own)·KOSDAQ(kq)은 서로 빼지 않고 따로.
+    start = 재기 시작한 시각 (None이면 아직 다음 거래일을 기다리는 중), price = 공개 직전 가격 (장중 공개만).
+    until = None 1시간 뒤 / close 14:30 넘어 공개라 마감까지 / open·late 전날 종가부터 10시까지.
+    usual = 앞선 30거래일에 비슷한 시각에 같은 길이로 잰 변화 크기의 중앙값 (20개 미만이면 None)."""
+    px = dict(conn.execute('SELECT substr(ts,1,16), close FROM minute_bars WHERE symbol=? AND close>0', (symbol,)))
+    days = sorted({ts[:10] for ts in px})
+    closes = yahoo.krx_closes(conn, symbol)
+    prev = dict(zip(sorted(closes)[1:], sorted(closes)))
+    for r in rows:
+        step = (r.get('steps') or {}).get('60') or {}
+        h = r['hour'] = {'start': r.get('start'), 'price': r.get('base_price') if r.get('mode') == 'session' else None, 'own': step.get('own'), 'kq': step.get('kq') if step.get('diff') is not None else None,
+                         'until': None, 'usual': None}
+        if not r.get('start'):
+            continue
+        t, moves = kst(r['start']), []
+        spans = [(t + timedelta(minutes=m), t + timedelta(minutes=m + 60)) for m in (-60, 0, 60)]
+        if r['mode'] != 'session':
+            h['until'] = r['mode']
+        elif t.strftime('%H:%M') > '14:30':
+            h['until'], close = 'close', t.replace(hour=15, minute=30)
+            spans, left = [(t, close)], (close - t).total_seconds() / 60
+            for k in ('own', 'kq'):
+                h[k] = next((p[1] for p in r['path'][k] if p[0] == left), None)
+        for d in days[max(0, (i := bisect_left(days, r['start'][:10])) - 30):i]:
+            if h['until'] in ('open', 'late'):
+                moves.append(ratio(px.get(d + 'T10:00'), closes.get(prev.get(d))))
+            else:
+                moves += [ratio(px.get(d + b.strftime('T%H:%M')), px.get(d + a.strftime('T%H:%M'))) for a, b in spans]
+        moves = [abs(m) for m in moves if m is not None]
+        h['usual'] = median(moves) if len(moves) >= 20 else None

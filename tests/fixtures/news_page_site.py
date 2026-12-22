@@ -82,6 +82,14 @@ def main(out: Path) -> None:
             aid, ts = f"210{i}", f"2026-10-22T10:{6 + i:02d}"
             conn.execute("INSERT INTO articles(id,symbol,ts,office,title,url,category,mention,story,first_seen) VALUES (?,?,?,?,?,?,?,?,?,?)",
                          (aid, SYMBOL, ts, f"검증매체{i % 7}", "광학미러 공급 계약 체결", f"https://example.org/210{i % 7}", "회사 발표", "제목", "2001", ts))
+        # 10/22 장중 급락 구간 (소식 시간표에 함께 나옴)
+        conn.execute("INSERT INTO events(symbol,start_ts,last_ts,event_type,direction,peak_return_5m,peak_ts,status,tier,detection_rule) VALUES(?,?,?,?,?,?,?,?,?,?)",
+                     (SYMBOL, "2026-10-22T10:20", "2026-10-22T10:50", "price", "down", -0.021, "2026-10-22T10:50", "closed", "이벤트", "시험"))
+        if os.environ.get("GO_FIXTURE_LIVE_DAY"):     # 오늘 09:25 기사: 1시간 뒤 값은 아직 없음
+            conn.execute("INSERT INTO articles(id,symbol,ts,office,title,url,category,mention,story,first_seen) VALUES (?,?,?,?,?,?,?,?,?,?)",
+                         ("2901", SYMBOL, "2026-10-29T09:25", "검증통신", "오늘 나온 기사", "https://example.org/2901", "회사 발표", "제목", "2901", "2026-10-29T09:26"))
+            conn.execute("INSERT INTO articles(id,symbol,ts,office,title,url,category,mention,story,first_seen) VALUES (?,?,?,?,?,?,?,?,?,?)",
+                         ("2902", SYMBOL, "2026-10-29T07:10", "검증통신", "장 시작 전 기사", "https://example.org/2902", "회사 발표", "제목", "2902", "2026-10-29T07:11"))
         # 2003 기사보다 8분 먼저 접수된 같은 내용의 공시 → 기사 화면에 '선행 공시'
         conn.execute("INSERT INTO disclosures(no,symbol,date,ts,title,kind,pblntf,filer) VALUES (?,?,?,?,?,?,?,?)",
                      ("20261015000901", SYMBOL, "2026-10-15", "2026-10-15T13:02", "단일판매ㆍ공급계약체결", "공급계약", "I", "검증 종목"))

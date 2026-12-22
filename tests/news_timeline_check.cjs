@@ -1,0 +1,85 @@
+"use strict";
+// 주가 기록의 소식 시간표: 공개 1시간 뒤 이 종목·KOSDAQ, 급락 구간, 차트 점 연결, 아직 값이 없는 오늘 기사, 폰 아래 메뉴
+const assert = require("node:assert/strict");
+const fs = require("node:fs/promises"), fsSync = require("node:fs"), http = require("node:http"), os = require("node:os"), path = require("node:path");
+const { execFileSync } = require("node:child_process");
+const { chromium } = require("playwright");
+const MIME = { ".html": "text/html; charset=utf-8", ".js": "text/javascript", ".css": "text/css" };
+
+async function main() {
+  const venv = path.join(__dirname, "..", ".venv", "bin", "python");
+  const dir = await fs.mkdtemp(path.join(os.tmpdir(), "go-timeline-")), root = path.join(dir, "site");
+  execFileSync(fsSync.existsSync(venv) ? venv : "python3", [path.join(__dirname, "fixtures", "news_page_site.py"), root],
+    { stdio: "inherit", env: { ...process.env, GO_FIXTURE_LIVE_DAY: "1" } });
+  const server = http.createServer(async (q, r) => {
+    const p = new URL(q.url, "http://x").pathname, file = path.join(root, p.endsWith("/") ? p + "index.html" : p);
+    try { const body = await fs.readFile(file); r.writeHead(200, { "Content-Type": MIME[path.extname(file)] || "application/octet-stream" }); r.end(body); }
+    catch (_) { r.writeHead(404); r.end(); }
+  });
+  await new Promise((done) => server.listen(0, "127.0.0.1", done));
+  const browser = await chromium.launch();
+  try {
+    await Promise.all([[1280, 900], [390, 844]].map(async ([width, height]) => {
+      const page = await browser.newPage({ viewport: { width, height }, reducedMotion: "reduce" }), errors = [];
+      page.setDefaultTimeout(8000);
+      page.on("pageerror", (e) => errors.push(e.message));
+      await page.clock.setFixedTime(new Date("2026-10-29T09:31:00+09:00"));
+      await page.goto(`http://127.0.0.1:${server.address().port}/#/`);
+      await page.getByPlaceholder("비밀번호", { exact: true }).fill("public-site-password");
+      await page.getByRole("button", { name: "들어가기", exact: true }).click();
+      const rows = page.locator("#rec-news li");
+      // 오늘: 공개한 지 1시간이 안 된 기사는 언제 값이 나오는지
+      await page.locator('#rec-news [data-news="2901"]').waitFor();
+      assert.match(await page.locator("#rec-news").innerText(), /10\/29 소식 2건[\s\S]*09:25[\s\S]*오늘 나온 기사[\s\S]*검증통신[\s\S]*6분 전[\s\S]*54분 뒤 나옴/);
+      assert.match(await page.locator('#rec-news [data-news="2902"]').innerText(), /07:10[\s\S]*10시에 나옴/, "장 시작 전 기사는 10시까지 잼");
+      // 지난 날: 시각 순, 급락 구간은 같은 줄에. 종목과 KOSDAQ은 빼지 않고 따로
+      await page.locator("[data-jump]").evaluate((el) => { el.value = "2026-10-22"; el.dispatchEvent(new Event("change", { bubbles: true })); });
+      await page.locator('#rec-news [data-news="2001"]').waitFor();
+      assert.equal(await rows.count(), 2);
+      assert.match(await rows.nth(0).innerText(), /10:05[\s\S]*광학미러 공급 계약 체결[\s\S]*검증일보 외 7건[\s\S]*−2\.\d\d%\s*KOSDAQ \+0\.\d\d%/);
+      assert.match(await rows.nth(1).innerText(), /10:20[\s\S]*급락 구간 10:20~10:50[\s\S]*앞뒤 1시간에 새 소식 1건[\s\S]*−2\.10%/);
+      assert.doesNotMatch(await page.locator("#rec-news").innerText(), /평소|영향/, "평소 폭은 뉴스 목록에만");
+      assert.equal(await rows.nth(0).locator("a.tt").getAttribute("target"), "_blank", "제목은 원문을 새 창으로");
+      // 줄 ↔ 차트 점
+      await page.locator('#rec-chart .nw-mk[data-ids~="2001"]').waitFor();
+      if (width > 720) await rows.nth(0).hover(); else await rows.nth(0).locator("time").click();
+      await page.locator('#rec-chart .nw-mk.hot[data-ids~="2001"]').waitFor();
+      // 폰: 메뉴 네 칸이 아래에, 검색은 눌러야 나옴
+      const tabs = page.locator(".tabs :is(a, button):visible");
+      assert.deepEqual(await tabs.allInnerTexts(), width > 720 ? ["주가 기록", "뉴스"] : ["주가 기록", "일별 표", "뉴스", "검색"]);
+      if (width <= 720) {
+        assert.ok((await tabs.first().boundingBox()).y > height - 80);
+        assert.equal(await page.locator("#gsearch-q").isVisible(), false);
+        await tabs.nth(3).click();
+        assert.equal(await page.locator("#gsearch-q").evaluate((el) => el === document.activeElement), true);
+        await tabs.nth(1).click();
+        await page.locator(".days-table").waitFor();
+        assert.equal(await tabs.nth(1).getAttribute("aria-current"), "page");
+        assert.equal(await page.locator("#gsearch-q").isVisible(), false);
+        await tabs.nth(0).click();
+        await page.locator('#rec-news [data-news]').first().waitFor();
+      }
+      await rows.locator("a.tr").first().click();
+      await page.waitForFunction(() => /^#\/pr\/\d+$/.test(location.hash));
+      await page.locator("#pr-detail .fact").waitFor();
+      // 기사를 빠르게 바꿔 누르면 나중에 누른 기사가 남음 (먼저 것의 1분봉이 늦게 와도)
+      if (width > 900) {
+        await page.locator('#art-list button[data-id="2003"]').click();
+        await page.locator("#pr-detail .pr-title", { hasText: "반도체 장비용" }).waitFor();
+        await page.evaluate(() => { const real = crypto.subtle.decrypt.bind(crypto.subtle); let n = 0;
+          crypto.subtle.decrypt = async (...x) => { if (n++ < 2) await new Promise((done) => setTimeout(done, 700)); return real(...x); }; });
+        await page.locator('#art-list button[data-id="2002"]').click();
+        await page.locator('#art-list button[data-id="2001"]').click();
+        await page.waitForTimeout(1800);
+        assert.match(await page.locator("#pr-detail .pr-title").innerText(), /광학미러/);
+      }
+      assert.equal(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth), 0);
+      assert.deepEqual(errors, []);
+      await page.close();
+    }));
+    console.log("소식 시간표 확인 통과");
+  } finally {
+    await browser.close(); await new Promise((done) => server.close(done)); await fs.rm(dir, { recursive: true, force: true });
+  }
+}
+main().catch((e) => { console.error(e); process.exitCode = 1; });
