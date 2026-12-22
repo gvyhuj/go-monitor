@@ -72,3 +72,11 @@ def test_not_yet_one_hour(conn):
     day = fill(conn, 40)
     conn.execute("DELETE FROM minute_bars WHERE ts > ?", (f"{day}T10:20",))
     assert hour(conn, f"{day}T10:00")["own"] is None
+
+
+def test_market_is_kept_when_the_stock_did_not_trade_in_the_last_minute(conn):
+    day = fill(conn, 40)
+    conn.execute("DELETE FROM minute_bars WHERE symbol='X' AND ts=?", (f"{day}T09:59",))
+    assert hour(conn, f"{day}T10:00")["kq"] == pytest.approx((1000 + 10) / (1000 + 59 / 12) - 1)
+    conn.execute("DELETE FROM minute_bars WHERE symbol='X' AND ts=?", (f"{day}T14:49",))
+    assert hour(conn, f"{day}T14:50")["kq"] == pytest.approx((1000 + 390 / 12) / (1000 + 349 / 12) - 1)

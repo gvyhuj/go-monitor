@@ -30,6 +30,7 @@ def build():
         import webserver as ws
         sym = ws.load_settings()["symbol"]
         px = dict(c.execute("SELECT substr(ts,1,16), close FROM minute_bars WHERE symbol=? AND close>0", (sym,)))
+    kq = defaultdict(list)
     table, check, pick, months = defaultdict(Counter), Counter(), {}, defaultdict(Counter)
     for r in sorted(rows, key=lambda r: r.get("ts") or "", reverse=True):
         h = r.get("hour") or {}
@@ -40,6 +41,7 @@ def build():
         months[(r.get("ts") or "")[:7]][state] += 1
         if h.get("own") is not None:
             table[kind + " " + until]["KOSDAQ 없음"] += h.get("kq") is None
+            kq[until + (" 없음" if h.get("kq") is None else " 있음")].append(r["ts"][:10])
             table[kind + " " + until]["평소 부족"] += h.get("usual") is None
             pick.setdefault(kind + " " + until, r["id"])
             if until in ("1시간", "close"):      # 1분봉에서 따로 다시 계산해 맞는지
@@ -53,7 +55,7 @@ def build():
     busy = [d for d, _ in days.most_common() if d in {k[:10] for k in px}][:2]
     usual = sorted(h["usual"] for h in hours.values() if h.get("usual") is not None)
     own = sorted(abs(h["own"]) for h in hours.values() if h.get("own") is not None)
-    stat = {"전체 만들기 초": took, "add_hour 초": spent, "기록": lines, "종류별": table, "다시 계산": check,
+    stat = {"전체 만들기 초": took, "add_hour 초": spent, "기록": lines, "종류별": table, "다시 계산": check, "KOSDAQ 날짜 범위": {k: [min(v), max(v), len(v)] for k, v in kq.items()},
             "달별": {k: months[k] for k in sorted(months)}, "소식 많은 날": days.most_common(5), "고른 날": busy,
             "가장 긴 제목": max((len(a["title"]) for a in shown), default=0), "크기 KB": {k: len(raw[k]) // 1024 for k in ("hours", "reactions", "articles")},
             "평소 최소·중앙·최대": [usual[0], usual[len(usual) // 2], usual[-1]] if usual else None,

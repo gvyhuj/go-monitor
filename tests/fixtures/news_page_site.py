@@ -90,6 +90,8 @@ def main(out: Path) -> None:
                          ("2901", SYMBOL, "2026-10-29T09:25", "검증통신", "오늘 나온 기사", "https://example.org/2901", "회사 발표", "제목", "2901", "2026-10-29T09:26"))
             conn.execute("INSERT INTO articles(id,symbol,ts,office,title,url,category,mention,story,first_seen) VALUES (?,?,?,?,?,?,?,?,?,?)",
                          ("2902", SYMBOL, "2026-10-29T07:10", "검증통신", "장 시작 전 기사", "https://example.org/2902", "회사 발표", "제목", "2902", "2026-10-29T07:11"))
+            conn.execute("INSERT INTO articles(id,symbol,ts,office,title,url,category,mention,story,first_seen) VALUES (?,?,?,?,?,?,?,?,?,?)",
+                         ("2903", SYMBOL, "2024-04-05T10:00", "검증통신", "주가 기록이 없던 때 기사", "https://example.org/2903", "회사 발표", "제목", "2903", "2024-04-05T10:01"))
         # 2003 기사보다 8분 먼저 접수된 같은 내용의 공시 → 기사 화면에 '선행 공시'
         conn.execute("INSERT INTO disclosures(no,symbol,date,ts,title,kind,pblntf,filer) VALUES (?,?,?,?,?,?,?,?)",
                      ("20261015000901", SYMBOL, "2026-10-15", "2026-10-15T13:02", "단일판매ㆍ공급계약체결", "공급계약", "I", "검증 종목"))

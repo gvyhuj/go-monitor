@@ -537,6 +537,7 @@
     }
     // 글자끼리 겹치면(가까운 시각의 두 표시, 좁은 화면) 더 멀리 띄우거나 반대쪽으로
     const placeTags = () => {
+      if (!chart.panes()[0]) return;      // 그사이 화면을 옮겨 닫힌 차트
       const H = chart.panes()[0].getHeight() || el.clientHeight, W = el.clientWidth, placed = [];   // 가격 칸 안에만 (거래량 칸 침범 X)
       const hit = (a, b) => a.l < b.r + 4 && b.l < a.r + 4 && a.t < b.b + 4 && b.t < a.b + 4;
       const place = ({ g: { tag, ring, up }, x, y }) => {
@@ -783,7 +784,7 @@
     const t = (x) => (x.slice(0, 10) === kstParts().day ? "" : `${+x.slice(5, 7)}/${+x.slice(8, 10)} `) + x.slice(11, 16);
     const quoteAt = STATUS && STATUS.quote && STATUS.quote.traded_at, news = ((STATUS && STATUS.collect && STATUS.collect.sources) || []).find((r) => r.name === "이 종목 기사");
     const newsAt = (news && news.last_ok) || (STATUS && STATUS.published_at);
-    const label = (afterFresh ? `애프터마켓 ${RELAY.afterAt.slice(11, 16)}` : fresh ? `실시간 ${RELAY.at.slice(11, 16)}` : quoteAt ? `주가 ${t(quoteAt)}` : engineBase) + (newsAt ? ` · 소식 ${t(newsAt)} 확인` : "");
+    const label = (afterFresh ? `애프터마켓 ${RELAY.afterAt.slice(11, 16)}` : fresh ? `실시간 ${RELAY.at.slice(11, 16)}` : quoteAt ? `주가 ${t(quoteAt)}` : engineBase) + (newsAt ? ` · 소식 ${quoteAt && quoteAt.slice(0, 10) === newsAt.slice(0, 10) ? newsAt.slice(11, 16) : t(newsAt)} 확인` : "");
     setEngine(stuck ? "stale" : "ok", stuck ? `${label} · 수집 확인 필요` : label);
   }
   function setEngine(state, label) {
@@ -940,16 +941,17 @@
   // ---------------------------------------------------------------- 공개 1시간 뒤 변화
   // 주가 기록의 소식 시간표·뉴스 목록·기사 상세가 같은 값(core/observatory.add_hour)을 씀. 종목과 KOSDAQ은 서로 빼지 않고 나란히
   const UNTIL = { close: "마감까지", open: "10시까지", late: "다음 장 10시까지" };
-  function hourWait(h, untimed) {      // 아직 값이 없을 때: 언제 나오는지
-    if (untimed || !h) return untimed ? "시각 미상" : "자료 없음";
+  function hourWait(h, x) {      // 아직 값이 없을 때: 언제 나오는지
+    if (x.untimed) return "시각 미상";
+    if (!h || !h.start && Date.now() - Date.parse(x.ts) > 10 * 864e5) return "자료 없음";      // 오래된 소식: 그때 주가 기록이 없음
     if (!h.start) return "다음 장 10시 뒤";
     const due = h.until === "close" ? Date.parse(`${h.start.slice(0, 10)}T15:30:00+09:00`) : Date.parse(`${h.start}+09:00`) + 36e5;
     const left = Math.ceil((due - Date.now()) / 60000);
     return left > 0 ? h.until === "open" || h.until === "late" ? "10시에 나옴" : `${left}분 뒤 나옴` : left > -20 ? "곧 나옴" : "자료 없음";
   }
-  function hourHtml(h, untimed) {
-    if (!h || h.own == null) return `<span class="wt">${hourWait(h, untimed)}</span>`;
-    return `<b class="${sgnCls(h.own)}">${pct(h.own)}</b>${h.until ? `<small>${UNTIL[h.until]}</small>` : ""}${h.kq == null ? "" : `<small>KOSDAQ ${pct(h.kq)}</small>`}`;
+  function hourHtml(h, x) {
+    if (!h || h.own == null) return `<span class="wt">${hourWait(h, x)}</span>`;
+    return `<b class="${sgnCls(h.own)}">${pct(h.own)}</b>${h.until ? `<small>${UNTIL[h.until]}</small>` : ""}<small>KOSDAQ ${h.kq == null ? "자료 없음" : pct(h.kq)}</small>`;
   }
 
   // ---------------------------------------------------------------- dashboard
@@ -1221,7 +1223,7 @@
         return [x.untimed ? 1e4 : minOf(x.ts), `<li data-news="${esc(x.id)}"${fresh ? ' class="new"' : ""}><time>${x.untimed ? "--:--" : hhmm(x.ts)}</time><i class="mk ${x.k}"></i>
           <div>${x.url ? `<a class="tt" href="${esc(x.url)}" target="_blank" rel="noopener" title="원문 열기">${esc(x.title)}</a>` : `<span class="tt">${esc(x.title)}</span>`}
           <small>${esc(x.office || "")}${x.more ? ` 외 ${x.more}건` : ""}${h && h.price ? `<span class="tml-px"> · 공개 때 ${won(h.price)}원</span>` : ""}${fresh ? ` · <b>${ago ? `${ago}분 전` : "방금"}</b>` : ""}</small></div>
-          <a class="tr" href="#/pr/${esc(x.id)}" title="공개 뒤 주가 자세히">${hourHtml(h, x.untimed)}</a></li>`];
+          <a class="tr" href="#/pr/${esc(x.id)}" title="공개 뒤 주가 자세히">${hourHtml(h, x)}</a></li>`];
       });
       events.filter((e) => !isDaily(e) && e.tier !== "관찰" && e.tier !== "요청" && e.start_ts.slice(0, 10) === ds).forEach((e) => {
         const a = minOf(e.start_ts), b = minOf(e.peak_ts || e.last_ts), n = rows.filter((x) => !x.untimed && minOf(x.ts) >= a - 60 && minOf(x.ts) <= b + 60).length;
@@ -2896,7 +2898,7 @@ async function observationExtras(host, eid) {
     }
     // 오른쪽 숫자: 공개 1시간 뒤 이 종목 · 같은 시간 KOSDAQ · 평소 폭 (판단은 보는 사람이)
     const rxCell = (x) => { const h = hourOf(x), has = h && h.own != null;
-      return `<span class="al-rx">${hourHtml(h, x.untimed)}${has ? `<small>${h.usual == null ? "평소 자료 부족" : `평소 ±${(h.usual * 100).toFixed(2)}%`}</small>` : ""}</span>`; };
+      return `<span class="al-rx">${hourHtml(h, x)}${has ? `<small>${h.usual == null ? "평소 자료 부족" : `평소 ±${(h.usual * 100).toFixed(2)}%`}</small>` : ""}</span>`; };
     const currentRows = () => { const list = shown(artState.cat); return list.map(rxOf).filter(Boolean); };
     // 조건 버튼
     const topicsAll = [...new Set([...items.map((a) => a.topic), ...[...rxById.values()].map((r) => r.topic)].filter(Boolean))].sort();

@@ -424,13 +424,13 @@ def add_hour(conn, symbol, rows):
     start = 재기 시작한 시각 (None이면 아직 다음 거래일을 기다리는 중), price = 공개 직전 가격 (장중 공개만).
     until = None 1시간 뒤 / close 14:30 넘어 공개라 마감까지 / open·late 전날 종가부터 10시까지.
     usual = 앞선 30거래일에 비슷한 시각에 같은 길이로 잰 변화 크기의 중앙값 (20개 미만이면 None)."""
-    px = dict(conn.execute('SELECT substr(ts,1,16), close FROM minute_bars WHERE symbol=? AND close>0', (symbol,)))
+    px, kx = (dict(conn.execute('SELECT substr(ts,1,16), close FROM minute_bars WHERE symbol=? AND close>0', (s,))) for s in (symbol, yahoo.INDEX))
     days = sorted({ts[:10] for ts in px})
     closes = yahoo.krx_closes(conn, symbol)
     prev = dict(zip(sorted(closes)[1:], sorted(closes)))
     for r in rows:
         step = (r.get('steps') or {}).get('60') or {}
-        h = r['hour'] = {'start': r.get('start'), 'price': r.get('base_price') if r.get('mode') == 'session' else None, 'own': step.get('own'), 'kq': step.get('kq') if step.get('diff') is not None else None,
+        h = r['hour'] = {'start': r.get('start'), 'price': r.get('base_price') if r.get('mode') == 'session' else None, 'own': step.get('own'), 'kq': step.get('kq'),
                          'until': None, 'usual': None}
         if not r.get('start'):
             continue
@@ -441,8 +441,9 @@ def add_hour(conn, symbol, rows):
         elif t.strftime('%H:%M') > '14:30':
             h['until'], close = 'close', t.replace(hour=15, minute=30)
             spans, left = [(t, close)], (close - t).total_seconds() / 60
-            for k in ('own', 'kq'):
-                h[k] = next((p[1] for p in r['path'][k] if p[0] == left), None)
+            h['own'] = next((p[1] for p in r['path']['own'] if p[0] == left), None)
+        if r['mode'] == 'session':      # 종목의 마지막 체결이 1분 어긋나도 KOSDAQ은 KOSDAQ대로 잼 (1분 기록이 있는 날만)
+            h['kq'] = ratio(kx.get((spans[0 if h['until'] else 1][1]).strftime('%Y-%m-%dT%H:%M')), kx.get((t - timedelta(minutes=1)).strftime('%Y-%m-%dT%H:%M')))
         for d in days[max(0, (i := bisect_left(days, r['start'][:10])) - 30):i]:
             if h['until'] in ('open', 'late'):
                 moves.append(ratio(px.get(d + 'T10:00'), closes.get(prev.get(d))))

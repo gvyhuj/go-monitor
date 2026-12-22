@@ -1630,7 +1630,7 @@ button.seg-chip:hover { text-decoration: underline; text-underline-offset: 4px; 
 .score-line { align-items: start; margin: 0 0 14px; padding: 0; border: 0; background: none; }
 .al-note { display: flex; flex-wrap: wrap; gap: 2px 20px; margin: 0 0 10px; font-size: 12.5px; color: var(--muted); word-break: keep-all; }
 .al-note b { margin-right: 6px; font-weight: 600; color: var(--ink-2); }
-.art-list button[data-id] { padding-right: 124px; word-break: keep-all; overflow-wrap: anywhere; }
+.art-list button[data-id] { min-height: 106px; padding-right: 124px; word-break: keep-all; overflow-wrap: anywhere; }
 .art-list button[data-id]::after { display: none; }
 .art-list button[aria-current="true"], .art-list button[aria-current="true"]:is(:hover, :focus-visible) { background: color-mix(in srgb, var(--brand-blue) 9%, var(--surface)); box-shadow: none; }
 .al-rx { right: 16px; }
@@ -1698,7 +1698,7 @@ button.seg-chip:hover { text-decoration: underline; text-underline-offset: 4px; 
 @media (max-width: 900px) {
   /* 폰: 목록 → 기사, 한 번에 한 화면씩 */
   .art-list { max-height: none; overflow: visible; }
-  body:has(#pr-close) :is(.art-list, .page-head, #pr-score, .news-controls > :not(.art-more), .al-note) { display: none; }
+  body:has(#pr-close) :is(.art-list, .page-head, #pr-score, .news-controls > :not(.art-more), .disc-types, .al-note) { display: none; }
   body:has(#pr-close) .news-controls { display: flex; justify-content: flex-end; margin: 0 0 8px; }
   .pr-close-row { display: flex; flex-direction: column; align-items: stretch; gap: 8px; margin-bottom: 14px; }
   .pr-close-row .obs-eyebrow { display: none; }
@@ -1735,9 +1735,10 @@ button.seg-chip:hover { text-decoration: underline; text-underline-offset: 4px; 
   .rh-p small { margin-right: 6px; }
   .rh-nav { gap: 2px; }
   .rh-arw, .rh-today, .rh-more, .rh-date { height: 44px; min-height: 44px; }
-  .rh-arw { width: 44px; }
+  .rh-arw { width: 40px; }
+  .rh-today { padding: 0 8px; }
   .rh-today:disabled { display: none; }
-  .rh-more { margin-left: auto; padding: 0 12px; }
+  .rh-more { margin-left: auto; padding: 0 9px; }
   .rh-d .day-now { order: 9; width: 100%; }
   .rec-tabs { gap: 0; justify-content: space-between; }
   .rec-tabs button { min-height: 44px; padding: 0 9px; }

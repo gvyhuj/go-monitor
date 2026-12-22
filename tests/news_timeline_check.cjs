@@ -40,6 +40,15 @@ async function main() {
       assert.match(await rows.nth(1).innerText(), /10:20[\s\S]*급락 구간 10:20~10:50[\s\S]*앞뒤 1시간에 새 소식 1건[\s\S]*−2\.10%/);
       assert.doesNotMatch(await page.locator("#rec-news").innerText(), /평소|영향/, "평소 폭은 뉴스 목록에만");
       assert.equal(await rows.nth(0).locator("a.tt").getAttribute("target"), "_blank", "제목은 원문을 새 창으로");
+      // 주가 기록이 없던 때의 소식을 '다음 장 뒤 나옴'으로 쓰지 않음
+      await page.evaluate(() => { location.hash = "#/pr"; });
+      await page.locator("#art-list button[data-id]").first().waitFor();
+      if (width <= 720 && await page.locator("#pr-close").count()) await page.locator("#pr-close").click();
+      await page.locator("#art-cond").click(); await page.locator('#art-pop button[data-ck="range"][data-cv="all"]').click(); await page.keyboard.press("Escape");
+      assert.match(await page.locator('#art-list button[data-id="2903"] .al-rx').innerText(), /^자료 없음$/);
+      await page.evaluate(() => { location.hash = "#/"; });
+      await page.locator("[data-jump]").waitFor();
+      await page.locator("[data-jump]").evaluate((el) => { el.value = "2026-10-22"; el.dispatchEvent(new Event("change", { bubbles: true })); });
       // 줄 ↔ 차트 점
       await page.locator('#rec-chart .nw-mk[data-ids~="2001"]').waitFor();
       if (width > 720) await rows.nth(0).hover(); else await rows.nth(0).locator("time").click();
