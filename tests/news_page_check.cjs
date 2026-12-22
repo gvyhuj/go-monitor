@@ -318,6 +318,7 @@ async function main() {
 
       // 주요 숫자의 기간 수익률: 네이버처럼 'N개월 수익률' + ▲/▼
       await page.goto(`${base}/#/`);
+      await page.locator("[data-more]").click();
       await page.locator(".rs-ret").waitFor();
       assert.deepEqual(await page.locator(".rs-ret small").allInnerTexts(), ["1개월 수익률", "3개월 수익률", "1년 수익률"]);
       assert.match(await page.locator(".rs-ret b").first().innerText(), /^[▲▼]\s?\d+\.\d\d%$|^0\.00%$|^-$/);
@@ -396,6 +397,7 @@ async function main() {
       await page.getByPlaceholder("비밀번호", { exact: true }).fill(PASSWORD);
       await page.getByRole("button", { name: "들어가기", exact: true }).click();
       const seg = page.locator("#rec-bento .b-seg");
+      if (!(await seg.isVisible())) await page.locator("[data-more]").click();
       await seg.locator(".seg-chip").first().waitFor();
       assert.match(await seg.innerText(), /10\/28 테마 등락\s*네이버 테마[\s\S]*방위산업\/전쟁 및 테러\s*\+0\.80%[\s\S]*우주항공산업\s*−2\.40%/);
       assert.doesNotMatch(await seg.innerText(), /WICS|반도체/);
@@ -523,6 +525,7 @@ async function main() {
       await page.getByPlaceholder("비밀번호", { exact: true }).fill(PASSWORD);
       await page.getByRole("button", { name: "들어가기", exact: true }).click();
       const seg = page.locator("#rec-bento .b-seg");
+      if (!(await seg.isVisible())) await page.locator("[data-more]").click();
       await seg.locator(".seg-chip").first().waitFor();
       await seg.getByRole("button", { name: /우주항공산업/ }).click();
       const pop = page.locator("#ind-modal");
