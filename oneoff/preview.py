@@ -76,7 +76,8 @@ def lock():
     ek = pub.encrypt(k, padding.OAEP(mgf=padding.MGF1(hashes.SHA256()), algorithm=hashes.SHA256(), label=None))
     s = base64.b64encode(ek + iv + AESGCM(k).encrypt(iv, buf.getvalue(), None)).decode()
     for i in range(0, len(s), 30000):
-        print("ENC:" + s[i:i + 30000])
+        t = s[i:i + 30000]
+        print("ENC:" + "-".join(t[j:j + 3] for j in range(0, len(t), 3)))   # 암호문이 Secret 값과 우연히 겹쳐 *** 로 가려지지 않게
 
 
 OUT.mkdir(exist_ok=True)
