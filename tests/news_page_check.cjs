@@ -79,7 +79,7 @@ async function main() {
       // One page: no separate 뉴스 반응 view; '회사 발표' articles are in 자사 보도자료.
       assert.deepEqual(await page.locator(".view-seg a").allInnerTexts(), ["목록", "대시보드"]);
       // README 탭 없음, 맨 아래 출처 문구·로그아웃 없음
-      assert.deepEqual(await page.locator(".tabs :is(a, button):visible").allInnerTexts(), width > 720 ? ["주가 기록", "뉴스"] : ["주가 기록", "일별 표", "뉴스", "검색"]);
+      assert.deepEqual(await page.locator(".tabs :is(a, button):visible").allInnerTexts(), width > 720 ? ["주가 기록", "일별 표", "뉴스"] : ["주가 기록", "일별 표", "뉴스", "검색"]);
       assert.equal((await page.locator("#foot").innerText()).trim(), "");
       assert.deepEqual((await list.evaluateAll((xs) => xs.map((x) => x.dataset.id))).sort(), ["2001", "2002", "2003"]);
       // 목록 숫자는 언제나 공개 1시간 뒤: 이 종목, 같은 시간 KOSDAQ(빼지 않고 나란히), 평소 폭. 아래 +30분을 눌러도 그대로

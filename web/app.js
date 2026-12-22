@@ -427,14 +427,13 @@
       priceLineVisible: false, lastValueVisible: false, crosshairMarkerVisible: false,
       priceFormat: { type: "custom", minMove: 1, formatter: (v) => won(v) }, visible: kqOn(),
     }, 0) : null;
-    // 선 색: 전일 종가(없으면 첫 봉)보다 위면 빨강, 아래면 파랑 (네이버·증권사 앱처럼)
-    const ref = prevClose || (bars.length ? bars[0].c : null), last = bars.length ? bars[bars.length - 1].c : null;
-    const lineColor = kindColor(ref && last != null && last < ref ? "down" : "up", dark);
+    // 선은 글자색 하나로: 빨강·파랑은 등락 숫자와 날짜 칸에만 써서 크게 움직인 날이 먼저 보이게
+    const lineColor = dark ? "#FFFFFF" : css("--ink");
     // 선 아래를 선 색으로 옅게 채우고 아래로 갈수록 투명하게 (그라데이션)
     const rgba = (a) => { const m = /^#?([0-9a-f]{6})$/i.exec(String(lineColor).trim()); if (!m) return "transparent";
       const v = parseInt(m[1], 16); return `rgba(${v >> 16}, ${(v >> 8) & 255}, ${v & 255}, ${a})`; };
     const price = chart.addSeries(LW.AreaSeries, {
-      lineColor, topColor: rgba(0.3), bottomColor: rgba(0.02), lineWidth: 1.5, priceLineVisible: false, lastValueVisible: true,
+      lineColor, topColor: rgba(0.06), bottomColor: rgba(0), lineWidth: 1.5, priceLineVisible: false, lastValueVisible: true,
       priceFormat: { type: "custom", minMove: 1, formatter: (v) => won(v) },
       crosshairMarkerRadius: 4,
     }, 0);
@@ -941,6 +940,9 @@
   // ---------------------------------------------------------------- 공개 1시간 뒤 변화
   // 주가 기록의 소식 시간표·뉴스 목록·기사 상세가 같은 값(core/observatory.add_hour)을 씀. 종목과 KOSDAQ은 서로 빼지 않고 나란히
   const UNTIL = { close: "마감까지", open: "10시까지", late: "다음 장 10시까지" };
+  // 소식 표시 세 가지: 차트·날짜 목록·소식 줄이 같은 모양과 이름을 씀
+  const MARKS = [["pr", "자사 보도자료"], ["disc", "주요 공시"], ["ext", "외부 기사"]];
+  const MARK_NAME = Object.fromEntries(MARKS), markKey = MARKS.map(([k, t]) => `<span><i class="mk ${k}"></i>${t}</span>`).join("");
   function hourWait(h, x) {      // 아직 값이 없을 때: 언제 나오는지
     if (x.untimed) return "시각 미상";
     if (!h || !h.start && Date.now() - Date.parse(x.ts) > 10 * 864e5) return "자료 없음";      // 오래된 소식: 그때 주가 기록이 없음
@@ -957,11 +959,8 @@
   // ---------------------------------------------------------------- dashboard
   // 최근 거래일(최대 15일)을 하루 한 장씩 세로로 쌓음. 카드가 화면 가까이 오면 그날 자료를 불러옴.
   // 이상변동이 없던 날은 한 줄로 접어 두고, 누르면 차트를 펼침. 오늘 카드만 30초마다 새로 그림.
-  // 주가 기록: [차트] [일별 표] (차트 = 기간 탭 + 히트맵 + 고른 날, 급등·급락 기록 내려받기는 일별 표에)
-  const VIEWS = [["recent", "차트", "#/"], ["days", "일별 표", "#/days"]];
   async function pageDashboard(view = "recent") {
-    main.innerHTML = `<div class="wrap"><div class="view-bar"><div class="seg" role="tablist" aria-label="보기">${VIEWS.map(([v, t, h]) =>
-      `<a href="${h}" role="tab" aria-pressed="${v === view}">${t}</a>`).join("")}</div></div><div id="view"></div></div>`;
+    main.innerHTML = `<div class="wrap"><div id="view"></div></div>`;
     if (view === "days") return viewDays();
     return viewCalendar();
   }
@@ -1215,15 +1214,60 @@
     const inRange = () => spanRows(daily, calState);
     // 소식 시간표: 고른 날 소식을 공개 시각 순으로 (차트의 점과 같은 기준, 시각을 모르는 것은 맨 뒤). 장중 급등·급락 구간도 같은 줄에 끼움
     const minOf = (ts) => +ts.slice(11, 13) * 60 + +ts.slice(14, 16);
+    // 날짜 목록: 모양은 그날 소식, 칸 색은 하루 변화 (2% 단위로 진하게)
+    const tint = (v) => (v == null ? "" : `${v < 0 ? "dn" : "up"}${v ? Math.min(4, Math.floor(Math.abs(v) * 50) + 1) : 0}`);
+    const chgOf = (x) => { const lv = x.date === latest ? liveFor(latest) : null; return lv ? lv.chg : x.change; };
+    const cell = (x) => { const v = chgOf(x); return `<b class="tint ${tint(v)}">${v == null ? "-" : pct(v)}</b>`; };
+    function drawDays() {
+      const el = $("#rec-days ol"), html = [...daily].reverse().map((x) => {
+        const n = news(x.date), on = x.date === calState.sel, ks = MARKS.filter(([k]) => n[k]);
+        return `<li><button type="button" data-pick="${x.date}" ${on ? 'aria-current="date"' : 'tabindex="-1"'}><span>${mdOf(x.date)} <small>${"일월화수목금토"[new Date(x.date).getUTCDay()]}</small></span>
+          <span class="dy-k" ${ks.length ? `role="img" aria-label="${ks.map(([k, t]) => `${t} ${n[k]}건`).join(", ")}"` : ""}>${ks.map(([k]) => `<i class="mk ${k}"></i>${n[k] > 1 ? `<small>${n[k]}</small>` : ""}`).join("")}</span>${cell(x)}</button></li>`;
+      }).join("");
+      if (el._html === html) return;
+      const focus = el.contains(document.activeElement), moved = el._sel !== calState.sel;
+      el._html = html; el._sel = calState.sel; el.innerHTML = html;
+      const on = $("[aria-current]", el);
+      if (focus) on.focus({ preventScroll: true });
+      if (moved) {      // 고른 날이 목록 안에 보이게 (페이지는 움직이지 않음)
+        const a = el.getBoundingClientRect(), b = on.getBoundingClientRect();
+        if (b.top < a.top || b.bottom > a.bottom) el.scrollTop += b.top - a.top - a.height / 3;
+        if (b.left < a.left || b.right > a.right) el.scrollLeft += b.left - a.left - a.width / 3;
+      }
+    }
+    // 소식 옆 작은 그래프: 공개 15분 전 ~ 1시간 뒤, 공개 때 값이 0 (실선 이 종목, 점선 KOSDAQ, 세로선 공개 시각)
+    let dayBars = null;
+    function spark(x) {
+      const d = dayBars, t = minOf(x.ts);
+      if (!d || d.date !== calState.sel || x.untimed || t < 540 || t >= 930) return "";
+      const line = (bars) => {
+        const xs = (bars || []).map((b) => [minOf(b.t), b.c]), b0 = xs.filter((b) => b[0] <= t).pop() || xs[0];
+        return b0 ? xs.filter((b) => b[0] >= t - 15 && b[0] <= t + 60).map((b) => [b[0] - t, b[1] / b0[1] - 1]) : [];
+      };
+      const own = line(d.bars), kq = line(d.kosdaq);
+      if (own.length < 2) return "";
+      const m = Math.max(0.02, ...own.concat(kq).map((p) => Math.abs(p[1])));      // 위아래 최소 ±2%: 작은 흔들림이 커 보이지 않게
+      const pts = (l) => l.map(([a, v]) => `${((a + 15) * 2).toFixed(0)},${(17 - v / m * 15).toFixed(1)}`).join(" ");
+      return `<svg class="tml-sp" viewBox="0 0 150 34" aria-hidden="true"><line x1="30" x2="30" y1="0" y2="34"/>${kq.length > 1 ? `<polyline class="kq" points="${pts(kq)}"/>` : ""}<polyline points="${pts(own)}"/></svg>`;
+    }
+    // 소식 없는 날: 가까운 거래일의 소식 세 건으로 바로 가기
+    function nearNews(ds) {
+      const at = daily.findIndex((x) => x.date === ds);
+      const near = daily.map((x, i) => [Math.abs(i - at), x]).filter(([, x]) => (artDay[x.date] || discDay[x.date])).sort((p, q) => p[0] - q[0]).slice(0, 3).map((p) => p[1]).sort((p, q) => (p.date < q.date ? 1 : -1));
+      return near.length ? `<p>가까운 날 소식, 색 칸은 그날 하루 변화</p><ol class="near">${near.map((x) => {
+        const ar = artDay[x.date] || [], pr = ar.find(isPr), dc = (discDay[x.date] || [])[0], y = pr || dc || ar[0], k = pr ? "pr" : dc ? "disc" : "ext";
+        return `<li><button type="button" data-pick="${x.date}"><time>${mdOf(x.date)}</time><i class="mk ${k}" role="img" aria-label="${MARK_NAME[k]}"></i><span class="tt">${esc(y.title)}</span>${cell(x)}</button></li>`;
+      }).join("")}</ol>` : "";
+    }
     function drawNews() {
       const ds = calState.sel, el = $("#rec-news"), k = kstParts(), now = k.day === ds ? Math.floor(k.hm / 100) * 60 + k.hm % 100 : 1e9;
-      const rows = [...(artDay[ds] || []).map((a) => ({ ...a, k: isPr(a) ? "pr" : "ext", more: articleEntries(a).length - 1 })), ...(discDay[ds] || []).map((x) => ({ ...x, k: "disc", office: "공시", more: 0 }))];
+      const rows = [...(artDay[ds] || []).map((a) => ({ ...a, k: isPr(a) ? "pr" : "ext", more: articleEntries(a).length - 1 })), ...(discDay[ds] || []).map((x) => ({ ...x, k: "disc", more: 0 }))];
       const li = rows.map((x) => {
         const h = hours[x.id], ago = x.untimed ? 99 : now - minOf(x.ts), fresh = ago >= 0 && ago < 10;
         return [x.untimed ? 1e4 : minOf(x.ts), `<li data-news="${esc(x.id)}"${fresh ? ' class="new"' : ""}><time>${x.untimed ? "--:--" : hhmm(x.ts)}</time><i class="mk ${x.k}"></i>
           <div>${x.url ? `<a class="tt" href="${esc(x.url)}" target="_blank" rel="noopener" title="원문 열기">${esc(x.title)}</a>` : `<span class="tt">${esc(x.title)}</span>`}
-          <small>${esc(x.office || "")}${x.more ? ` 외 ${x.more}건` : ""}${h && h.price ? `<span class="tml-px"> · 공개 때 ${won(h.price)}원</span>` : ""}${fresh ? ` · <b>${ago ? `${ago}분 전` : "방금"}</b>` : ""}</small></div>
-          <a class="tr" href="#/pr/${esc(x.id)}" title="공개 뒤 주가 자세히">${hourHtml(h, x)}</a></li>`];
+          <small>${x.k === "disc" ? "주요 공시" : `${x.k === "pr" ? "보도자료" : MARK_NAME[x.k]} · ${esc(x.office || "")}`}${x.more ? ` 외 ${x.more}건` : ""}${fresh ? ` · <b>${ago ? `${ago}분 전` : "방금"}</b>` : ""}</small>${spark(x)}</div>
+          <a class="tr" href="#/pr/${esc(x.id)}" title="${h && h.price ? `공개 때 ${won(h.price)}원 · ` : ""}공개 뒤 주가 자세히">${hourHtml(h, x)}</a></li>`];
       });
       events.filter((e) => !isDaily(e) && e.tier !== "관찰" && e.tier !== "요청" && e.start_ts.slice(0, 10) === ds).forEach((e) => {
         const a = minOf(e.start_ts), b = minOf(e.peak_ts || e.last_ts), n = rows.filter((x) => !x.untimed && minOf(x.ts) >= a - 60 && minOf(x.ts) <= b + 60).length;
@@ -1231,8 +1275,9 @@
           <div><button type="button" class="tt" data-ev="${e.id}">${kindOf(e)} 구간 ${hhmm(e.start_ts)}~${hhmm(e.peak_ts || e.last_ts)}</button><small>앞뒤 1시간에 ${n ? `새 소식 ${n}건` : "새 소식 없음"}</small></div>
           <span class="tr"><b class="${sgnCls(e.peak_return_5m)}">${pct(e.peak_return_5m)}</b>${e.kosdaq_change == null ? "" : `<small>KOSDAQ ${pct(e.kosdaq_change)}</small>`}</span></li>`]);
       });
-      const html = `<div class="tml-h"><h3>${mdOf(ds)} 소식 ${rows.length}건</h3><a href="#/pr">뉴스 전체</a></div>
-        ${rows.length ? '<p>오른쪽은 공개 1시간 뒤 변화, 아래는 같은 시간 KOSDAQ</p>' : ""}<ol>${li.sort((p, q) => p[0] - q[0]).map((x) => x[1]).join("") || '<li class="none">이날은 소식이 없습니다.</li>'}</ol>`;
+      const sp = li.some((x) => x[1].includes("tml-sp"));
+      const html = `<div class="tml-h"><h3>${mdOf(ds)} 소식 ${rows.length ? `${rows.length}건` : "없음"}</h3><a href="#/pr">뉴스 전체</a></div>
+        ${rows.length ? '<p>오른쪽은 공개 1시간 뒤 변화, 아래는 같은 시간 KOSDAQ' + (sp ? "<br>그래프는 공개 15분 전~1시간 뒤, 점선은 KOSDAQ" : "") + "</p>" : ""}${li.length ? `<ol>${li.sort((p, q) => p[0] - q[0]).map((x) => x[1]).join("")}</ol>` : ""}${rows.length ? "" : nearNews(ds)}`;
       if (el._html !== html) { el._html = html; el.innerHTML = html; }
     }
     // 줄에 마우스를 올리면(폰은 누르면) 차트의 그 소식 점을 크게
@@ -1266,10 +1311,10 @@
           ${periodHtml(daily, calState, "data-period")}
           <div id="rec-head"></div>
           <div class="rec-main"><div class="rec-left"><div id="rec-chart"></div>
-            <div class="rec-legend"><span><i class="mk pr"></i>자사 보도자료</span><span><i class="mk disc"></i>주요 공시</span><span><i class="mk ext"></i>외부 기사</span></div></div>
+            <div class="rec-legend"><b>차트 위 표시</b>${markKey}<span class="sub-key">작은 표시는 같은 내용을 실은 다른 매체</span></div></div>
           </div>
-        </section><section class="tml" id="rec-news" aria-label="그날 소식"></section><aside class="rec-side" id="rec-side"></aside><div class="tcard b-seg">${segHtml()}</div></div>
-        <section id="rec-day"></section>`;
+        </section><section id="rec-days" aria-label="날짜별 등락"><h3>날짜별 등락</h3><p>모양은 그날 소식, 색은 하루 변화</p><div class="rec-legend">${markKey}</div><ol></ol></section>
+        <section id="rec-day"></section><section class="tml" id="rec-news" aria-label="그날 소식"></section><aside class="rec-side" id="rec-side"></aside><div class="tcard b-seg">${segHtml()}</div></div>`;
       const news = $("#rec-news", box);
       news.onmouseover = (ev) => { if (!NARROW.matches) pointNews(ev.target.closest("[data-news]"), true); };
       news.onmouseout = (ev) => { if (!NARROW.matches) pointNews(ev.target.closest("[data-news]"), false); };
@@ -1388,6 +1433,7 @@
       const h = $("#rec-head"), s = $("#rec-side");
       if (h) { h.innerHTML = headHtml(); countUp(h); }      // 날짜를 바꾸면 가격·등락·KOSDAQ 숫자가 이전 값에서 새 값으로
       if (s) s.innerHTML = sideHtml();
+      drawDays();
       // 가장 최근 거래일이 +10% 이상: 하루에 한 번 축하 종이 조각
       if (calState.sel === latest && price[latest]) { const lv = liveFor(latest); confettiOnce(latest, lv ? lv.chg : price[latest].change); }
     }
@@ -1539,6 +1585,7 @@
         } catch (_) {}
       }
       if (seq !== loadSeq || !el.isConnected) return;
+      dayBars = coarseIv ? null : d; drawNews();
       const sig = JSON.stringify([ds, coarseIv, d && d.bars && d.bars.length, d && d.bars && d.bars[d.bars.length - 1], d && d.events && d.events.length, (artDay[ds] || []).length, (discDay[ds] || []).length]);
       if (silent && sig === daySig) return;
       daySig = sig;
@@ -1630,7 +1677,14 @@
       const del = ev.target.closest("[data-ev-del]");
       if (del) { deleteRecord(del); return; }
     };
-    box.onkeydown = (ev) => {     // 숫자 입력 막기: Enter·스페이스·↓는 달력 열기, Tab·Esc는 그대로
+    box.onkeydown = (ev) => {
+      const dy = ev.target.closest("#rec-days [data-pick]"), mv = { ArrowDown: 1, ArrowRight: 1, ArrowUp: -1, ArrowLeft: -1 }[ev.key];
+      if (dy && mv) {      // 날짜 목록은 화살표로 옮김 (Tab은 고른 날 하나에만 섬)
+        ev.preventDefault();
+        const x = daily[daily.findIndex((y) => y.date === dy.dataset.pick) - mv];
+        if (x) pick(x.date);
+        return;
+      }     // 숫자 입력 막기: Enter·스페이스·↓는 달력 열기, Tab·Esc는 그대로
       if (ev.target.matches("[data-head].is-click") && (ev.key === "Enter" || ev.key === " ")) { ev.preventDefault(); openHead(); return; }
       const j = ev.target.closest("[data-jump]");
       if (!j || ev.key === "Tab" || ev.key === "Escape") return;
@@ -1662,7 +1716,7 @@
       const [next, ev] = await Promise.all([getNews(), api("/api/events").catch(() => null)]);
       if (!$("#rec-news")) return;
       [arts, discs, hours] = next; if (ev) events = ev.events || [];
-      sortNews(); drawNews();
+      sortNews(); drawNews(); drawDays();
     };
     const redrawToday = () => {      // 1일 탭에서 최근 거래일을 보고 있으면 새로 (구간 원인 입력 중이면 그대로)
       const host = calState.range === "1d" ? "#rec-chart" : "#rec-daychart";
@@ -3854,7 +3908,7 @@ async function observationExtras(host, eid) {
     if (page !== lastRoutePage) { lastRoutePage = page; enter(main, "mv-page"); }      // 화면이 바뀔 때만 부드럽게 (같은 화면 갱신은 그대로)
     if (page !== "pr") artState.day = null;
     document.querySelectorAll(".tabs a").forEach((a) => {
-      const on = a.dataset.route === (page === "days" && NARROW.matches ? "days" : ["dash", "calendar", "events", "days"].includes(page) ? "dash" : ["pivot", "react"].includes(page) ? "pr" : page);
+      const on = a.dataset.route === (["dash", "calendar", "events"].includes(page) ? "dash" : ["pivot", "react"].includes(page) ? "pr" : page);
       if (on) a.setAttribute("aria-current", "page"); else a.removeAttribute("aria-current");
     });
     const dashView = { dash: "recent", calendar: "recent", events: "recent", days: "days" }[page];

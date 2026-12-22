@@ -32,12 +32,28 @@ async function main() {
       await page.locator('#rec-news [data-news="2901"]').waitFor();
       assert.match(await page.locator("#rec-news").innerText(), /10\/29 소식 2건[\s\S]*09:25[\s\S]*오늘 나온 기사[\s\S]*검증통신[\s\S]*6분 전[\s\S]*54분 뒤 나옴/);
       assert.match(await page.locator('#rec-news [data-news="2902"]').innerText(), /07:10[\s\S]*10시에 나옴/, "장 시작 전 기사는 10시까지 잼");
+      // 날짜별 등락: 폰은 차트·표시 설명 아래, 넓은 화면은 왼쪽. 표시마다 뜻이 화면에 적혀 있음
+      const days = page.locator("#rec-days"), day = (d) => days.locator(`[data-pick="${d}"]`);
+      const at = await page.evaluate(() => Object.fromEntries(["#rec-chart", ".rec-left .rec-legend", "#rec-days", "#rec-news"].map((q) => { const r = document.querySelector(q).getBoundingClientRect(); return [q, { x: r.x, y: r.y }]; })));
+      if (width <= 720) assert.ok(at["#rec-chart"].y < at[".rec-left .rec-legend"].y && at[".rec-left .rec-legend"].y < at["#rec-days"].y && at["#rec-days"].y < at["#rec-news"].y, JSON.stringify(at));
+      else assert.ok(at["#rec-days"].x < at["#rec-chart"].x && at["#rec-chart"].x < at["#rec-news"].x, JSON.stringify(at));
+      assert.match(await page.locator(".rec-left .rec-legend").innerText(), /자사 보도자료[\s\S]*주요 공시[\s\S]*외부 기사/);
+      assert.equal(await days.locator("[aria-current]").getAttribute("data-pick"), "2026-10-29");
+      assert.equal(await day("2026-10-29").locator(".dy-k").getAttribute("aria-label"), "자사 보도자료 2건");
+      // 누르거나 화살표로 날짜를 옮기고, 소식 없는 날은 가까운 소식으로 이어 줌
+      await day("2026-10-28").click();
+      await page.keyboard.press("ArrowDown");
+      await page.waitForFunction(() => document.activeElement?.dataset.pick === "2026-10-27" && document.activeElement.getAttribute("aria-current"));
+      assert.match(await page.locator("#rec-news").innerText(), /10\/27 소식 없음[\s\S]*가까운 날 소식/);
+      await page.locator("#rec-news .near [data-pick]").first().click();
+      await page.locator("#rec-news [data-news]").first().waitFor();
       // 지난 날: 시각 순, 급락 구간은 같은 줄에. 종목과 KOSDAQ은 빼지 않고 따로
       await page.locator("[data-jump]").evaluate((el) => { el.value = "2026-10-22"; el.dispatchEvent(new Event("change", { bubbles: true })); });
       await page.locator('#rec-news [data-news="2001"]').waitFor();
       assert.equal(await rows.count(), 2);
       assert.match(await rows.nth(0).innerText(), /10:05[\s\S]*광학미러 공급 계약 체결[\s\S]*검증일보 외 7건[\s\S]*−2\.\d\d%\s*KOSDAQ \+0\.\d\d%/);
       assert.match(await rows.nth(1).innerText(), /10:20[\s\S]*급락 구간 10:20~10:50[\s\S]*앞뒤 1시간에 새 소식 1건[\s\S]*−2\.10%/);
+      await rows.nth(0).locator(".tml-sp").waitFor({ state: "attached" });      // 공개 앞뒤 작은 그래프
       assert.doesNotMatch(await page.locator("#rec-news").innerText(), /평소|영향/, "평소 폭은 뉴스 목록에만");
       assert.equal(await rows.nth(0).locator("a.tt").getAttribute("target"), "_blank", "제목은 원문을 새 창으로");
       // 주가 기록이 없던 때의 소식을 '다음 장 뒤 나옴'으로 쓰지 않음
@@ -68,7 +84,7 @@ async function main() {
       await page.locator('#rec-chart .nw-mk.hot[data-ids~="2001"]').waitFor();
       // 폰: 메뉴 네 칸이 아래에, 검색은 눌러야 나옴
       const tabs = page.locator(".tabs :is(a, button):visible");
-      assert.deepEqual(await tabs.allInnerTexts(), width > 720 ? ["주가 기록", "뉴스"] : ["주가 기록", "일별 표", "뉴스", "검색"]);
+      assert.deepEqual(await tabs.allInnerTexts(), width > 720 ? ["주가 기록", "일별 표", "뉴스"] : ["주가 기록", "일별 표", "뉴스", "검색"]);
       if (width <= 720) {
         assert.ok((await tabs.first().boundingBox()).y > height - 80);
         assert.equal(await page.locator("#gsearch-q").isVisible(), false);
