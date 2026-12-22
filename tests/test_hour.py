@@ -80,3 +80,9 @@ def test_market_is_kept_when_the_stock_did_not_trade_in_the_last_minute(conn):
     assert hour(conn, f"{day}T10:00")["kq"] == pytest.approx((1000 + 10) / (1000 + 59 / 12) - 1)
     conn.execute("DELETE FROM minute_bars WHERE symbol='X' AND ts=?", (f"{day}T14:49",))
     assert hour(conn, f"{day}T14:50")["kq"] == pytest.approx((1000 + 390 / 12) / (1000 + 349 / 12) - 1)
+
+
+def test_nine_sharp_is_measured_from_the_previous_close(conn):
+    day = fill(conn, 40)
+    h = hour(conn, f"{day}T09:00")          # 09:00 정각에는 '공개 직전 가격'이 없어 장 시작 전 기사처럼 잼
+    assert h == hour(conn, f"{day}T08:10") and h["until"] == "open" and h["own"] is not None

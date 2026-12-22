@@ -219,7 +219,7 @@ def observe(conn, symbol, public_at, unknown=False):
         out.update(status='pending',missing_reason='다음 반응 거래일 관측 대기')
         return out
     day = candidates[0]
-    mode = 'late' if t.strftime('%H:%M') > '15:00' and day > t.date().isoformat() else 'open' if day > t.date().isoformat() or t.strftime('%H:%M') < '09:00' else 'session'
+    mode = 'late' if t.strftime('%H:%M') > '15:00' and day > t.date().isoformat() else 'open' if day > t.date().isoformat() or t.strftime('%H:%M') <= '09:00' else 'session'
     start = t if mode == 'session' else datetime.fromisoformat(day+'T09:00')
     frame = yahoo.reaction_frame(conn,symbol,day,start,mode,min_minutes=1)
     out.update(day=day,mode=mode,start=start.isoformat(timespec='seconds'),status='partial',missing_reason=None)

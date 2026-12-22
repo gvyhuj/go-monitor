@@ -49,6 +49,19 @@ async function main() {
       await page.evaluate(() => { location.hash = "#/"; });
       await page.locator("[data-jump]").waitFor();
       await page.locator("[data-jump]").evaluate((el) => { el.value = "2026-10-22"; el.dispatchEvent(new Event("change", { bubbles: true })); });
+      // 폰: 시세 줄과 날짜 줄이 카드 안에 한 줄씩 (네 자리 값·애프터마켓·'오늘' 단추가 다 있을 때)
+      if (width <= 720) for (const w of [390, 360]) {
+        await page.setViewportSize({ width: w, height });
+        const box = await page.evaluate(() => {
+          document.querySelector(".rh-p b").textContent = "+13.53%";
+          if (!document.querySelector(".rh-after")) document.querySelector(".rh-r").insertAdjacentHTML("beforeend", '<span class="rh-after"></span>');
+          document.querySelector(".rh-after").innerHTML = "애프터마켓 <b>10,520원</b> −0.38% −40원 · 20:00";
+          const r = (q) => document.querySelector(q).getBoundingClientRect();
+          return { card: r(".rh-box").right, kq: r(".rh-kq").right, more: r(".rh-more").right, gap: Math.abs(r(".rh-more").top - r(".rh-today").top) };
+        });
+        assert.ok(box.kq <= box.card + 1 && box.more <= box.card + 1 && box.gap < 6, `폰 ${w}: ${JSON.stringify(box)}`);
+      }
+      await page.setViewportSize({ width, height });
       // 줄 ↔ 차트 점
       await page.locator('#rec-chart .nw-mk[data-ids~="2001"]').waitFor();
       if (width > 720) await rows.nth(0).hover(); else await rows.nth(0).locator("time").click();
