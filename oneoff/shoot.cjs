@@ -7,7 +7,7 @@ const TYPE = { ".html": "text/html; charset=utf-8", ".js": "text/javascript", ".
     try { const b = fs.readFileSync(f); r.writeHead(200, { "Content-Type": TYPE[path.extname(f)] || "application/octet-stream" }); r.end(b); } catch (_) { r.writeHead(404); r.end(); } });
   await new Promise((d) => s.listen(0, "127.0.0.1", d));
   const base = `http://127.0.0.1:${s.address().port}/`, b = await chromium.launch(process.env.CHROME ? { executablePath: process.env.CHROME } : { channel: "chrome" });
-  await Promise.all([["pc", 1440, 900, "light"], ["phone", 390, 844, "light"], ["dark", 390, 844, "dark"], ["small", 360, 740, "light"], ["pcdark", 1440, 900, "dark"]].map(async ([n, w, h, colorScheme]) => {
+  await Promise.all([["pc", 1440, 900, "light"], ["phone", 390, 844, "light"], ["dark", 390, 844, "dark"], ["small", 360, 740, "light"], ["mid", 375, 812, "light"], ["pcdark", 1440, 900, "dark"]].map(async ([n, w, h, colorScheme]) => {
     const c = await b.newContext({ viewport: { width: w, height: h }, colorScheme, reducedMotion: "reduce", hasTouch: w < 700 });
     await c.route((u) => !u.href.startsWith(base), (r) => r.abort());
     const p = await c.newPage(); p.setDefaultTimeout(15000); p.on("pageerror", (e) => log.push([n, "오류", e.message]));
