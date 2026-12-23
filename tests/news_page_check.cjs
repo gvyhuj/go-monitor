@@ -568,6 +568,9 @@ async function main() {
         const before = await page.evaluate(() => window.__recordEntries.length);
         await page.locator(`.rec-tabs button[data-range="${range}"]`).click();
         await page.locator("#rec-chart .rc-line").waitFor();
+        // 기간 차트 선: 오른 기간은 빨강, 내린 기간은 파랑
+        const [line, want] = await page.locator("#rec-chart .rc-line").evaluate((el) => { const p = document.createElement("i"); p.style.color = `var(--${el.classList.contains("up") ? "up" : "down"})`; document.body.append(p); const c = getComputedStyle(p).color; p.remove(); return [getComputedStyle(el).stroke, c]; });
+        assert.equal(line, want);
         await page.waitForFunction((n) => window.__recordEntries.length === n + 1, before);
       }
       await page.locator('[data-period="from"]').fill("2026-10-01");

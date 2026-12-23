@@ -1143,7 +1143,8 @@ table.pivot tfoot th, table.pivot tfoot td, table.pivot .tot { font-weight: 700;
 #art-multi:not([hidden])::after { margin: 0 2px 0 10px; }
 .btn-link.danger-link { color: var(--up); }
 .rc-line { fill: none; stroke-width: 2; stroke-linejoin: round; stroke-linecap: round; }
-.rc-line { stroke: var(--ink); }
+.rc-line.up { stroke: var(--up); }
+.rc-line.down { stroke: var(--down); }
 .rc-sel { stroke: var(--line-2); stroke-dasharray: 3 3; }
 .rc-dot { fill: var(--surface); stroke: var(--ink); stroke-width: 2; pointer-events: none; }
 /* 마우스를 올린 날: 가로 보조선, 점 둘레 번짐, 아래 날짜·오른쪽 가격 칩, 그날 소식 표시 키우기 */
@@ -1155,8 +1156,10 @@ table.pivot tfoot th, table.pivot tfoot td, table.pivot .tot { font-weight: 700;
 .rc-mk { transform-box: fill-box; transform-origin: center; transition: transform .15s ease-out; }
 .rc-mk.hot { transform: scale(1.5); }
 .rc-area { stroke: none; }
-.rc-f0 { stop-color: var(--ink); stop-opacity: .06; }
-.rc-f1 { stop-color: var(--ink); stop-opacity: 0; }
+.rc-svg.up .rc-f0 { stop-color: var(--up); stop-opacity: .22; }
+.rc-svg.down .rc-f0 { stop-color: var(--down); stop-opacity: .22; }
+.rc-svg.up .rc-f1 { stop-color: var(--up); stop-opacity: 0; }
+.rc-svg.down .rc-f1 { stop-color: var(--down); stop-opacity: 0; }
 .rc-mk { stroke: var(--surface); stroke-width: 2.5; stroke-linejoin: round; }
 .rc-mk.pr { fill: var(--mk-pr); }
 .rc-mk.disc { fill: var(--mk-disc); }
