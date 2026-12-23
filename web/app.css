@@ -103,7 +103,7 @@ button, input, select { font: inherit; color: inherit; }
   height: 64px; border-bottom: 1px solid var(--on-navy-line);
 }
 .brand { display: flex; align-items: center; gap: 10px; text-decoration: none; white-space: nowrap; }
-.brand-mark { width: auto; height: 15px; display: block; }
+.brand-mark { width: auto; height: 28px; display: block; }
 .brand-text { font-size: 15px; color: var(--on-navy-2); letter-spacing: -.01em; }
 .brand-text strong { color: #fff; font-weight: 750; letter-spacing: .04em; margin-right: 4px; }
 .tabs { display: flex; gap: 4px; margin-left: 8px; }
@@ -1582,7 +1582,6 @@ dialog[open].disc-pop::backdrop { animation: mv-fade var(--dur) var(--ease); }
 .band { background: var(--surface); color: var(--ink); border-bottom: 1px solid var(--line); }
 .band :focus-visible { outline-color: var(--brand-blue); }
 .topbar { border: 0; }
-@media (min-width: 721px) { .topbar { height: 58px; } .topbar .tabs a::after { bottom: -10px !important; } }
 .brand-text { color: var(--ink); font-weight: 700; }
 .tabs a { color: var(--ink-2); }
 .tabs a:hover { color: var(--ink); background: var(--canvas); }
@@ -1601,102 +1600,18 @@ dialog[open].disc-pop::backdrop { animation: mv-fade var(--dur) var(--ease); }
 .rec-tabs button[aria-pressed="true"] { background: var(--line); color: var(--ink); }
 .btn.primary { background: var(--brand-blue); border-color: var(--brand-blue); }
 
-/* ============================================================ 넓은 화면: 스크롤 없이 한눈에 (차트·주요 숫자 | 소식·테마) */
-@media (min-width: 1240px) {
-  body:has(.bento) :is(.wrap, .band-inner) { max-width: none; padding: 0 24px; }      /* 홈만 넓게. 일별 표는 원래 너비 */
-  main:has(.bento) { padding: 12px 0; }
-  body:has(.bento) .foot { display: none; }
-  main > .wrap:has(.bento) { position: relative; }
-  .view-bar:has(+ #view .bento) { position: absolute; top: 12px; left: 40px; z-index: 2; margin: 0; }
-  .bento { grid-template-columns: minmax(0, 1fr) clamp(372px, 26vw, 480px); grid-template-rows: 1fr auto; }
-  .bento > .rec-card { grid-column: 1; grid-row: 1 / 3; padding: 12px 16px; }
-  .view-bar:has(+ #view .bento) .seg a { padding: 4px 14px; }
-  .rec-card > .rec-tabs { min-height: 36px; margin: 0 0 8px 160px; }
-  .rec-card .rc-day .day-chart { height: clamp(240px, calc(100dvh - 500px), 640px); }
-  .bento > .t-news, .bento > .t-news:has(> .tn-list:empty) { grid-column: 2; grid-row: 1; display: flex; min-height: 0; padding: 14px 16px; }
-  .bento > .t-news > .tl { font-size: 16px; font-weight: 700; color: var(--ink); }
-  .bento > .t-news > .tn-list { flex: 1 1 0; justify-content: flex-start; gap: 0; margin: 8px 0 0; padding: 0 6px; border: 0; overflow-y: auto; }
-  .tn-item { flex: none; flex-wrap: wrap; gap: 2px 6px; padding: 9px 6px; border-top: 1px solid var(--line); border-radius: 0; }
-  .tn-item .tn-t { flex: 0 0 100%; white-space: normal; font-size: 14.5px; line-height: 1.4; word-break: keep-all; }
-  .bento > .b-seg.tcard { grid-column: 2; grid-row: 2; flex-direction: column; align-items: stretch; gap: 8px; }
-  .bento > .b-seg .seg-chips { display: grid; grid-template-columns: repeat(2, minmax(max-content, 1fr)); gap: 6px; }
-  .bento > .b-seg .seg-chip { display: flex; justify-content: space-between; gap: 6px; min-width: 0; padding: 3px 8px; font-size: 12.5px; letter-spacing: -.03em; }
-  .rec-left { container-type: inline-size; }
-  @container (max-width: 860px) {      /* '고른 날' 줄: 좁으면 소식을 아랫줄로 */
-    .rc-info { grid-template-columns: repeat(4, auto); }
-    .rc-info > div { padding: 6px 10px; }
-    .rc-info > div:last-child { grid-column: 1 / -1; flex-direction: row; gap: 10px; border-left: 0; border-top: 1px solid var(--line); }
-  }
-  .rec-card .timeline { max-height: 137px; overflow-y: auto; }
-  .rec-card .tl-row { grid-template-columns: 104px 76px 1fr auto; gap: 10px; padding: 8px 34px 8px 10px; }
-  .rec-card .tl-time { font-size: 14px; }
-  .rec-card .tl-to { display: inline; margin-left: 4px; }
-  .rec-card .tl-val small { display: none; }
-}
 
-@media (min-width: 721px) { .news-controls #art-q { flex-basis: 160px; min-width: 110px; } }
-
-/* +30분·+60분 지점의 등락 */
-.rx-step { position: absolute; z-index: 3; transform: translate(calc(-100% - 6px), calc(-100% - 6px)); padding: 1px 7px; border-radius: 6px; background: color-mix(in srgb, var(--surface) 88%, transparent); font-size: 12.5px; font-weight: 700; white-space: nowrap; pointer-events: none; }
-.rx-step::after { content: ""; position: absolute; right: -10px; bottom: -10px; width: 8px; height: 8px; border-radius: 50%; background: currentColor; box-shadow: 0 0 0 2px var(--surface); }
-.rx-step[hidden] { display: none; }
-
-/* 뉴스: 넓은 화면은 왼쪽에 같은 내용이 몇 건 쌓였는지 보이는 목록, 오른쪽에 고른 기사와 큰 그래프 */
-.al-head, .al-kind, .al-stack { display: none; }
-#art-cat .mk { margin-right: 5px; }
-@media (min-width: 1240px) {
-  body:has(.art-layout, .dash-bento) :is(.wrap, .band-inner) { max-width: none; padding: 0 24px; }
-  main:has(.art-layout, .dash-bento) { padding: 12px 0; }
-  body:has(.art-layout) .foot { display: none; }
-  .art-layout { --news-top: 138px; }
-  /* 탭·조건을 제목과 같은 줄에, 요약 숫자는 목록에서 뺌 */
-  main:has(.art-layout) .page-head { margin-bottom: 12px; align-items: center; min-height: 44px; }
-  .news-controls { margin: -53px 172px 12px 74px; min-height: 38px; flex-wrap: nowrap; }
-  .news-controls #art-q { flex-basis: 240px; }
-  #pr-score { display: none; }
-  .art-layout { grid-template-columns: minmax(0, 48fr) minmax(0, 52fr); gap: 14px; }
-  .art-list { height: calc(100dvh - var(--news-top)); max-height: none; top: 12px; }
-  .art-layout:has(.art-list) { min-height: calc(100dvh - var(--news-top)); }
-  /* 목록 한 건: 제목을 먼저 크게, 그 아래 날짜와 매체 */
-  .art-list li > button[data-id] { display: grid; grid-template-columns: auto minmax(0, 1fr) var(--al-cols); align-items: center; gap: 1px 8px; padding: 6px 14px; }
-  .art-list { --al-cols: 190px 64px; }
-  .al-head { display: grid; grid-template-columns: minmax(0, 1fr) var(--al-cols); gap: 8px; position: sticky; top: 0; z-index: 2; padding: 7px 14px; background: var(--surface); border-bottom: 1px solid var(--line-2); color: var(--ink-2); font-size: 12px; }
-  .al-head span:last-child { text-align: right; }
-  .al-kind { display: block; grid-area: 2 / 2; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 12.5px; color: var(--ink-2); }
-  .al-stack { display: flex; grid-area: 1 / 3 / 3 / 4; align-items: center; justify-content: space-between; gap: 8px; }
-  .al-stack > span { display: flex; gap: 3px; }
-  .al-stack b { font-size: 16px; font-variant-numeric: tabular-nums; white-space: nowrap; }
-  .art-list.is-multi :is(.al-head, .al-kind, .al-stack) { display: none; }
-  .art-list .t { grid-area: 1 / 1 / 2 / 3; margin: 0; font-size: 15.5px; font-weight: 650; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .art-list .al-meta { grid-area: 2 / 1; flex-wrap: nowrap; font-size: 12.5px; white-space: nowrap; }
-  .art-list .al-foot { display: none; }
-  .art-list .k-office { padding: 0; border: 0; background: none; font-size: 12.5px; }
-  .art-list li[data-k="disc"] .al-meta > :not(.muted) { display: none; }
-  .art-list .al-rx { position: static; grid-area: 1 / 4 / 3 / 5; }
-  .art-list .al-rx small { display: none; }
-  .art-list li > button[data-id]::after { display: none; }
-  /* 고른 기사 */
-  #pr-detail { padding: 10px 20px; border: 1px solid var(--line); border-radius: var(--r-md); background: var(--surface); min-height: calc(100dvh - var(--news-top)); }
-  #pr-detail .intraday-box { margin-top: 12px; padding: 0; border: 0; background: none; }
-  #pr-detail .rx-chart { height: clamp(210px, calc(100dvh - var(--news-top) - 356px), 560px); }
-  #pr-detail .pr-title { font-size: 21px; margin-bottom: 4px; }
-  #pr-detail > .lead-disc { margin: 0 0 4px; }
-  #pr-detail > .obs-folds { margin-top: 10px; }
-  /* 관련 기사: 매체 단추로 한 줄에 */
-  #pr-cards > div { flex-direction: row; align-items: center; gap: 4px; padding: 5px 8px; }      /* 세 칸이어도 한 줄로 */
-  #related-articles { display: flex; align-items: center; gap: 12px; margin-top: 6px; }
-  #related-articles h3 { flex: none; margin: 0; font-size: 14px; }
-  #related-articles ul { display: flex; gap: 6px; margin: 0; min-width: 0; overflow-x: auto; }      /* 많으면 옆으로 밀어 봄 */
-  #related-articles li { flex: none; border: 1px solid var(--line-2); border-radius: 7px; }
-  #related-articles .related-article-row { padding: 3px 10px; }
-  #related-articles .related-article-meta { margin: 0; color: var(--ink-2); }
-  #related-articles .related-article-title { display: none; }
-  /* 대시보드: 추이·주제 옆에 언론사와 기자 */
-  main:has(.dash-bento) .page-head { margin-bottom: 8px; }
-  .dash-bento { grid-template-columns: repeat(2, minmax(0, 1fr)) repeat(2, minmax(0, 1.2fr)); grid-template-rows: auto auto 1fr; }
-  .dash-bento > .d-trend { grid-area: 2 / 1 / 3 / 3; }
-  .dash-bento > .d-topic { grid-area: 3 / 1 / 4 / 3; }
-  .dash-bento > .d-topic .dash-chips-row { flex-flow: row wrap; }
-  .dash-bento > .d-half { grid-area: 2 / 3 / 4 / 4; }
-  .dash-bento > .d-half ~ .d-half { grid-column: 4; }
-}
+/* ============================================================ 칸·단추·표의 겉모습 (배치와 크기는 그대로) */
+:root { --shade: 0 1px 2px rgba(20, 32, 51, .05), 0 6px 18px rgba(20, 32, 51, .05); --tint: #EDF1F6; }
+@media (prefers-color-scheme: dark) { :root { --shade: none; --tint: #1B2536; } }
+.tcard, .panel, .score-line, .art-list, .intraday-box, .rec-card { border-color: transparent; border-radius: 14px; box-shadow: var(--shade); }
+thead th { background: var(--tint); color: var(--ink-2); }
+.btn, .art-dd, .art-search, .field input { border-color: var(--line-2); border-radius: 8px; }
+/* 자리는 처음 배치와 똑같이: 테두리·안쪽 여백을 크기에 넣지 않음 */
+.band { border-bottom: 0; box-shadow: inset 0 -1px 0 var(--line); }
+.seg { padding: 0; gap: 0; border: 1px solid transparent; }
+.seg button[aria-pressed="true"], .seg a[aria-pressed="true"], .view-bar .seg a[aria-pressed="true"] { border-radius: 9px; box-shadow: inset 0 0 0 2px color-mix(in srgb, var(--line) 80%, var(--surface)); }
+.seg button + button, .seg a + a, .view-bar .seg a + a { border-left: 1px solid transparent; }
+.brand-mark { box-sizing: border-box; width: 94px; height: 28px; padding: 0; object-fit: contain; }      /* 예전 로고와 같은 자리 */
+table { background: var(--surface); }
+@media (prefers-color-scheme: dark) { .art-list button[aria-current="true"], .art-list button[aria-current="true"]:is(:hover, :focus-visible) { background: #1D2C48; box-shadow: inset 4px 0 0 var(--lens); } }

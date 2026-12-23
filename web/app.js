@@ -594,11 +594,12 @@
   // extra: { others: [[분, 값], …][], median: [[분, 값, n], …], label } — 비교 시작(startT) 기준 분으로 그린 다른 기사·중앙값 (뒤에 연하게)
   // 목록 줄에 마우스를 올렸을 때 오른쪽 그래프에서 그 기사를 강조하는 함수 (그래프를 그릴 때마다 바뀜)
   let rxHot = null;
-  function indexedChart(el, legendEl, own, kq, base, kqBase, startT, label, daily = false, extra = null, tags = []) {
+  function indexedChart(el, legendEl, own, kq, base, kqBase, startT, label, daily = false, extra = null) {
     const dfmt = (t) => { const d = new Date(t * 1000); return `${d.getUTCMonth() + 1}/${d.getUTCDate()}`; };
     // 휠·끌기로 확대·이동되지 않게 고정 (기사 화면을 스크롤하다 차트가 줌되던 문제). 마우스를 올리면 숫자는 그대로 보임
     const fixed = { handleScroll: false, handleScale: false };
     const chart = baseChart(el, false, daily ? { ...fixed, timeScale: { borderVisible: false, timeVisible: false, tickMarkFormatter: dfmt, fixLeftEdge: true, fixRightEdge: true }, localization: { locale: "ko-KR", timeFormatter: dfmt } } : fixed);
+    const up = css("--up"), down = css("--down"), tint = (c, a) => c + Math.round(a * 255).toString(16).padStart(2, "0");      // 홈 차트처럼 오르면 빨강, 내리면 파랑
     const ownName = (STATUS && STATUS.name) || "이 종목";      // 회사 이름 (비공개 설정의 display_name)
     const fmt = { type: "custom", minMove: 0.01, formatter: (v) => pctRaw(v) };
     let otherLines = [];       // 연한 회색 다른 기사 선 (목록에서 마우스를 올린 기사는 진하게)
@@ -609,9 +610,7 @@
       otherLines = extra.others.map((sr, i) => { const s = chart.addSeries(LW.LineSeries, { ...quiet, color: css("--line-2"), lineWidth: 1 }); s.setData(atMin(sr)); return { s, id: (extra.ids || [])[i] }; });
       if (extra.median.length) chart.addSeries(LW.LineSeries, { ...quiet, color: css("--brand-blue"), lineWidth: 2 }).setData(atMin(extra.median));
     }
-    const up = css("--up"), down = css("--down"), tint = (c, a) => c + Math.round(a * 255).toString(16).padStart(2, "0");
-    const s1 = chart.addSeries(LW.BaselineSeries, {      /* 기준은 0%: 위는 빨강, 아래는 파랑 */ topLineColor: up, topFillColor1: tint(up, .16), topFillColor2: tint(up, .03),
-      bottomLineColor: down, bottomFillColor1: tint(down, .03), bottomFillColor2: tint(down, .16), lineWidth: extra ? 3 : 2, priceFormat: fmt, priceLineVisible: false, lastValueVisible: true });
+    const s1 = chart.addSeries(LW.BaselineSeries, { topLineColor: up, topFillColor1: tint(up, .16), topFillColor2: tint(up, .03), bottomLineColor: down, bottomFillColor1: tint(down, .03), bottomFillColor2: tint(down, .16), lineWidth: extra ? 3 : 2, priceFormat: fmt, priceLineVisible: false, lastValueVisible: true, title: ownName });
     const s2 = chart.addSeries(LW.LineSeries, { color: css("--muted"), lineWidth: 2, lineStyle: LW.LineStyle.Dashed, priceFormat: fmt, priceLineVisible: false, lastValueVisible: true, title: "KOSDAQ" });
     const pt = (b, b0) => (b.c == null ? { time: toTime(b.t) } : { time: toTime(b.t), value: (b.c / b0 - 1) * 100 });     // 가격 없는 날은 빈칸(선을 잇지 않음)
     const d1 = own.map((b) => pt(b, base));
@@ -633,20 +632,7 @@
       pin.className = "rx-pub";
       pin.innerHTML = `<span class="rx-pub-tag">${esc(label)}${label === "공개" ? ` ${utcHHMM(st)}` : ""}</span>`;
       el.appendChild(pin);
-      // +30분·+60분 지점의 등락 (아래 카드와 같은 값)
-      const marks = tags.filter(([, , v]) => v != null).map(([min, name, v]) => {
-        const m = document.createElement("div");
-        m.className = `rx-step ${sgnCls(v)}`;
-        m.textContent = `${name} ${pct(v)}`;
-        el.appendChild(m);
-        return { m, t: st + min * 60, v: v * 100 };
-      });
       const place = () => {
-        marks.forEach(({ m, t, v }) => {
-          const mx = chart.timeScale().timeToCoordinate(t), my = s1.priceToCoordinate(v);
-          m.hidden = mx == null || my == null;
-          if (!m.hidden) { m.style.left = `${mx}px`; m.style.top = `${my}px`; }
-        });
         const x = chart.timeScale().timeToCoordinate(st);
         pin.hidden = x == null;
         if (x != null) { pin.style.left = `${x}px`; pin.style.bottom = `${chart.timeScale().height()}px`; }
@@ -961,7 +947,7 @@
     // 보도자료·공시·외부 기사를 섞어 최신부터 (시각을 모르는 것은 맨 뒤)
     const lines = [...pr.map((a) => ({ k: "pr", a })), ...dcList.map((a) => ({ k: "disc", a })), ...extL.map((a) => ({ k: "ext", a }))]
       .sort((x, y) => (x.a.untimed ? 1 : 0) - (y.a.untimed ? 1 : 0) || String(y.a.ts).localeCompare(String(x.a.ts)));
-    const MAXL = matchMedia("(min-width: 1240px)").matches ? 30 : 4;      // 넓은 화면은 오른쪽 긴 칸에 모두 (app.css와 같은 기준)
+    const MAXL = 4;
     // 줄이 넘치면 종류(보도자료·공시·외부 기사)마다 첫 줄은 남기고 나머지를 앞에서부터 채움 (매체가 많아도 공시가 밀려나지 않게)
     const firsts = new Set(["pr", "disc", "ext"].map((k) => lines.findIndex((x) => x.k === k)).filter((i) => i >= 0));
     const shown = lines.length <= MAXL ? lines
@@ -2678,7 +2664,7 @@
       <div class="controls news-controls"><div class="seg" id="art-cat" aria-label="기사 구분"></div>
         <input type="search" class="art-search" id="art-q" placeholder="제목·매체·제출인 검색" aria-label="기사·공시 검색" autocomplete="off"><span id="art-day"></span>
         <div class="art-cond-wrap"><button type="button" class="art-dd" id="art-cond" aria-expanded="false" aria-controls="art-pop">조건 ▾ <b id="art-cond-txt"></b></button><div class="art-pop" id="art-pop" role="dialog" aria-label="목록 조건" hidden></div></div>
-        <label class="art-dd">정렬 <select id="art-sort" aria-label="정렬"><option value="time">최신순</option><option value="n">많이 쌓인 순</option><option value="up">많이 오른 순</option><option value="down">많이 내린 순</option></select></label>
+        <label class="art-dd">정렬 <select id="art-sort" aria-label="정렬"><option value="time">최신순</option><option value="up">많이 오른 순</option><option value="down">많이 내린 순</option></select></label>
         <details class="art-more art-right editable"><summary aria-label="수정">수정 ▾</summary><div class="art-more-menu">
           <button class="btn-link" type="button" id="pr-toggle" title="자동으로 모이지 않은 보도자료나 정확한 배포 시각을 아는 기사를 직접 넣습니다">기사 등록</button>
           <button class="btn-link" type="button" id="art-multi" title="기사 여러 개를 골라 한 번에 삭제하거나 구분을 바꿉니다">여러 개 고르기</button>
@@ -2742,7 +2728,7 @@
       pr: events.filter((e) => e.kind === "pr" || e.kind === "company"),
       ext: events.filter((e) => e.kind !== "pr" && e.kind !== "company" && !e.noise),
     };
-    const LABEL = { all: "전체", pr: "자사 보도자료", ext: "외부 기사", disc: "공시" };
+    const LABEL = { pr: "자사 보도자료", ext: "외부 기사", disc: "공시" };
     // 공시: 종류(DART 분류 + 거래소 조치) 버튼으로 거름. discTypes가 null이면 '전체'(처음 기본값),
     // Set이면 고른 종류만 (전체 상태에서 한 종류를 누르면 그것만, 더 누르면 더해지고, 다 빼면 다시 전체)
     if (artState.discTypes === undefined) artState.discTypes = null;
@@ -2756,7 +2742,7 @@
     function countLine(cat) {
       const isDisc = cat === "disc";
       const list = shown(cat);
-      const dayOf = (x) => (isDisc ? x.ts : x.day || (byId.get(x.lead) || x).ts || "").slice(0, 10);
+      const dayOf = (x) => (isDisc ? x.ts : x.day || (byId.get(x.lead) || {}).ts || "").slice(0, 10);
       const first = list.map(dayOf).filter(Boolean).sort()[0];
       const today = isoDate(new Date()), r = artState.range;
       // 기간: 시작일 ~ 끝일 (전체는 첫 기사부터 오늘까지)
@@ -2770,7 +2756,7 @@
       const perMonth = months ? list.length / months : null;
       const num = (v, key, txt, fmt = "", suf = "") => v == null ? "-" : `<b data-count="${v}" data-key="sc-${cat}-${key}" data-from0${fmt ? ` data-fmt="${fmt}"` : ""}${suf ? ` data-suf="${suf}"` : ""}>${txt}</b>`;
       // 맨 왼쪽: 지금 고른 기준 (탭 · 기간 · 공개 시점 · 주제 · 검색어), 그 옆 숫자 칸은 이 기준으로 계산
-      const LABELS = { all: "전체", pr: "자사 보도자료", ext: "외부 기사", disc: "공시" };
+      const LABELS = { pr: "자사 보도자료", ext: "외부 기사", disc: "공시" };
       const extra = [artState.mode !== "all" ? (MODES.find((m) => m[0] === artState.mode) || [, ""])[1] : "", artState.topic, artState.q ? `검색 “${artState.q}”` : ""].filter(Boolean);
       return `<div class="score-line">
         <span class="sc-basis"><small>기준</small><b>${esc(r === "all" ? "전체 기간" : r === "custom" ? "직접 고른 기간" : `최근 ${name}`)}</b>
@@ -2783,7 +2769,7 @@
     }
     function baselineBlock() { return baselineHtml(d.baseline); }
 
-    if (!LABEL[artState.cat]) artState.cat = "all";
+    if (!["pr", "ext", "disc"].includes(artState.cat)) artState.cat = "pr";
     // 검색: 지금 탭 목록을 제목·매체(기사) / 제목·제출인·종류(공시)로 거름. 같은 날 묶인 기사 중 하나라도 맞으면 그 사건을 보여줌
     const norm = (t) => String(t || "").toLowerCase().replace(/\s+/g, "");
     const hit = (...xs) => { const q = norm(artState.q); return !q || xs.some((x) => norm(x).includes(q)); };
@@ -2795,10 +2781,7 @@
       return dd0 >= isoDate(new Date(Date.now() - +r * 864e5)); };
     const condOk = (id, ts, topic) => { const r = rxById.get(id);
       return inRange(ts) && (artState.mode === "all" || (r && r.mode === artState.mode)) && (!artState.topic || (topic || (r && r.topic)) === artState.topic); };
-    const discHits = (list) => list.filter((x) => onDay(x.ts) && condOk(x.id, x.ts) && hit(x.title, x.filer, x.kind));
-    const tsOf = (x) => (x.lead ? byId.get(x.lead) : x).ts || "";
-    const shown = (cat) => cat === "all" ? sortList(cat, [...shown("pr"), ...shown("ext"), ...discHits(discs)].sort((p, q) => tsOf(q).localeCompare(tsOf(p))))
-      : sortList(cat, cat === "disc" ? discHits(groups.disc)
+    const shown = (cat) => sortList(cat, cat === "disc" ? groups.disc.filter((x) => onDay(x.ts) && condOk(x.id, x.ts) && hit(x.title, x.filer, x.kind))
       : groups[cat].filter((e) => condOk(e.lead, (byId.get(e.lead) || {}).ts, (byId.get(e.lead) || {}).topic) && e.ids.some((id) => {
         const a = byId.get(id);
         // 같은 내용으로 묶인 다른 매체(related)의 매체·제목·기자도 찾음 (대표 기사가 다른 매체여도 '블로터'로 걸리게)
@@ -2809,7 +2792,6 @@
     const rxVal = (x) => { const r = rxOf(x); return r ? stepV(r, reactState.h) : null; };
     function sortList(cat, list) {
       if (artState.sort === "time") return list;
-      if (artState.sort === "n") { const n = (x) => countOf(x) + (discsOf.get(x.lead) || 0); return [...list].sort((p, q) => n(q) - n(p)); }
       const key = artState.sort === "up" ? (v) => -v : (v) => v;
       return [...list].sort((p, q) => { const a = rxVal(p), b = rxVal(q); if (a == null) return b == null ? 0 : 1; if (b == null) return -1; return key(a) - key(b); });
     }
@@ -2853,11 +2835,11 @@
     qBox.value = artState.q || "";
     qBox.oninput = () => { artState.q = qBox.value; renderList(); followTab(); };
     const seg = $("#art-cat");
-    seg.innerHTML = Object.keys(LABEL).map((v) => `<button type="button" data-v="${v}" aria-pressed="${artState.cat === v}">${v === "all" ? "" : `<i class="mk ${v}"></i>`}${LABEL[v]} <small></small></button>`).join("");
+    seg.innerHTML = Object.keys(LABEL).map((v) => `<button type="button" data-v="${v}" aria-pressed="${artState.cat === v}">${LABEL[v]} <small></small></button>`).join("");
     seg.onclick = (ev) => {
       const b = ev.target.closest("button"); if (!b) return;
       artState.cat = b.dataset.v;
-      if (multi.on) { multi.ids.clear(); multi.cat = artState.cat; if (!canMulti()) multi.on = false; }
+      if (multi.on) { multi.ids.clear(); multi.cat = artState.cat; if (artState.cat === "disc") multi.on = false; }
       drawBulk(); renderList(); followTab();
     };
     const typeBox = $("#disc-types");
@@ -2886,7 +2868,8 @@
     // 탭·검색·조건을 바꾸면: 보던 기사가 목록에 있으면 그대로(겹치는 다른 기사만 새 목록으로), 없으면 오른쪽은 겹쳐 보기
     function followTab() {
       const list = shown(artState.cat);
-      const ids = list.flatMap((x) => x.ids || [x.id]);
+      const flat = artState.cat === "disc";
+      const ids = flat ? list.map((x) => x.id) : list.flatMap((e) => e.ids);
       if (current && ids.includes(current)) { loadPR(current); return; }
       current = null;
       history.replaceState(null, "", "#/pr");
@@ -2913,38 +2896,13 @@
       }
     }
 
-    // 넓은 화면의 목록 줄: 같은 내용이 몇 건 쌓였는지. 표시 하나 = 기사(또는 공시) 한 건
-    const KIND_NAME = { pr: "자사 보도자료", ext: "외부 기사", disc: "공시" };
-    const kindOf = (x) => (!x.lead ? "disc" : x.kind === "ext" ? "ext" : "pr");
-    const countOf = (x) => (x.lead ? articleEntries(byId.get(x.lead)).length : 1);
-    const discsOf = new Map();                  // 기사 → 같은 내용의 공시 수
-    discs.forEach((x) => (x.links || []).forEach((id) => discsOf.set(id, (discsOf.get(id) || 0) + 1)));
-    const mark = (k, n = 1) => `<i class="mk ${k}"></i>`.repeat(n);
-    const stackCell = (x) => { const k = kindOf(x), n = countOf(x), dn = discsOf.get(x.lead) || 0;
-      return `<span class="al-kind">${KIND_NAME[k]}</span><span class="al-stack" title="같은 내용: ${KIND_NAME[k]} ${n}건${dn ? `, 공시 ${dn}건` : ""}"><span>${mark("disc", dn)}${mark(k, Math.min(n, 12))}</span><b>${n + dn}건</b></span>`; };
-    const listHead = () => '<li class="al-head" aria-hidden="true"><span>제목</span><span>같은 내용으로 쌓인 기사</span><span>' + `+${reactState.h}분` + '</span></li>';
-    const discRow = (x) => {
-      const ef = x.effect || {};
-      return `<li data-k="disc"><button type="button" data-id="${esc(x.id)}" aria-current="${x.id === current}">
-      <span class="al-meta"><span class="ktag k-disc">공시</span>${catTag(x.kind || "공시")}<span class="muted">${dayLabel(x.ts)} ${x.untimed ? "시각 미상" : hhmm(x.ts)}</span>${artFlags(ef)}</span>
-      <span class="t">${esc(x.title)}</span>
-      <span class="al-foot">${verdictTag(ef)}<span class="muted">${esc(x.filer || "")}</span>${(x.links || []).length ? `<span class="muted">같은 내용 기사 ${x.links.length}건</span>` : ""}</span>${rxCell(x)}${stackCell(x)}</button></li>`;
-    };
-    const artRow = (e) => {
-      const a = byId.get(e.lead), ef = a.effect || {};
-      const articleCount = articleEntries(a).length;
-      const pickable = multi.on && !a.manual;
-      return `<li data-k="${e.kind === "ext" ? "ext" : "pr"}"><button type="button" data-id="${esc(a.id)}" aria-current="${a.id === current}"${multi.on ? ` aria-pressed="${multi.ids.has(a.id)}"${a.manual ? ' data-nopick="1" title="직접 등록한 기사는 하나씩 삭제합니다"' : ""}` : ""}>
-        ${multi.on ? `<span class="pick-box${pickable ? "" : " off"}" aria-hidden="true"></span>` : ""}<span class="al-meta"><span class="ktag k-office">${esc(a.office || "-")}</span>${toneTag(a.tone)}<span class="muted">${dayLabel(a.ts)} ${hhmm(a.ts)}</span>${artFlags(ef, a, e)}</span>
-        <span class="t">${esc(a.title)}</span>
-        ${verdictTag(ef) || articleCount > 1 ? `<span class="al-foot">${verdictTag(ef)}${articleCount > 1 ? `<span class="muted">같은 내용 기사 ${articleCount}개</span>` : ""}</span>` : ""}${rxCell(e)}${stackCell(e)}</button></li>`;
-    };
     function renderList() {
-      $("#art-list").classList.toggle("is-multi", multi.on && canMulti());
+      $("#art-list").classList.toggle("is-multi", multi.on && artState.cat !== "disc");
       seg.querySelectorAll("button").forEach((b) => {
         b.setAttribute("aria-pressed", String(b.dataset.v === artState.cat));
-        // 탭 숫자: 지금 조건에 맞는 수 (공시는 종류 버튼과 관계없이)
-        b.querySelector("small").textContent = (b.dataset.v === "disc" ? discHits(discs) : shown(b.dataset.v)).length;
+        // 탭 숫자: 검색어가 있으면 맞는 수 (공시는 종류 버튼과 관계없이 전체 공시 중)
+        b.querySelector("small").textContent = b.dataset.v === "disc"
+          ? (artState.q ? discs.filter((x) => hit(x.title, x.filer, x.kind)).length : discs.length) : shown(b.dataset.v).length;
       });
       typeBox.hidden = artState.cat !== "disc";
       if (artState.cat === "disc") renderTypes();
@@ -2958,7 +2916,13 @@
             : `<li class="empty"><strong>${discs.length ? "선택한 종류의 공시가 없습니다." : "아직 모인 공시가 없습니다."}</strong>${discs.length ? "위 종류 버튼을 눌러 다른 공시도 볼 수 있습니다." : "자동 수집이 돌면 DART에서 이 회사 공시를 모읍니다."}</li>`;
           return;
         }
-        ul.innerHTML = listHead() + list.map(discRow).join("");
+        ul.innerHTML = list.map((x) => {
+          const ef = x.effect || {};
+          return `<li><button type="button" data-id="${esc(x.id)}" aria-current="${x.id === current}">
+          <span class="al-meta"><span class="ktag k-disc">공시</span>${catTag(x.kind || "공시")}<span class="muted">${dayLabel(x.ts)} ${x.untimed ? "시각 미상" : hhmm(x.ts)}</span>${artFlags(ef)}</span>
+          <span class="t">${esc(x.title)}</span>
+          <span class="al-foot">${verdictTag(ef)}<span class="muted">${esc(x.filer || "")}</span>${(x.links || []).length ? `<span class="muted">같은 내용 기사 ${x.links.length}건</span>` : ""}</span>${rxCell(x)}</button></li>`;
+        }).join("");
         ul.onclick = (ev) => { const b = ev.target.closest("button[data-id]"); if (b) openInPlace(b.dataset.id); };
         return;
       }
@@ -2967,7 +2931,15 @@
         ul.innerHTML = `<li class="empty"><strong>${artState.q ? "검색에 맞는 기사가 없습니다." : artState.day ? "이날 이 구분의 기사가 없습니다." : "해당 기사가 없습니다."}</strong>${artState.day ? "위 날짜 표시의 ✕를 누르면 전체가 보입니다." : ""}</li>`;
         return;
       }
-      ul.innerHTML = listHead() + list.map((x) => (x.lead ? artRow(x) : discRow(x))).join("");
+      ul.innerHTML = list.map((e) => {
+        const a = byId.get(e.lead), ef = a.effect || {};
+        const articleCount = articleEntries(a).length;
+        const pickable = multi.on && !a.manual;
+        return `<li><button type="button" data-id="${esc(a.id)}" aria-current="${a.id === current}"${multi.on ? ` aria-pressed="${multi.ids.has(a.id)}"${a.manual ? ' data-nopick="1" title="직접 등록한 기사는 하나씩 삭제합니다"' : ""}` : ""}>
+          ${multi.on ? `<span class="pick-box${pickable ? "" : " off"}" aria-hidden="true"></span>` : ""}<span class="al-meta"><span class="ktag k-office">${esc(a.office || "-")}</span>${toneTag(a.tone)}<span class="muted">${dayLabel(a.ts)} ${hhmm(a.ts)}</span>${artFlags(ef, a, e)}</span>
+          <span class="t">${esc(a.title)}</span>
+          ${verdictTag(ef) || articleCount > 1 ? `<span class="al-foot">${verdictTag(ef)}${articleCount > 1 ? `<span class="muted">같은 내용 기사 ${articleCount}개</span>` : ""}</span>` : ""}${rxCell(e)}</button></li>`;
+      }).join("");
       ul.onclick = (ev) => {
         const b = ev.target.closest("button[data-id]"); if (!b) return;
         if (!multi.on) { openInPlace(b.dataset.id); return; }
@@ -2980,10 +2952,9 @@
     }
     // 여러 개 고르기: 보도자료·외부 기사 탭에서 골라 한 번에 삭제·구분 바꾸기 (요청 하나 = GitHub [Create] 한 번)
     const multi = { on: false, cat: null, ids: new Set() };
-    const canMulti = () => ["pr", "ext"].includes(artState.cat);      // 섞인 목록·공시에서는 고르지 않음
     function drawBulk() {
       const bar = $("#art-bulk"), btn = $("#art-multi");
-      if (btn) { btn.hidden = !canMulti(); btn.textContent = multi.on ? "고르기 끝" : "여러 개 고르기"; }
+      if (btn) { btn.hidden = artState.cat === "disc"; btn.textContent = multi.on ? "고르기 끝" : "여러 개 고르기"; }
       if (!bar) return;
       bar.hidden = !multi.on;
       if (!multi.on) { bar.innerHTML = ""; return; }
@@ -3018,7 +2989,7 @@
       const latest = shown("pr").reduce((best, e) => !best || byId.get(e.lead).ts > byId.get(best.lead).ts ? e : best, null);
       if (latest) {
         selId = latest.lead;
-        if (artState.cat !== "all") artState.cat = "pr";
+        artState.cat = "pr";
         history.replaceState(null, "", `#/pr/${selId}`);
       }
     }
@@ -3048,7 +3019,7 @@
       close: closeDetail,
     };
     if (selId && discById.has(selId)) {
-      if (artState.cat !== "all") artState.cat = "disc";
+      artState.cat = "disc";
       const x = discById.get(selId);
       if (artState.discTypes && !artState.discTypes.has(x.pblntf || "?")) { artState.discTypes.add(x.pblntf || "?"); groups.disc = discShown(); }
     } else if (selId) {
@@ -3057,14 +3028,12 @@
         if (lead) { selId = current = lead.id; history.replaceState(null, "", `#/pr/${lead.id}`); }
       }
       const ev = events.find((e) => e.ids.includes(selId));
-      if (ev && artState.cat !== "all") artState.cat = ev.kind === "pr" || ev.kind === "company" ? "pr" : "ext";
+      if (ev) artState.cat = ev.kind === "pr" || ev.kind === "company" ? "pr" : "ext";
     }
     if (current && !shown(artState.cat).some((x) => (x.ids || [x.id]).includes(current) || x.lead === current)) { artState.range = "all"; artState.mode = "all"; artState.topic = ""; drawCond(); }   // 주소로 연 기사가 조건 밖이면 조건을 풂
     $("#art-sub").innerHTML = items.length ? ""
       : "아직 모인 기사가 없습니다. 자동 수집이 돌면 네이버·구글 뉴스에서 이 종목 기사를 모읍니다.";
     renderList();
-    const cur = $('#art-list button[aria-current="true"]');      // 고른 기사가 목록 아래쪽에 있으면 목록 칸만 거기까지 내림
-    if (cur) { const l = $("#art-list"), over = cur.getBoundingClientRect().bottom - l.getBoundingClientRect().bottom; if (over > 0) l.scrollTop += over + l.clientHeight / 2; }
     if (CLOUD) {
       const displayedPublication = LIVE && LIVE.published_at;
       let checking = false;
@@ -3080,10 +3049,9 @@
           // 자료를 다 받은 뒤 한 번에 다시 그림: 그동안 지금 화면을 그대로 두고, 높이를 잡아 둬서 스크롤이 튀지 않게
           await Promise.all(used.map((k) => kv(k).catch(() => null)));
           if (activeRoute !== location.hash || !$("#pr-detail")) return;
-          const scrollPosition = window.scrollY, listTop = $("#art-list").scrollTop;
+          const scrollPosition = window.scrollY;
           main.style.minHeight = `${main.offsetHeight}px`;
           await quietly(async () => { cleanupPage(); await pagePR(current); });
-          $("#art-list").scrollTop = listTop;
           window.scrollTo(0, scrollPosition);
           requestAnimationFrame(() => { main.style.minHeight = ""; });
         } catch (_) {
@@ -3186,7 +3154,7 @@
           return `<button type="button" class="btn small pr-daychart" data-daychart="${esc(rd)}" data-cur="${esc(a.id)}" data-cur-ts="${a.untimed ? "" : esc(a.ts)}" data-cur-k="${ck}" data-cur-title="${esc(a.title)}">${other ? `반응일(${+rd.slice(5, 7)}/${+rd.slice(8, 10)}) 주가 차트` : "그날 주가 차트"}</button>`;
         })() : "";
     const closeButton = `<button type="button" class="btn small" id="pr-close" title="이 기사 선택을 풀고, 지금 목록 기사 전체를 한 그래프로 겹쳐 봅니다">← 전체 기사 보기</button>`;
-    let html = `<div class="pr-close-row"><span class="obs-eyebrow">선택한 ${noun}</span>${isDisc ? closeButton : `<div class="pr-detail-actions">${a.url ? `<a class="btn small primary" id="pr-src" href="${esc(a.url)}" target="_blank" rel="noopener">기사 원문 보기</a>` : ""}${dayChartButton}${closeButton}</div>`}</div>
+    let html = `<div class="pr-close-row"><span class="obs-eyebrow">선택한 ${noun}</span>${isDisc ? closeButton : `<div class="pr-detail-actions">${dayChartButton}${closeButton}</div>`}</div>
       <h2 class="pr-title${isDisc ? "" : " pr-article-title"}">${!isDisc && a.url ? `<a href="${esc(a.url)}" target="_blank" rel="noopener">${esc(a.title)}</a>` : esc(a.title)}</h2>`;
     if (isDisc) html += `<p class="pr-meta">${a.office ? `${esc(a.office)} 제출 · ` : ""}${dayLabel(a.ts)} ${a.untimed ? "접수 (시각 미상)" : `${hhmm(a.ts)} 접수`}${a.url ? ` · <a href="${esc(a.url)}" target="_blank" rel="noopener">${a.pblntf === "K" ? "KIND에서 원문 보기" : "DART에서 원문 보기"}</a>` : ""}${dayChartButton}</p>`;
     if (!isDisc) html += timeForm(a);
@@ -3241,7 +3209,7 @@
     // 공시: 같은 내용이라 이 공시 시각부터 잰 기사들
     if (isDisc) {
       const ls = a.links || [];
-      html += `<details class="obs-fold" data-fold="links"${matchMedia("(min-width: 1240px)").matches ? " open" : ""}><summary><span>같은 내용의 보도자료·기사</span><small>${ls.length}건</small></summary><div class="obs-fold-body"><section class="outlet-list">
+      html += `<details class="obs-fold" data-fold="links"><summary><span>같은 내용의 보도자료·기사</span><small>${ls.length}건</small></summary><div class="obs-fold-body"><section class="outlet-list">
         ${ls.length ? `<ul>${ls.map((r) => `<li><span class="muted">${dayLabel(r.ts)} ${hhmm(r.ts)} · ${esc(r.office || "-")}</span> <a href="#/pr/${esc(r.id)}">${esc(r.title)}</a>${r.kind === "pr" ? ' <span class="ktag k-pr">자사 보도자료</span>' : ""}</li>`).join("")}</ul>`
           : `<p class="note">이 공시 뒤 36시간 안에 같은 내용(계약·실적·IR·증자·전환사채)으로 나온 기사가 없습니다.</p>`}</section></div></details>`;
     }
@@ -3257,7 +3225,7 @@
     if (!isDisc) html += `<section class="outlet-list" id="related-articles" aria-labelledby="related-articles-title"><h3 id="related-articles-title">관련 기사 <small class="muted">${articleCountLabel}</small></h3>
       <ul>${outlets.map((r) => {
         const row = `<span class="related-article-meta">${dayLabel(r.ts)} ${hhmm(r.ts)} · ${esc(r.office || "-")}</span><span class="related-article-title">${esc(r.title)}</span>`;
-        return `<li title="${esc(r.title)}">${r.url ? `<a class="related-article-row" href="${esc(r.url)}" target="_blank" rel="noopener">${row}</a>` : `<span class="related-article-row">${row}</span>`}</li>`;
+        return `<li>${r.url ? `<a class="related-article-row" href="${esc(r.url)}" target="_blank" rel="noopener">${row}</a>` : `<span class="related-article-row">${row}</span>`}</li>`;
       }).join("")}</ul>
       ${missing ? `<p class="note">개별 링크가 제공되지 않은 매체 ${missing}곳은 <a href="https://search.naver.com/search.naver?where=news&query=${encodeURIComponent(`"${a.title.slice(0, 40)}"`)}" target="_blank" rel="noopener">네이버 뉴스에서 같은 제목 찾기</a>로 확인할 수 있습니다.</p>` : ""}</section>`;
     if (!isDisc) html += `<dialog class="disc-pop outlets-pop" id="outlets-pop" aria-label="이 기사를 실은 매체 · 같은 내용 합치기"><div class="disc-pop-body"><div class="disc-pop-head"><strong>이 기사를 실은 매체 · 같은 내용 합치기 <small class="muted">${a.outlets_total || outlets.length}곳</small></strong><button type="button" class="btn-link" data-pop-close aria-label="닫기">✕</button></div><section class="outlet-list"><p class="muted">기사 링크 ${outlets.filter((r) => r.url).length}개</p>
@@ -3292,9 +3260,8 @@
       const card = (label, v, unit = pct) => `<div><small>${label}</small><strong class="${sgnCls(v)}">${v == null ? "미집계" : unit(v)}</strong></div>`;
       const emptyBox = $("#rx-empty", box), legend = $(".rx-legend", box);
       if (rc && rc.base_own) {
-        const t0 = toTime(rc.start), hour = (bs) => (bs || []).filter((x) => { const t = toTime(x.t); return t >= t0 - 900 && t <= t0 + 3600; });     // 공개 15분 전(이미 움직이고 있었는지)부터 1시간 뒤까지
-        indexedChart(rxEl, legend, hour(rc.own), hour(rc.kq), rc.base_own, rc.base_kq, rc.start, rc.kind === "open" || rc.kind === "late" ? "장 시작" : basisReason === "publication" ? "공개" : "분석 기준", false, null,
-          [[30, "+30분", stepsD["30"]?.own], [60, "+60분", stepsD["60"]?.own]]);
+        const t0 = toTime(rc.start), hour = (bs) => (bs || []).filter((x) => { const t = toTime(x.t); return t >= t0 - 300 && t <= t0 + 3600; });     // 공개 5분 전(표시가 안 잘리게)부터 1시간 뒤까지
+        indexedChart(rxEl, legend, hour(rc.own), hour(rc.kq), rc.base_own, rc.base_kq, rc.start, rc.kind === "open" || rc.kind === "late" ? "장 시작" : basisReason === "publication" ? "공개" : "분석 기준", false, null);
       } else {
         rxEl.hidden = true; emptyBox.hidden = false;
         emptyBox.innerHTML = `<strong>이 구간에는 관측 시세가 없습니다.</strong><span>${esc(d.observation?.missing_reason ? `${d.observation.missing_reason}.` : "공개 시각 뒤 1시간의 분봉 시세가 없습니다.")} 없는 값은 만들지 않고 비워 둡니다.</span>`;

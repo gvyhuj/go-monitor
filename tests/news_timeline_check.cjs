@@ -34,15 +34,6 @@ async function main() {
       await page.locator("#rec-chart .ev-tag").nth(2).waitFor();
       const tg = await page.locator("#rec-chart .ev-tag").evaluateAll((els) => els.map((el) => { const r = el.getBoundingClientRect(); return { l: r.left, r: r.right, t: r.top, b: r.bottom }; }));
       tg.forEach((p, i) => tg.slice(i + 1).forEach((q) => assert.ok(p.r <= q.l || q.r <= p.l || p.b <= q.t || q.b <= p.t, `차트 글자 겹침 ${JSON.stringify([p, q])}`)));
-      // 넓은 화면은 차트·주요 숫자·소식·테마가 스크롤 없이 한 화면에, 겹치거나 넘치지 않게
-      if (width > 980) for (const [w, h] of [[1280, 760], [1440, 780], [1920, 950]]) {
-        await page.setViewportSize({ width: w, height: h });
-        const b = await page.evaluate(() => ({ doc: document.documentElement.scrollHeight - innerHeight, side: document.documentElement.scrollWidth - innerWidth,
-          low: Math.max(...[".rec-card", ".t-news", ".b-seg"].map((q) => document.querySelector(q).getBoundingClientRect().bottom)) - innerHeight,
-          gap: document.querySelector(".t-news").getBoundingClientRect().left - document.querySelector(".rec-card").getBoundingClientRect().right }));
-        assert.ok(b.doc <= 0 && b.side <= 0 && b.low <= 0 && b.gap > 0, `${w}×${h}: ${JSON.stringify(b)}`);
-      }
-      await page.setViewportSize({ width, height });
       // 삭제한 기능이 돌아오지 않음
       assert.equal(await page.getByText(/AI에게|엑셀/).count(), 0);
       await page.evaluate(() => { location.hash = "#/days"; });

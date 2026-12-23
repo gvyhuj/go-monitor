@@ -70,12 +70,6 @@ async function main() {
         assert.equal(await page.locator('#art-list button[data-id="2001"]').getAttribute("aria-current"), "true");
         await page.mouse.move(0, 0);
       }
-      // 처음엔 '전체': 보도자료·외부 기사·공시가 시간순으로 섞여 있음
-      assert.deepEqual(await page.locator("#art-cat button").evaluateAll((xs) => xs.map((x) => [x.textContent.replace(/\s*\d+$/, "").trim(), x.getAttribute("aria-pressed")])),
-        [["전체", "true"], ["자사 보도자료", "false"], ["외부 기사", "false"], ["공시", "false"]]);
-      assert.deepEqual([...new Set(await page.locator("#art-list li[data-k]").evaluateAll((xs) => xs.map((x) => x.dataset.k)))].sort(), ["disc", "ext", "pr"]);
-      assert.equal(await list.count(), await page.locator("#art-cat button:not([data-v=all]) small").evaluateAll((xs) => xs.reduce((n, x) => n + +x.textContent, 0)));
-      await page.locator('#art-cat button[data-v="pr"]').click();
       await page.locator("#pr-close").click();
       assert.equal(await page.evaluate(() => location.hash), "#/pr");
 
@@ -86,10 +80,9 @@ async function main() {
       assert.equal((await page.locator("#foot").innerText()).trim(), "");
       assert.deepEqual((await list.evaluateAll((xs) => xs.map((x) => x.dataset.id))).sort(), ["2001", "2002", "2003"]);
       // 목록 숫자는 기본 +60분, 겹쳐 보기의 +30분을 누르면 목록도 +30분으로
-      assert.match(await page.locator('#art-list button[data-id="2001"] .al-rx').textContent(), /^−2\.\d\d%\s*\+60분$/);
+      assert.match(await page.locator('#art-list button[data-id="2001"] .al-rx').innerText(), /^−2\.\d\d%\s*\+60분$/);
       await page.locator('#pr-detail .rx-ov-tools button[data-h="30"]').click();
-      assert.equal(await page.locator("#art-list .al-head span").last().textContent(), "+30분");      // 넓은 화면의 칸 이름도 같이
-      assert.match(await page.locator('#art-list button[data-id="2001"] .al-rx').textContent(), /^−1\.\d\d%\s*\+30분$/);
+      assert.match(await page.locator('#art-list button[data-id="2001"] .al-rx').innerText(), /^−1\.\d\d%\s*\+30분$/);
       await page.locator('#pr-detail .rx-ov-tools button[data-h="60"]').click();
 
       // Nothing selected: the right side is the overview of exactly the listed articles (median line).
@@ -101,7 +94,7 @@ async function main() {
       assert.equal(await page.locator("#rx-vskq").count(), 0, "KOSDAQ 빼고 보기 없음");
 
       // Sorting by reaction and the conditions apply to the list and the overview together.
-      assert.deepEqual(await page.locator("#art-sort option").allInnerTexts(), ["최신순", "많이 쌓인 순", "많이 오른 순", "많이 내린 순"]);
+      assert.deepEqual(await page.locator("#art-sort option").allInnerTexts(), ["최신순", "많이 오른 순", "많이 내린 순"]);
       await page.locator("#art-sort").selectOption("down");
       assert.equal(await list.first().getAttribute("data-id"), "2001");
       await page.locator("#art-sort").selectOption("up");
@@ -163,12 +156,7 @@ async function main() {
       assert.equal(await page.locator(".pr-detail-actions .pr-daychart").count(), 1);
       assert.equal(await page.locator(".pr-detail-actions #pr-close").count(), 1);
       assert.equal(await page.locator(".obs-cta").count(), 0);
-      assert.match(await page.locator('#art-list button[data-id="2001"]').innerText(), width >= 1240 ? /\n8건$/ : /같은 내용 기사 8개/);
-      await page.locator("#art-sort").selectOption("n");       // 많이 쌓인 순
-      const piled = await page.locator("#art-list .al-stack b").evaluateAll((xs) => xs.map((x) => parseInt(x.textContent)));
-      assert.deepEqual(piled, [...piled].sort((p, q) => q - p));
-      assert.ok(piled[0] > piled[piled.length - 1], piled.join());
-      await page.locator("#art-sort").selectOption("time");
+      assert.match(await page.locator('#art-list button[data-id="2001"]').innerText(), /같은 내용 기사 8개/);
       assert.equal(await related.locator("xpath=ancestor::details").count(), 0);
       assert.equal(await related.locator("li").count(), await page.locator("#outlets-pop .outlet-list li").count());
       assert.deepEqual(await related.locator("li a").evaluateAll((xs) => xs.map((a) => [a.getAttribute("href"), a.target])),
@@ -234,19 +222,6 @@ async function main() {
       // 시각 고치기는 수정 메뉴에서 동작하고, 카드 3개는 줄을 꽉 채움.
       await page.goto(`${base}/#/pr/2003`);
       await page.locator("#pr-detail .pr-title").filter({ hasText: "반도체 장비용 렌즈 수주" }).waitFor();
-      if (width > 700) for (const [w, h] of [[1280, 720], [1440, 780], [1920, 950]]) {   // 넓은 화면: 왼쪽 목록, 오른쪽 큰 그래프. 겹치지 않고 +30·+60분 값이 그래프 안에
-        await page.setViewportSize({ width: w, height: h });
-        await page.waitForTimeout(500);
-        const c = await page.evaluate(() => { const r = (q) => document.querySelector(q).getBoundingClientRect(), ch = r("#pr-detail .rx-chart");
-          return { side: document.documentElement.scrollWidth - innerWidth, gap: r("#pr-detail").left - r(".art-list").right, list: r(".art-list").bottom - innerHeight,
-            chartW: ch.width / innerWidth, chartLow: ch.bottom - innerHeight, seg: r(".page-head .seg").left - r(".art-more").right,
-            rows: [...document.querySelectorAll("#art-list li[data-k] button")].map((b) => { const q = (x) => b.querySelector(x).getBoundingClientRect();      // 줄마다: 제목 | 쌓인 표시와 건수 | +60분
-              return q(".t").width > 200 && q(".t").right <= q(".al-stack").left && q(".al-stack b").right <= q(".al-rx").left && q(".al-rx").right <= b.getBoundingClientRect().right; }),
-            steps: [...document.querySelectorAll(".rx-step")].map((e) => { const b = e.getBoundingClientRect(); return !e.hidden && b.left >= ch.left && b.right <= ch.right && b.top >= ch.top && b.bottom <= ch.bottom; }) }; });
-        assert.ok(c.side <= 0 && c.gap > 0 && c.list <= 0 && c.chartW > 0.4 && c.rows.every(Boolean) && c.chartLow < 0 && c.seg > 0, `${w}×${h}: ${JSON.stringify(c)}`);
-        assert.deepEqual(c.steps, [true, true], `${w}×${h} +30분·+60분 표시`);
-      }
-      await page.setViewportSize({ width, height });
       assert.equal(await page.locator("#pr-detail .pr-meta").count(), 0);
       assert.match(await page.locator("#pr-detail .intraday-box .vb-head").innerText(), /13:10 공개부터/, "머리 글과 그래프 기준 시각이 같음");
       assert.equal(await page.locator(".art-more-menu [data-time-open]").textContent(), "시각 고치기");
@@ -557,7 +532,7 @@ async function main() {
         await page.locator("#art-cond").click();
         await page.locator(`#art-pop button[data-ck="range"][data-cv="${cv}"]`).click();
         const seen = new Set();
-        for (let i = 0; i < 8; i++) { seen.add(await page.locator('#pr-score b[data-key="sc-all-month"]').textContent()); await page.waitForTimeout(40); }
+        for (let i = 0; i < 8; i++) { seen.add(await page.locator('#pr-score b[data-key="sc-pr-month"]').textContent()); await page.waitForTimeout(40); }
         assert.ok(seen.size > 1, `기간 ${cv}: 숫자가 바뀌며 올라감 ${[...seen]}`);
         await page.keyboard.press("Escape");
       }
@@ -568,13 +543,11 @@ async function main() {
       await page.locator("#pr-detail .rx-chart.mv-reveal").waitFor();
       assert.equal(await page.locator("#pr-detail").evaluate((el) => getComputedStyle(el).position), "static", "오른쪽 상세도 페이지와 함께 스크롤");
       // 오른쪽 상세 위에서 휠을 돌리면 바로 페이지가 내려감.
-      await page.setViewportSize({ width: 1280, height: 560 });      // 넓은 화면은 한눈에 다 들어와, 스크롤이 생기는 낮은 창에서 확인
       await page.locator("#pr-detail .rx-chart").hover();
       const scrollBefore = await page.evaluate(() => window.scrollY);
       await page.mouse.wheel(0, 400);
       await page.waitForFunction((before) => window.scrollY > before, scrollBefore);
       assert.equal(await page.locator("#pr-detail").evaluate((el) => el.scrollTop), 0);
-      await page.setViewportSize({ width: 1280, height: 900 });
       assert.notEqual(await page.locator("#pr-detail").evaluate((el) => getComputedStyle(el).overscrollBehaviorY), "contain");
       // 주가 기록: 최초 진입과 기간 선택에만 효과. 날짜 이동·자동 갱신은 반복하지 않고 숫자 효과 유지.
       await page.evaluate(() => {
