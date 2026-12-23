@@ -4,11 +4,11 @@ const path = require("node:path");
 const vm = require("node:vm");
 
 const source = fs.readFileSync(path.join(__dirname, "../web/app.js"), "utf8");
-const card = source.slice(source.indexOf("  function dayCardHtml("), source.indexOf("  function compareLine("));
+const card = source.slice(source.indexOf("  function dayCardHtml("), source.indexOf("  // 직접 기록한 구간 지우기"));
 const context = {
   dayChange: () => -0.03, isDaily: (event) => event.event_type === "daily", kindOf: () => "하락",
-  tierTag: () => "", moveBasis: () => "구간 움직임", dayLabel: () => "10월 23일", sgnCls: () => "down-t", pct: (value) => `${value * 100}%`,
-  liveFor: () => null, hhmm: (timestamp) => timestamp.slice(11, 16), compareLine: () => "구간 안 -3% · KOSDAQ -1%",
+  tierTag: () => "", dayLabel: () => "10월 23일", sgnCls: () => "down-t", pct: (value) => `${value * 100}%`,
+  liveFor: () => null, hhmm: (timestamp) => timestamp.slice(11, 16),
   measureList: () => "",
   esc: (value) => String(value).replaceAll("<", "&lt;").replaceAll(">", "&gt;")
 };
@@ -22,7 +22,7 @@ for (const html of [context.dayCardHtml(data, [], true)]) {
   assert.equal(html.includes("need-cause"), false);
   assert.equal(html.includes("원인 미입력"), false);
 }
-assert.match(context.dayCardHtml(data, [], true), /KOSDAQ -1%/);
+assert.doesNotMatch(context.dayCardHtml(data, [], true), /data-id="2"/);      // 장중 구간은 소식 목록에
 data.events.forEach((event) => { event.cause_headline = "확인한 원인 <안전하게 표시>"; });
 const opened = context.dayCardHtml(data, [], true);
 // 현재 UI는 원인 본문을 하루 상세에서만 표시한다. 카드에는 상세로 가는 버튼과 차트를 유지한다.

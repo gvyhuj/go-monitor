@@ -16,8 +16,9 @@
           <span class="brand-text">주가 모니터</span>
         </a>
         <div class="tabs" role="tablist">
-          <a href="#/" data-route="dash">주가 기록</a>
-          <a href="#/pr" data-route="pr">뉴스</a>
+          <a href="#/" data-route="dash"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 17l5-6 4 3 7-8"/><path d="M4 21h16"/></svg>주가 기록</a>
+          <a href="#/pr" data-route="pr"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 5h11v14H7a2 2 0 0 1-2-2zM16 9h3v8a2 2 0 0 1-2 2"/><path d="M8 9h5M8 13h5"/></svg>뉴스</a>
+          <button type="button" id="find-btn" class="only-phone"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6"/><path d="M16 16l4 4"/></svg>검색</button>
         </div>
         <form class="gsearch" id="gsearch" role="search" autocomplete="off">
           <input type="search" id="gsearch-q" placeholder="검색 (예: 9/8, 4월, +5%, LIG)" aria-label="기사·공시·사건·날짜 전체 검색">
@@ -34,7 +35,7 @@
     </div>
   </header>
 
-  <!-- 오늘 한눈에: 가격·소식·급등락·KOSDAQ·거래량 카드 한 줄 (주가 기록 화면에서만) -->
+  <!-- 지금 시세 값 (화면에는 안 보임: 주가 기록 머리가 같은 값을 보여 줌) -->
   <section class="hero today" id="hero" hidden>
     <div class="wrap">
       <div class="today-strip">
@@ -43,10 +44,6 @@
           <span class="quote-price"><span id="q-price">-</span><span class="won">원</span></span>
           <span class="quote-change" id="q-change"></span>
         </div>
-        <button type="button" class="tcard t-news" id="q-news-card"><span class="tl" id="q-news-label">오늘 소식</span><span class="t-news-row" id="q-news">-</span><span class="tn-list" id="q-news-list"></span><span class="ts" id="q-news-sub">누르면 그날 기사·공시 목록</span></button>
-        <div class="tcard" id="q-events-card"><span class="tl" id="q-events-label">오늘 급등·급락</span><span class="tv" id="q-events">-</span>
-          <span class="rules-wrap"><button class="rules-btn" id="rules-toggle" type="button" aria-describedby="rules">감지 기준</button>
-            <ul class="rules rules-pop" id="rules" role="tooltip"></ul></span></div>
         <div class="tcard" id="q-kosdaq-card"><span class="tl">KOSDAQ</span><span class="tv" id="q-kosdaq">-</span><span class="ts" id="q-kosdaq-sub"></span></div>
         <div class="tcard" id="q-volume-card"><span class="tl">거래량</span><span class="tv" id="q-volume">-</span></div>
       </div>

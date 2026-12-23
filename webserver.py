@@ -846,10 +846,16 @@ def api_reactions(_q):
     ad = {a["id"]: api_article_detail({}, a["id"]) for a in arts}
     dd = {x["id"]: api_disclosure_detail({}, x["id"]) for x in discs}
     result = reactions_from(arts, ad, discs, dd)
-    from core.observatory import build
+    from core.observatory import add_hour, build
     with connect() as conn:
         build(conn, load_settings()['symbol'], result['items'])
+        add_hour(conn, load_settings()['symbol'], result['items'])
     return result
+
+
+def api_hours(_q):
+    """소식마다 공개 1시간 뒤 변화만 (주가 기록 화면용: 경로가 든 뉴스 반응 자료는 무거움)."""
+    return {r["id"]: r["hour"] for r in api_reactions({})["items"]}
 
 
 def api_observatory(_q, eid=None):
@@ -903,6 +909,7 @@ GET_ROUTES = [
     (re.compile(r"^/api/disclosures$"), api_disclosures),
     (re.compile(r"^/api/disclosures/(dK?\d+)$"), api_disclosure_detail),
     (re.compile(r"^/api/reactions$"), api_reactions),
+    (re.compile(r"^/api/hours$"), api_hours),
     (re.compile(r"^/api/observatory$"), api_observatory),
     (re.compile(r"^/api/observatory/(ne-[a-f0-9]+)$"), api_observatory),
     (re.compile(r"^/api/share$"), api_share),
