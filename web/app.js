@@ -547,7 +547,7 @@
         const inside = ([, ty]) => ty - h / 2 >= 0 && ty + h / 2 <= H;
         // 후보 자리: 점 위(상승)나 아래(하락)로 조금씩 멀리, 막히면 반대쪽
         const cands = [16, 32, 48].map((k) => [clampX(x), y + d * k]);
-        cands.push([clampX(x), y - d * 16], [clampX(x), y - d * 32]);
+        cands.push(...[16, 32, 48, 64, 80].map((k) => [clampX(x), y - d * k]));
         const [cx, ty] = cands.find((c) => inside(c) && !placed.some((p) => hit(p, box(c)))) ?? cands.find(inside) ?? cands[0];
         placed.push(box([cx, ty]), { l: x - 7, r: x + 7, t: y - 7, b: y + 7 });
         tag.style.left = `${cx}px`; ring.style.left = `${x}px`;
@@ -1293,16 +1293,15 @@
         return [x.untimed ? 1e4 : minOf(x.ts), `<li data-news="${esc(x.id)}"${fresh ? ' class="new"' : ""}><time>${x.untimed ? "--:--" : hhmm(x.ts)}</time><i class="mk ${x.k}"></i>
           <div>${x.url ? `<a class="tt" href="${esc(x.url)}" target="_blank" rel="noopener" title="원문 열기">${esc(x.title)}</a>` : `<span class="tt">${esc(x.title)}</span>`}
           <small>${x.k === "disc" ? "주요 공시" : `${x.k === "pr" ? "보도자료" : MARK_NAME[x.k]} · ${esc(x.office || "")}`}${x.more ? ` 외 ${x.more}건` : ""}${fresh ? ` · <b>${ago ? `${ago}분 전` : "방금"}</b>` : ""}</small></div>
-          <a class="tr" href="#/pr/${esc(x.id)}" title="${h && h.price ? `공개 때 ${won(h.price)}원 · ` : ""}공개 뒤 주가 자세히">${hourHtml(h, x)}</a></li>`];
+          <a class="tr" href="#/pr/${esc(x.id)}" title="${h && h.price ? `공개 때 ${won(h.price)}원 · ` : ""}공개 뒤 주가 자세히">${h && h.own != null && !h.until ? `<small class="hr">1시간 뒤</small> ` : ""}${hourHtml(h, x)}</a></li>`];
       });
-      events.filter((e) => !isDaily(e) && e.tier !== "관찰" && e.tier !== "요청" && e.start_ts.slice(0, 10) === ds).forEach((e) => {
-        const a = minOf(e.start_ts), b = minOf(e.peak_ts || e.last_ts), n = rows.filter((x) => !x.untimed && minOf(x.ts) >= a - 60 && minOf(x.ts) <= b + 60).length;
-        li.push([a, `<li><time>${hhmm(e.start_ts)}</time><i class="tml-ev ${sgnCls(e.peak_return_5m)}">${e.direction === "up" ? "▲" : "▼"}</i>
-          <div><button type="button" class="tt" data-ev="${e.id}">${kindOf(e)} 구간 ${hhmm(e.start_ts)}~${hhmm(e.peak_ts || e.last_ts)}</button><small>앞뒤 1시간에 ${n ? `새 소식 ${n}건` : "새 소식 없음"}</small></div>
-          <span class="tr"><b class="${sgnCls(e.peak_return_5m)}">${pct(e.peak_return_5m)}</b>${e.kosdaq_change == null ? "" : `<small>KOSDAQ ${pct(e.kosdaq_change)}</small>`}</span></li>`]);
+      events.filter((e) => !isDaily(e) && e.start_ts.slice(0, 10) === ds).forEach((e) => {
+        const c = sgnCls(e.peak_return_5m);
+        li.push([minOf(e.start_ts), `<li class="mv"><time>${hhmm(e.start_ts)}</time><i class="tml-ev ${c}">${e.direction === "up" ? "▲" : "▼"}</i>
+          <button type="button" class="tt" data-ev="${e.id}">${kindOf(e)} 구간 ~${hhmm(e.peak_ts || e.last_ts)}</button><b class="${c}">${pct(e.peak_return_5m)}</b></li>`]);
       });
       const html = `<div class="tml-h"><h3>${mdOf(ds)} 소식 ${rows.length ? `${rows.length}건` : "없음"}</h3></div>
-        ${rows.length ? "<p>공개 1시간 뒤 변화와 같은 시간 KOSDAQ</p>" : ""}${li.length ? `<ol>${li.sort((p, q) => p[0] - q[0]).map((x) => x[1]).join("")}</ol>` : ""}${rows.length ? "" : nearNews(ds)}`;
+        ${li.length ? `<ol>${li.sort((p, q) => p[0] - q[0]).map((x) => x[1]).join("")}</ol>` : ""}${rows.length ? "" : nearNews(ds)}`;
       if (el._html !== html) { el._html = html; el.innerHTML = html; }
     }
     // 줄에 마우스를 올리면(폰은 누르면) 차트의 그 소식 점을 크게
@@ -1731,8 +1730,6 @@
       }
       const e = ev.target.closest("[data-id]");
       if (e && e.closest(".day-card") && !e.closest(".range-panel")) { openEvent(+e.dataset.id); return; }
-      const del = ev.target.closest("[data-ev-del]");
-      if (del) { deleteRecord(del); return; }
     };
     box.onkeydown = (ev) => {
       const dy = ev.target.closest("#rec-days [data-pick]"), mv = { ArrowDown: 1, ArrowRight: 1, ArrowUp: -1, ArrowLeft: -1 }[ev.key];
@@ -2004,9 +2001,6 @@
     // 하루 전체 등락 (전일 종가 대비)를 맨 위 한 칸으로. 하루 기록(급등·급락)이 있으면 이 칸이 곧 그 기록이고,
     // 같은 방향의 장중 조각(09:00 -4%, 09:55 -3% 등)은 이 안에 포함되므로 따로 나열하지 않음.
     const dailyEv = d.events.filter(isDaily).slice(-1)[0] || null;
-    const rest = d.events
-      .filter((e) => !isDaily(e))      // 장중 급등·급락 순간은 그때 기록 그대로 모두 남김
-      .sort((x, y) => (x.start_ts < y.start_ts ? -1 : 1));          // 시간 순
     let dayTotal = `<div class="day-total"><div class="day-total-main"><span class="day-total-label">${dayLabel(d.date)}</span></div></div>`;
     if (d.prev_close && d.bars.length) {
       const lastBar = d.bars[d.bars.length - 1];
@@ -2032,32 +2026,14 @@
           ? `<button type="button" class="day-total is-event" data-day-ask title="이날 하루 움직임을 AI에게 묻기">${inner}</button>`
           : `<div class="day-total">${inner}</div>`;
     }
-    const row = (e) => `
-        <li><button class="tl-row" type="button" data-id="${e.id}">
-          <span class="tl-time num">${hhmm(e.start_ts)}<small class="tl-to">~${hhmm(e.peak_ts)}</small></span>
-          <span><span class="chip ${e.direction}">${kindOf(e)}</span></span>
-          <span class="tl-rule">${esc(compareLine(e))}</span>
-          <span class="tl-val num ${sgnCls(e.peak_return_5m)}">${pct(e.peak_return_5m)}<small>${moveBasis(e)}</small></span>
-        </button>${e.tier === "요청" ? `<div class="tl-actions editable"><button type="button" class="btn-link" data-ev-del="${e.id}">이 기록 삭제</button><span class="form-msg"></span></div>` : ""}</li>`;
     const chart = d.bars.length
       ? `<div class="day-chart"></div><div class="range-panel"></div>`
       : `<p class="muted day-nochart">이날 1분봉 기록이 없습니다.</p>`;
-    const list = rest.length
-      ? `<ul class="timeline">${rest.map(row).join("")}</ul>`
-      : "";
     const artsHtml = dayArts.length ? `<div class="day-arts"><h3>이날 기사${dayArts.length > 3 ? ` <span class="muted">${dayArts.length}건 중 3건</span>` : ""}</h3>
       <ul class="mini-arts">${dayArts.slice(0, 3).map((a) => `<li><a href="#/pr/${esc(a.id)}">
         <span class="al-meta">${a.manual ? '<span class="tier watch">직접 등록</span>' : ""}${catTag(a.category)}${toneTag(a.tone)}<span class="muted">${hhmm(a.ts)}</span>${measureList(a.effect && a.effect.measure)}</span>
         <span class="t">${esc(a.title)}</span></a></li>`).join("")}</ul></div>` : "";
-    return dayTotal + chart + list + artsHtml;
-  }
-
-  function compareLine(e) {
-    if (e.kosdaq_change == null) return `구간 안 ${pct(e.own_change)} · KOSDAQ 데이터 없음`;
-    const alone = Math.abs(e.kosdaq_change) < 0.003 && Math.abs(e.own_change || 0) >= 0.01;
-    return alone
-      ? `구간 안 ${pct(e.own_change)} · KOSDAQ은 거의 그대로(${pct(e.kosdaq_change)})`
-      : `구간 안 ${pct(e.own_change)} · KOSDAQ ${pct(e.kosdaq_change)}`;
+    return dayTotal + chart + artsHtml;
   }
 
   // 직접 기록한 구간 지우기 (두 번 눌러야 지워짐). 붙인 원인도 함께 지워짐

@@ -32,6 +32,13 @@ async function main() {
       await page.locator('#rec-news [data-news="2901"]').waitFor();
       assert.match(await page.locator("#rec-news").innerText(), /10\/29 소식 2건[\s\S]*09:25[\s\S]*오늘 나온 기사[\s\S]*검증통신[\s\S]*6분 전[\s\S]*54분 뒤 나옴/);
       assert.match(await page.locator('#rec-news [data-news="2902"]').innerText(), /07:10[\s\S]*10시에 나옴/, "장 시작 전 기사는 10시까지 잼");
+      // 급등락 구간은 작은 것도 소식 사이에 시간순으로 한 줄씩. 차트 아래 목록은 없음
+      assert.match((await rows.allInnerTexts()).join("|"), /^07:10[^|]*\|09:00[^|]*하락 구간 ~09:01[^|]*−3\.10%[^|]*\|09:01[^|]*~09:03[^|]*\|09:03[^|]*하락 구간 ~09:05[^|]*\|09:25/);
+      assert.equal(await page.locator("#rec-chart .timeline").count(), 0);
+      // 가까이 붙은 구간의 차트 글자가 겹치지 않음
+      await page.locator("#rec-chart .ev-tag").nth(2).waitFor();
+      const tg = await page.locator("#rec-chart .ev-tag").evaluateAll((els) => els.map((el) => { const r = el.getBoundingClientRect(); return { l: r.left, r: r.right, t: r.top, b: r.bottom }; }));
+      tg.forEach((p, i) => tg.slice(i + 1).forEach((q) => assert.ok(p.r <= q.l || q.r <= p.l || p.b <= q.t || q.b <= p.t, `차트 글자 겹침 ${JSON.stringify([p, q])}`)));
       // 날짜별 등락: 폰은 차트·표시 설명 아래, 넓은 화면은 왼쪽. 표시마다 뜻이 화면에 적혀 있음
       const days = page.locator("#rec-days"), day = (d) => days.locator(`[data-pick="${d}"]`);
       const at = await page.evaluate(() => Object.fromEntries(["#rec-chart", ".rec-left .rec-legend", "#rec-days", "#rec-news"].map((q) => { const r = document.querySelector(q).getBoundingClientRect(); return [q, { x: r.x, y: r.y }]; })));
@@ -51,8 +58,9 @@ async function main() {
       await page.locator("[data-jump]").evaluate((el) => { el.value = "2026-10-22"; el.dispatchEvent(new Event("change", { bubbles: true })); });
       await page.locator('#rec-news [data-news="2001"]').waitFor();
       assert.equal(await rows.count(), 2);
-      assert.match(await rows.nth(0).innerText(), /10:05[\s\S]*광학미러 공급 계약 체결[\s\S]*검증일보 외 7건[\s\S]*−2\.\d\d%\s*KOSDAQ \+0\.\d\d%/);
-      assert.match(await rows.nth(1).innerText(), /10:20[\s\S]*급락 구간 10:20~10:50[\s\S]*앞뒤 1시간에 새 소식 1건[\s\S]*−2\.10%/);
+      assert.match(await rows.nth(0).innerText(), /10:05[\s\S]*광학미러 공급 계약 체결[\s\S]*검증일보 외 7건[\s\S]*1시간 뒤 −2\.\d\d%\s*KOSDAQ \+0\.\d\d%/);
+      assert.match(await rows.nth(1).innerText(), /10:20[\s\S]*급락 구간 ~10:50[\s\S]*−2\.10%/);
+      assert.doesNotMatch(await page.locator("#rec-news").innerText(), /같은 시간 KOSDAQ/);
       // 처음에는 숫자·테마를 접어 두고, 누르면 펼침
       assert.equal(await page.locator("#rec-side").isVisible(), false);
       await page.locator("[data-more]").click();

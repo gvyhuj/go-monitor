@@ -85,6 +85,10 @@ def main(out: Path) -> None:
         # 10/22 장중 급락 구간 (소식 시간표에 함께 나옴)
         conn.execute("INSERT INTO events(symbol,start_ts,last_ts,event_type,direction,peak_return_5m,peak_ts,status,tier,detection_rule) VALUES(?,?,?,?,?,?,?,?,?,?)",
                      (SYMBOL, "2026-10-22T10:20", "2026-10-22T10:50", "price", "down", -0.021, "2026-10-22T10:50", "closed", "이벤트", "시험"))
+        if os.environ.get("GO_FIXTURE_LIVE_DAY"):     # 오늘: 가까이 붙은 세 하락 구간 (폰 차트에서 글자가 겹치던 모양)
+            conn.executemany("INSERT INTO events(symbol,start_ts,last_ts,event_type,direction,peak_return_5m,peak_ts,status,tier,detection_rule) VALUES(?,?,?,?,?,?,?,?,?,?)",
+                             [(SYMBOL, f"2026-10-29T{a}", f"2026-10-29T{b}", "price", "down", r, f"2026-10-29T{b}", "closed", "관찰", "시험")
+                              for a, b, r in (("09:00", "09:01", -0.031), ("09:01", "09:03", -0.032), ("09:03", "09:05", -0.033))])
         if os.environ.get("GO_FIXTURE_LIVE_DAY"):     # 오늘 09:25 기사: 1시간 뒤 값은 아직 없음
             conn.execute("INSERT INTO articles(id,symbol,ts,office,title,url,category,mention,story,first_seen) VALUES (?,?,?,?,?,?,?,?,?,?)",
                          ("2901", SYMBOL, "2026-10-29T09:25", "검증통신", "오늘 나온 기사", "https://example.org/2901", "회사 발표", "제목", "2901", "2026-10-29T09:26"))
