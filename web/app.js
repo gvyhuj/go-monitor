@@ -599,7 +599,7 @@
     // 휠·끌기로 확대·이동되지 않게 고정 (기사 화면을 스크롤하다 차트가 줌되던 문제). 마우스를 올리면 숫자는 그대로 보임
     const fixed = { handleScroll: false, handleScale: false };
     const chart = baseChart(el, false, daily ? { ...fixed, timeScale: { borderVisible: false, timeVisible: false, tickMarkFormatter: dfmt, fixLeftEdge: true, fixRightEdge: true }, localization: { locale: "ko-KR", timeFormatter: dfmt } } : fixed);
-    const ownColor = matchMedia("(prefers-color-scheme: dark)").matches ? css("--lens") : css("--navy-2");
+    const up = css("--up"), down = css("--down"), tint = (c, a) => c + Math.round(a * 255).toString(16).padStart(2, "0");      // 홈 차트처럼 오르면 빨강, 내리면 파랑
     const ownName = (STATUS && STATUS.name) || "이 종목";      // 회사 이름 (비공개 설정의 display_name)
     const fmt = { type: "custom", minMove: 0.01, formatter: (v) => pctRaw(v) };
     let otherLines = [];       // 연한 회색 다른 기사 선 (목록에서 마우스를 올린 기사는 진하게)
@@ -610,7 +610,7 @@
       otherLines = extra.others.map((sr, i) => { const s = chart.addSeries(LW.LineSeries, { ...quiet, color: css("--line-2"), lineWidth: 1 }); s.setData(atMin(sr)); return { s, id: (extra.ids || [])[i] }; });
       if (extra.median.length) chart.addSeries(LW.LineSeries, { ...quiet, color: css("--brand-blue"), lineWidth: 2 }).setData(atMin(extra.median));
     }
-    const s1 = chart.addSeries(LW.LineSeries, { color: ownColor, lineWidth: extra ? 3 : 2, priceFormat: fmt, priceLineVisible: false, lastValueVisible: true, title: ownName });
+    const s1 = chart.addSeries(LW.BaselineSeries, { topLineColor: up, topFillColor1: tint(up, .16), topFillColor2: tint(up, .03), bottomLineColor: down, bottomFillColor1: tint(down, .03), bottomFillColor2: tint(down, .16), lineWidth: extra ? 3 : 2, priceFormat: fmt, priceLineVisible: false, lastValueVisible: true, title: ownName });
     const s2 = chart.addSeries(LW.LineSeries, { color: css("--muted"), lineWidth: 2, lineStyle: LW.LineStyle.Dashed, priceFormat: fmt, priceLineVisible: false, lastValueVisible: true, title: "KOSDAQ" });
     const pt = (b, b0) => (b.c == null ? { time: toTime(b.t) } : { time: toTime(b.t), value: (b.c / b0 - 1) * 100 });     // 가격 없는 날은 빈칸(선을 잇지 않음)
     const d1 = own.map((b) => pt(b, base));
@@ -651,7 +651,7 @@
       const a = d1.find((p) => p.time === stamp);
       const b = d2.find((p) => p.time === stamp);
       if (stamp == null) return;
-      legendEl.innerHTML = `<span>${daily ? dfmt(stamp) : utcHHMM(stamp)}</span><span><i class="rx-sw" style="border-color:${ownColor}"></i>${esc(ownName)} <b class="${sgnCls(a && a.value)}">${a && a.value != null ? pctRaw(a.value) : "-"}</b></span>` +
+      legendEl.innerHTML = `<span>${daily ? dfmt(stamp) : utcHHMM(stamp)}</span><span><i class="rx-sw" style="border-color:${a && a.value < 0 ? down : up}"></i>${esc(ownName)} <b class="${sgnCls(a && a.value)}">${a && a.value != null ? pctRaw(a.value) : "-"}</b></span>` +
         `<span><i class="rx-sw dash" style="border-color:${css("--muted")}"></i>KOSDAQ <b>${b && b.value != null ? pctRaw(b.value) : (d2.length ? "-" : "데이터 없음")}</b></span>`
         + (extra ? `${extra.median.length ? `<span><i class="rx-sw" style="border-color:${css("--brand-blue")}"></i>중앙값</span>` : ""}<span><i class="rx-sw" style="border-color:${css("--line-2")}"></i>다른 ${esc(extra.label || "기사")} ${extra.n}건 (+${extra.until}분까지)</span>` : "");
     };

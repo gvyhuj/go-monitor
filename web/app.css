@@ -14,16 +14,16 @@
   --lens: #5FA8E8;
 
   /* 본문 */
-  --canvas: #F3F5F9;
-  --surface: #FFFFFF;
+  --canvas: #E5E9EF;
+  --surface: #F3F5F8;      /* 순백은 눈이 부셔서 연한 회색 */
   --ink: #142033;
-  --ink-2: #44526A;
-  --muted: #7C879A;
-  --line: #E1E6EE;
-  --line-2: #CBD3DF;
+  --ink-2: #3D4A60;
+  --muted: #5B677C;
+  --line: #D5DBE4;
+  --line-2: #B9C3D0;
 
   /* 국내 시세 관행: 상승 빨강, 하락 파랑 */
-  --up: #D42A3C;
+  --up: #CF2739;
   --down: #1D5BD3;
   --vol: #B9810C;
   --up-bg: #FCECEE;
@@ -51,13 +51,13 @@
   :root {
     --navy: #001A4F;
     --navy-deep: #00123A;
-    --canvas: #0E1522;
+    --canvas: #0F1520;
     --surface: #151E2E;
     --ink: #E6EBF3;
-    --ink-2: #B3BDCC;
-    --muted: #8590A3;
-    --line: #253148;
-    --line-2: #33415C;
+    --ink-2: #BAC4D3;
+    --muted: #98A3B6;
+    --line: #263145;
+    --line-2: #3A475F;
     --up: #F0566A;
     --down: #5C8DF0;
     --vol: #E0A93A;
@@ -1577,3 +1577,41 @@ dialog[open].disc-pop::backdrop { animation: mv-fade var(--dur) var(--ease); }
   .d-half .dash-card-head { flex-wrap: wrap; }
   .d-half .dash-card-head > * { white-space: nowrap; }
 }
+
+/* ============================================================ 밝은 머리와 연한 회색 (배치는 처음 디자인 그대로) */
+.band { background: var(--surface); color: var(--ink); border-bottom: 1px solid var(--line); }
+.band :focus-visible { outline-color: var(--brand-blue); }
+.topbar { border: 0; }
+.brand-text { color: var(--ink); font-weight: 700; }
+.tabs a { color: var(--ink-2); }
+.tabs a:hover { color: var(--ink); background: var(--canvas); }
+.tabs a[aria-current="page"] { color: var(--ink); font-weight: 700; }
+.tabs a[aria-current="page"]::after { background: var(--brand-blue); }
+.engine, .engine:hover { color: var(--ink-2); }
+.engine[data-state="ok"] .dot { background: #15935A; box-shadow: none; }
+.gsearch input, .gsearch input:focus { background: var(--canvas); border-color: transparent; color: var(--ink); }
+.gsearch input::placeholder { color: var(--muted); }
+.alert { background: var(--up-bg); border-color: color-mix(in srgb, var(--up) 40%, transparent); color: var(--ink); }
+.seg { border: 0; border-radius: 9px; padding: 3px; gap: 2px; background: color-mix(in srgb, var(--line) 80%, var(--surface)); }
+.seg button, .seg a { border-radius: 7px; }
+.seg button + button, .seg a + a, .view-bar .seg a + a { border-left: 0; }
+.seg button[aria-pressed="true"], .seg a[aria-pressed="true"], .view-bar .seg a[aria-pressed="true"] { background: var(--surface); color: var(--ink); font-weight: 700; box-shadow: 0 1px 2px rgba(20, 32, 51, .16); }
+.seg [aria-pressed="true"] small { color: inherit; }
+.rec-tabs button[aria-pressed="true"] { background: var(--line); color: var(--ink); }
+.btn.primary { background: var(--brand-blue); border-color: var(--brand-blue); }
+
+
+/* ============================================================ 칸·단추·표의 겉모습 (배치와 크기는 그대로) */
+:root { --shade: 0 1px 2px rgba(20, 32, 51, .05), 0 6px 18px rgba(20, 32, 51, .05); --tint: #EDF1F6; }
+@media (prefers-color-scheme: dark) { :root { --shade: none; --tint: #1B2536; } }
+.tcard, .panel, .score-line, .art-list, .intraday-box, .rec-card { border-color: transparent; border-radius: 14px; box-shadow: var(--shade); }
+thead th { background: var(--tint); color: var(--ink-2); }
+.btn, .art-dd, .art-search, .field input { border-color: var(--line-2); border-radius: 8px; }
+/* 자리는 처음 배치와 똑같이: 테두리·안쪽 여백을 크기에 넣지 않음 */
+.band { border-bottom: 0; box-shadow: inset 0 -1px 0 var(--line); }
+.seg { padding: 0; gap: 0; border: 1px solid transparent; }
+.seg button[aria-pressed="true"], .seg a[aria-pressed="true"], .view-bar .seg a[aria-pressed="true"] { border-radius: 9px; box-shadow: inset 0 0 0 2px color-mix(in srgb, var(--line) 80%, var(--surface)); }
+.seg button + button, .seg a + a, .view-bar .seg a + a { border-left: 1px solid transparent; }
+.brand-mark { box-sizing: border-box; width: 94px; height: 28px; padding: 0; object-fit: contain; }      /* 예전 로고와 같은 자리 */
+table { background: var(--surface); }
+@media (prefers-color-scheme: dark) { .art-list button[aria-current="true"], .art-list button[aria-current="true"]:is(:hover, :focus-visible) { background: #1D2C48; box-shadow: inset 4px 0 0 var(--lens); } }
