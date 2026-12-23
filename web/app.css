@@ -1010,7 +1010,6 @@ table.pivot tfoot th, table.pivot tfoot td, table.pivot .tot { font-weight: 700;
 .dash-card-head { display: flex; align-items: baseline; gap: 8px; margin-bottom: 10px; }
 .dash-card-head h3 { margin: 0; font-size: 15.5px; }
 .dash-card-head .btn { white-space: nowrap; flex-shrink: 0; }     /* 내려받기 버튼 글자가 두 줄로 쪼개지거나 잘리지 않게 */
-.dash-dl { display: inline-flex; gap: 8px; flex-shrink: 0; margin-left: auto; }   /* 두 버튼은 늘 한 줄에 함께 */
 @media (max-width: 720px) {
   .dash-card-head { flex-wrap: wrap; row-gap: 8px; }
   .dash-card-head .btn.small { padding: 0 10px; font-size: 12.5px; }

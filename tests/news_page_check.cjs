@@ -191,7 +191,7 @@ async function main() {
         assert.equal(await page.locator(".art-more").evaluate((x) => x.open), false, "메뉴는 닫힘");
         await page.keyboard.press("Escape");
         assert.equal(await page.locator("#outlets-pop").isVisible(), false);
-        // 수정·엑셀로는 조건·정렬과 같은 높이, 오른쪽 끝
+        // 수정은 조건·정렬과 같은 높이, 오른쪽 끝
         const hs = await page.evaluate(() => ["#art-cond", "#art-sort", ".art-more > summary"].map((q) => Math.round((q === "#art-sort" ? document.querySelector(q).closest("label") : document.querySelector(q)).getBoundingClientRect().height)));
         assert.ok(Math.max(...hs) - Math.min(...hs) <= 1, `높이 ${hs}`);
         const right = await page.evaluate(() => { const c = document.querySelector("#art-cat").closest(".controls").getBoundingClientRect().right; return c - document.querySelector(".art-more").getBoundingClientRect().right; });

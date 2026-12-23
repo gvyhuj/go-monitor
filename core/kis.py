@@ -107,20 +107,33 @@ _LAST = [0.0]
 GAP = float(os.environ.get("KIS_MIN_GAP", "0.6"))      # 요청 사이 최소 간격(초). 한투 '초당 거래건수 초과'를 피하려고
 
 
+SILENT_CALLS = 2           # 연달아 이만큼 응답이 없으면(다시 물은 것까지 4번)
+SILENT_REST = 600          # 이 시간(초) 동안은 묻지 않음 → 한 실행은 몇 분이라 그 실행에서는 더 묻지 않는 셈
+_SILENT = [0, 0.0]         # [연달아 응답 없던 요청 수, 다시 물어도 되는 때]
+
+
 def _get(path: str, tr_id: str, params: dict, _retry: bool = True) -> dict:
+    if time.monotonic() < _SILENT[1]:
+        raise KisError(f"{path}: 한투가 응답하지 않아 잠시 묻지 않음")
     wait = _LAST[0] + GAP - time.monotonic()
     if wait > 0:
         time.sleep(wait)
     _LAST[0] = time.monotonic()
     try:
-        return _get_once(path, tr_id, params)
+        r = _get_once(path, tr_id, params)
     except KisError as e:
         # 한도에 걸리거나 응답이 끊기거나(시간 초과·연결 오류) 한투가 '재 조회 부탁'(500)이라고 하면
         # 1초 쉬고 한 번만 다시 (토큰 발급은 다시 하지 않음)
-        if _retry and any(w in str(e) for w in ("초당", "timed out", "URLError", "TimeoutError", " 500:", "재 조회")):
+        silent = any(w in str(e) for w in ("timed out", "URLError", "TimeoutError"))
+        if _retry and (silent or any(w in str(e) for w in ("초당", " 500:", "재 조회"))):
             time.sleep(1.0)
             return _get(path, tr_id, params, _retry=False)
+        _SILENT[0] = _SILENT[0] + 1 if silent else 0
+        if _SILENT[0] >= SILENT_CALLS:
+            _SILENT[:] = [0, time.monotonic() + SILENT_REST]
         raise
+    _SILENT[0] = 0
+    return r
 
 
 def _get_once(path: str, tr_id: str, params: dict) -> dict:
