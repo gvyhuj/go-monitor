@@ -238,17 +238,7 @@ button.tcard:hover::after { border-color: var(--brand-blue); opacity: 1; transfo
 /* 소식 칸 안의 그날 기사·공시 제목 (누르면 뉴스 탭의 그 기사) */
 .t-go { cursor: pointer; border-radius: 6px; padding: 1px 4px; margin: -1px -4px; transition: background-color .15s; }
 .t-go:hover { background: var(--canvas); text-decoration: underline; text-underline-offset: 3px; }
-.bento > .b-seg.tcard { grid-column: 1 / -1; grid-row: 2; display: flex; flex-direction: row; align-items: center; justify-content: flex-start; gap: 14px; }   /* 차트 아래 한 줄: 업종 */
-.bento > .b-seg .tl { flex: none; white-space: nowrap; }
-.bento > .b-seg .seg-chips { flex-wrap: nowrap; margin-top: 0; overflow-x: auto; scrollbar-width: none; min-width: 0; }
-.bento > .b-seg .seg-chip { flex: none; white-space: nowrap; }
-/* 사업 분야 칸: 분야 이름을 작은 칩으로 */
-.seg-chips { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; }
-.seg-chip { padding: 3px 10px; border-radius: 999px; background: var(--canvas); border: 1px solid var(--line); font-size: 13px; font-weight: 600; color: var(--ink-2); }
-button.seg-chip { font-family: inherit; cursor: pointer; }
-button.seg-chip { transition: border-color .15s, box-shadow .15s, transform .15s; }
-button.seg-chip:hover, button.seg-chip:focus-visible { border-color: var(--brand-blue); color: var(--ink); background: var(--surface);
-  box-shadow: 0 3px 10px rgba(16, 32, 64, .10); transform: translateY(-1px); outline: none; }
+.bento > .b-seg.tcard { grid-column: 1 / -1; grid-row: 2; display: block; }
 /* 업종 칸을 누르면 뜨는 창 */
 .ind-rate { display: flex; align-items: baseline; gap: 10px; margin: 0 0 4px; }
 .ind-rate b { font-size: 26px; }
@@ -1279,12 +1269,6 @@ a.muted:hover { color: var(--link); text-decoration: underline; text-underline-o
   background: var(--surface); border: 1px solid var(--line); border-radius: 8px; }
 .dash-q:focus { outline: 2px solid var(--brand-blue); outline-offset: -1px; }
 .dash-q + .dash-leg { margin-left: 10px; }
-/* 폰: 업종 4개를 옆으로 밀지 않아도 다 보이게 2×2 */
-@media (max-width: 720px) {
-  .bento > .b-seg.tcard { flex-direction: column; align-items: stretch; gap: 8px; }
-  .bento > .b-seg .seg-chips { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; overflow: visible; }
-  .bento > .b-seg .seg-chip { display: flex; justify-content: space-between; gap: 4px; min-width: 0; padding: 3px 8px; font-size: 12px; letter-spacing: -.3px; }
-}
 
 /* 그날 주가 창: 제목을 누르면 그날 1일 차트로 */
 .dm-title-link { color: inherit; text-decoration: none; }
@@ -1570,8 +1554,19 @@ svg:has(.dl-ax) { overflow: visible; }
 .rs-inv small, .rs-ret small, .rs-52l { font-size: 12.5px; }
 .rs-now { padding: 0; border: 0; }
 .rs-now-h { display: none; }
-.seg-chip, button.seg-chip:hover { margin-right: 22px; padding: 4px 0; border: 0; border-radius: 0; background: none; box-shadow: none; transform: none; }
-button.seg-chip:hover { text-decoration: underline; text-underline-offset: 4px; }
+/* 이 종목과 테마 등락 표 */
+.th-h { margin: 0 0 6px; font-size: 16px; }
+.th-h small { font-size: 12.5px; font-weight: 500; color: var(--muted); }
+.th-t { width: 100%; table-layout: fixed; border-collapse: collapse; font-size: 14px; font-variant-numeric: tabular-nums; }
+.th-t :is(th, td) { padding: 0; text-align: right; white-space: nowrap; }
+.th-t th:first-child { width: 58px; text-align: left; font-weight: 500; }
+.th-t thead th { padding-bottom: 6px; vertical-align: bottom; font-size: 12.5px; line-height: 1.3; font-weight: 500; color: var(--ink-2); }
+.th-t button { width: 100%; padding: 4px 0 0 6px; border: 0; background: none; font: inherit; color: inherit; text-align: right; white-space: normal; word-break: keep-all; overflow-wrap: anywhere; text-decoration: underline; text-decoration-color: var(--line-2); text-underline-offset: 3px; cursor: pointer; }
+.th-t tbody :is(th, td) { height: 44px; border-top: 1px solid var(--line); }
+.th-t .me, .th-t .on th { font-weight: 700; }
+.th-t tbody tr { cursor: pointer; }
+.th-t tbody tr:hover, .th-t .on { background: var(--canvas); }
+.th-t .on .up-t { color: color-mix(in srgb, var(--up) 85%, var(--ink)); }
 
 /* 하루 변화 색 칸: 2% 단위로 진하게 */
 .tint { display: grid; place-items: center; border-radius: 4px; color: var(--ink); font-variant-numeric: tabular-nums; background: color-mix(in srgb, var(--tc, var(--line)) var(--ta, 40%), var(--surface)); }
@@ -1582,18 +1577,6 @@ button.seg-chip:hover { text-decoration: underline; text-underline-offset: 4px; 
 .tint:is([class*="up"], [class*="dn"]):not(.up0) { color: color-mix(in srgb, var(--tc) 75%, var(--ink)); }
 .tint.up0 { --tc: var(--line); }
 
-/* 날짜별 등락: 가로 띠 (넓은 화면은 왼쪽 목록) */
-#rec-days { min-width: 0; }
-#rec-days h3 { margin: 0 0 8px; font-size: 16px; }
-#rec-days ol { display: flex; gap: 4px; list-style: none; margin: 0; padding: 2px; overflow-x: auto; scrollbar-width: thin; }
-#rec-days li { flex: none; }
-#rec-days button { display: grid; grid-template: 20px 24px 16px / 66px; align-items: center; justify-items: center; gap: 2px; width: 100%; padding: 4px; border: 0; border-radius: 4px; background: none; font-size: 13.5px; white-space: nowrap; cursor: pointer; }
-#rec-days button:hover { background: var(--canvas); }
-#rec-days button:focus-visible { outline-offset: -2px; }
-#rec-days [aria-current] { box-shadow: inset 0 0 0 2px var(--ink); font-weight: 700; }
-#rec-days small { font-size: 12.5px; color: var(--muted); }
-#rec-days .tint { grid-row: 2; width: 100%; height: 24px; font-size: 12.5px; }
-.dy-k { grid-row: 3; display: inline-flex; align-items: center; gap: 3px; }
 #rec-chart:not(.show-sub) .nw-mk.sub { display: none; }
 .range-hint { visibility: hidden; }
 .day-card:hover .range-hint { visibility: visible; }
@@ -1612,7 +1595,7 @@ button.seg-chip:hover { text-decoration: underline; text-underline-offset: 4px; 
 .dt-sub button { height: 44px; padding: 0 2px; border: 0; border-bottom: 2px solid transparent; background: none; font: inherit; font-size: 15px; font-weight: 600; color: var(--muted); cursor: pointer; }
 .dt-sub [aria-pressed="true"] { border-color: var(--ink); color: var(--ink); }
 #rec-kq { margin-right: auto; }
-.bento:not(.tbl) :is(.dt-sub, .dt-big, #rec-table), .tbl :is([data-range="1d"], #rec-kq, #rec-chart), .tbl > :is(#rec-days, #rec-day, .rec-side, .b-seg) { display: none !important; }
+.bento:not(.tbl) :is(.dt-sub, .dt-big, #rec-table), .tbl :is([data-range="1d"], #rec-kq, #rec-chart), .tbl > :is(#rec-day, .rec-side, .b-seg) { display: none !important; }
 /* 차트 자리의 일별 표 */
 #rec-table table { width: 100%; border-collapse: collapse; font-size: 14px; font-variant-numeric: tabular-nums; white-space: nowrap; }
 #rec-table caption { padding: 0 10px 2px; text-align: right; font-size: 12.5px; color: var(--muted); }
@@ -1713,19 +1696,20 @@ button.seg-chip:hover { text-decoration: underline; text-underline-offset: 4px; 
   /* 관제실: 가운데 차트, 오른쪽 소식. 날짜는 차트 아래 띠, 넓은 화면에서는 왼쪽 목록 */
   main:has(.bento) { padding: 0; }
   .wrap:has(> #view .bento) { max-width: none; padding: 0; }
-  .bento { grid-template: repeat(8, auto) 1fr / minmax(0, 1fr) 372px; gap: 0; min-height: calc(100vh - 59px); }
+  .bento { --l: 57%; grid-template: repeat(8, auto) 1fr / minmax(0, 1fr) 372px; gap: 0; min-height: calc(100vh - 59px); }
   .bento > .rec-card { display: contents; }
   .bento > *, .bento > .rec-card > * { grid-column: 1; margin: 0 24px; }
   #rec-head { grid-row: 1; margin-top: 20px; }
   .bento .rec-top { grid-row: 2; margin-top: 14px; }
   .bento .rec-period { grid-row: 3; margin-top: 8px; }
   .bento .rec-main { grid-row: 4; min-width: 0; margin-top: 8px; margin-bottom: 16px; }
-  #rec-days { grid-row: 5; margin-bottom: 16px; }
   .bento > #rec-day { grid-row: 6; margin-bottom: 16px; }
-  .bento > .rec-side { grid-area: 8 / 1; display: grid; grid-template-columns: 1.2fr 1.2fr .6fr; gap: 18px 28px; align-items: start; padding: 16px 0; border-top: 1px solid var(--line); }
-  .bento > .b-seg.tcard { grid-area: 9 / 1; align-self: start; padding: 14px 0 20px; border: 0; border-top: 1px solid var(--line); border-radius: 0; }
-  .bento > .b-seg .seg-chips { flex-wrap: wrap; }
-  .bento .seg-chip { margin-right: 16px; }
+  /* 차트 아래 한 줄: 왼쪽은 테마 등락표, 오른쪽은 52주·시세·수급·PER */
+  .bento > :is(.b-seg.tcard, .rec-side) { grid-area: 8 / 1; box-sizing: border-box; min-width: 0; padding: 14px 0 16px; border: 0; border-top: 1px solid var(--line); border-radius: 0; }
+  .bento > .b-seg.tcard { width: var(--l); padding-right: 20px; }
+  .bento > .rec-side { display: grid; gap: 12px; align-content: space-between; margin-left: calc(var(--l) + 24px); }
+  .th-t tbody :is(th, td) { height: 30px; }
+  .th-t th:first-child { width: 62px; }
   .rc-info { grid-template-columns: auto auto auto auto minmax(0, 1fr); }
   .rc-info > div { padding: 10px 12px; }
   .ri-v { white-space: normal; }
@@ -1733,40 +1717,31 @@ button.seg-chip:hover { text-decoration: underline; text-underline-offset: 4px; 
   .bento > .tml { grid-area: 1 / 2 / -1 / 3; margin: 0; padding: 20px 16px; border-left: 1px solid var(--line); }
   .tml-h, .tml p { padding: 0 8px; }
   .rec-side h4 { display: none; }
-  .rs-inv { display: flex; justify-content: space-between; gap: 12px; }
-  .rec-side > .rs-kv { grid-column: span 2; grid-template-columns: auto 1fr auto 1fr; gap: 6px 12px; }
-  .rec-side > .rs-kv dd { text-align: left; white-space: nowrap; }
+  .rs-inv, .rs-ret { gap: 6px; }
+  .rs-inv b, .rs-ret b { font-size: 14px; }
+  .rec-side .rs-kv { grid-template-columns: auto 1fr auto 1fr; gap: 6px 8px; }
+  .rec-side .rs-kv dd { text-align: left; white-space: nowrap; }
   .rec-card .rc-day .day-chart { height: 380px; }
   .art-layout { gap: 16px; }
 }
-@media (min-width: 981px) and (max-width: 1400px) {      /* 가운데 칸이 좁을 때: 날짜 줄은 시세 아래 한 줄로 */
+@media (min-width: 981px) and (max-width: 1180px) {      /* 가운데 칸이 좁을 때: 날짜 줄은 시세 아래 한 줄로 */
   .rh-box, .rh-box:has(.rh-kq) { grid-template-columns: auto 1fr; gap: 10px 28px; }
   .rh-l { grid-column: 1 / -1; justify-self: start; }
-  .bento > .rec-side { grid-template-columns: 1fr 1fr; }
-  .rec-side > .rs-kv { grid-column: 1 / -1; }
-  .rs-52, .rs-now { order: -1; }
 }
-@media (min-width: 1240px) {
-  .bento { grid-template-columns: 248px minmax(0, 1fr) 372px; }
-  .bento > *, .bento > .rec-card > * { grid-column: 2; }
-  .bento > .rec-side { grid-column: 2; }
-  .bento > .b-seg.tcard { grid-column: 2; }
-  .bento > .tml { grid-column: 3; }
-  /* 목록 길이가 판 높이를 늘리지 않게 하고 안에서 스크롤 */
-  .bento > #rec-days { grid-area: 1 / 1 / -1 / 2; display: flex; flex-direction: column; contain: size; margin: 0; padding: 20px 0 0; border-right: 1px solid var(--line); }
-  #rec-days > :not(ol) { padding: 0 20px; }
-  #rec-days ol { flex: 1; flex-direction: column; gap: 2px; padding: 2px 12px 12px; overflow: hidden auto; }
-  #rec-days button { grid-template: 40px / 62px 1fr 78px; justify-items: start; padding: 0 4px 0 8px; }
-  #rec-days :is(.tint, .dy-k) { grid-row: 1; }
-  #rec-days .dy-k { grid-column: 2; }
-  #rec-days .tint { grid-column: 3; }
-  #rec-days .tint { height: 32px; font-size: 14px; }
+@media (min-width: 981px) and (max-width: 1180px) {      /* 숫자 칸이 좁을 때 */
+  .bento { --l: 58%; }
+  .bento > .b-seg.tcard { padding-right: 14px; }
+  .th-t { font-size: 13px; }
+  .th-t th:first-child { width: 54px; }
+  .th-t button { padding-left: 0; font-size: 12px; letter-spacing: -.4px; }
+  .rec-side > .rs-kv dd small { display: none; }
+  .rs-inv b, .rs-ret b { font-size: 13px; }
+  .rs-ret small { letter-spacing: -.5px; }
 }
 @media (min-width: 1240px) {
   .dt-sub { display: none; }
   #rec-table { position: relative; }
   .dt-all { position: absolute; top: -2px; left: 8px; font-size: 13px; }
-  .tbl > :not(.tml), .tbl > .rec-card > * { grid-column: 1 / 3; }
   .bento.tbl > .tml { align-self: start; position: sticky; top: 0; height: 100vh; overflow-y: auto; }      /* 긴 표 아래쪽을 눌러도 그날 소식이 보이게 */
   #rec-table thead th { position: sticky; top: 0; z-index: 1; background: var(--surface); box-shadow: 0 1px 0 var(--line-2); }
 }
@@ -1791,7 +1766,6 @@ button.seg-chip:hover { text-decoration: underline; text-underline-offset: 4px; 
   .bento > .rec-card { display: flex; flex-direction: column; margin: 0; }
   #rec-head { order: -1; }
   .rec-top { margin: 4px 0; }
-  #rec-days { padding: 0 16px 14px; }
   .tml { padding: 16px 8px 8px; border-top: 8px solid var(--canvas); }
   .tml-h, .tml p { padding: 0 8px; }
   .bento > .b-seg.tcard { order: 9; grid-row: auto; padding: 14px 16px; border: 0; border-top: 8px solid var(--canvas); border-radius: 0; }
@@ -1852,7 +1826,6 @@ button.seg-chip:hover { text-decoration: underline; text-underline-offset: 4px; 
   .rec-bar { gap: 8px; }
   .kq-switch { gap: 6px; font-size: 12px; }
   .kq-dash { display: none; }
-  #rec-days { display: none; }      /* 폰: 날짜는 머리의 화살표·달력·일별 표로 고름 */
   .bento > .tml { order: 10; }      /* 소식은 맨 아래 */
   #rec-table :is(th, td) { height: 46px; padding: 0 0 0 6px; }
   #rec-table :is(th, td):first-child { padding-left: 8px; }
@@ -1861,8 +1834,6 @@ button.seg-chip:hover { text-decoration: underline; text-underline-offset: 4px; 
   .range-hint { display: none; }
   .tml .tt:is(a, button) { display: block; }
   .tml .tr { min-width: 64px; min-height: 44px; }
-  .bento > .b-seg .seg-chips { gap: 0 24px; }
-  .bento > .b-seg .seg-chip { align-items: center; min-height: 44px; margin: 0; padding: 0; border-top: 1px solid var(--line); font-size: 13px; }
   /* 뉴스 */
   .page-head { margin-bottom: 8px; }
   .page-title { font-size: 22px; }
