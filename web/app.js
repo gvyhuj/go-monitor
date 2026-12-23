@@ -338,17 +338,6 @@
     throw new Error("이 사이트에서는 쓸 수 없는 기능입니다.");
   }
 
-  function csvDownloadRows(name, head, rows) {
-    const q = (v) => `"${String(v ?? "").replace(/"/g, '""')}"`;
-    const lines = [head.map(q).join(",")].concat(rows.map((r) => r.map(q).join(",")));
-    const blob = new Blob(["﻿" + lines.join("\r\n")], { type: "text/csv;charset=utf-8" });
-    const a = document.createElement("a");
-    a.href = URL.createObjectURL(blob);
-    a.download = `${name}_${isoDate(new Date()).replace(/-/g, "")}.csv`;
-    a.click();
-    setTimeout(() => URL.revokeObjectURL(a.href), 2000);
-  }
-
   function cleanupPage() {
     if (PAST_DAY) { PAST_DAY = null; renderQuote(); }
     charts.forEach((c) => { try { c.remove(); } catch (_) {} });
@@ -2442,7 +2431,7 @@
   }
 
 
-  // 기사 대시보드: 월별·주제·언론사·기자 막대를 누르면 서로 걸러짐 (다시 누르면 풀림). 원본은 언제든 엑셀로
+  // 기사 대시보드: 월별·주제·언론사·기자 막대를 누르면 서로 걸러짐 (다시 누르면 풀림).
   const pivotState = { range: "all", unit: "outlet", kind: "all", f: {}, pages: { office: 0, reporter: 0, feed: 0 }, q: { office: "", reporter: "" } };
   const DASH_PER = 10;           // 순위·기사 목록 한 쪽에 보이는 줄 수
   // 쪽 번호: ‹ 1 2 3 … 9 › (지금 쪽 앞뒤 2쪽과 처음·끝)
@@ -2499,7 +2488,7 @@
   }
 
   // 기사 대시보드 (언론 모니터링 대시보드 구성 참고: 숫자 카드 · 기사 추이 · 상위 언론사 · 자주 쓴 기자 · 주제 타일 · 기사 피드)
-  // 선·순위·타일을 누르면 그 조건으로 나머지가 함께 걸러짐 (다시 누르면 풀림). 원본은 언제든 엑셀로
+  // 선·순위·타일을 누르면 그 조건으로 나머지가 함께 걸러짐 (다시 누르면 풀림).
   const DASH_CLS = { "자사 보도자료": "s-pr", "외부 기사": "s-ext" };
   function dashLine(el, rows, sel) {
     // 월별 두 선 (보도자료·외부 기사), 마우스를 올리면 그달 숫자, 누르면 그달로 걸러짐
@@ -2547,9 +2536,7 @@
       <section class="panel dash-card d-topic"><div class="dash-card-head"><h3>주제</h3></div><div id="dash-topic" class="dash-chips-row"></div></section>
         <section class="panel dash-card d-half"><div class="dash-card-head"><h3>상위 언론사</h3><small class="muted">10곳씩</small><input type="search" class="dash-q" data-q="office" placeholder="언론사 찾기" aria-label="언론사 이름으로 찾기" autocomplete="off"><span class="dash-leg"><span><i class="dot s-pr"></i>보도자료</span><span><i class="dot s-ext"></i>외부 기사</span></span></div><div id="dash-office"></div></section>
         <section class="panel dash-card d-half"><div class="dash-card-head"><h3>자주 쓴 기자</h3><small class="muted">10명씩 · 같은 이름도 언론사가 다르면 따로</small><input type="search" class="dash-q" data-q="reporter" placeholder="기자·언론사 찾기" aria-label="기자 이름으로 찾기" autocomplete="off"><span class="dash-leg"><span><i class="dot s-pr"></i>보도자료</span><span><i class="dot s-ext"></i>외부 기사</span></span></div><div id="dash-reporter"></div></section>
-      <section class="panel dash-card d-full"><div class="dash-card-head"><h3>기사 <small class="muted" id="dash-n"></small></h3><select id="dash-feed-month" class="dash-sel" aria-label="기사 목록 달"></select><span class="spacer"></span>
-        <span class="dash-dl"><button class="btn small" type="button" id="piv-csv">지금 조건 엑셀로</button>
-        <button class="btn small" type="button" id="piv-csv-all">원본 전체 엑셀로</button></span></div>
+      <section class="panel dash-card d-full"><div class="dash-card-head"><h3>기사 <small class="muted" id="dash-n"></small></h3><select id="dash-feed-month" class="dash-sel" aria-label="기사 목록 달"></select></div>
         <ul class="dash-feed" id="dash-list"></ul><div id="dash-feed-pager"></div></section></div></div>`;
     let items;
     try { items = (await api("/api/articles")).items || []; }
@@ -2564,8 +2551,6 @@
     const F = pivotState.f;
     const DIMS = { month: "월", topic: "주제", office: "언론사", reporter: "기자" };
     let base = [], shown = [];
-    const csv = (name, list) => csvDownloadRows(name, ["날짜", "시각", "구분", "분류", "대표 주제", "걸린 주제 전부", "언론사", "기자", "제목", "주소"],
-      list.map((r) => [r.ts.slice(0, 10), r.ts.slice(11, 16), r.kind, r.category, r.topic, r.topics, r.office, r.reporter, r.title, r.url]));
     const pass = (r, skip) => Object.entries(F).every(([d, v]) => d === skip || dashKey(r, d) === v);
     const boardKeys = {};
     function board(el, dim) {
@@ -2691,8 +2676,6 @@
     };
     main.addEventListener("pick", dashPick);
     main.addEventListener("click", dashClick);
-    $("#piv-csv").onclick = () => csv("기사_지금조건", shown);
-    $("#piv-csv-all").onclick = () => csv("기사_원본전체", pivotRows(items, "outlet").sort((x, y) => (x.ts < y.ts ? 1 : -1)));
   }
 
   async function pagePR(selId, { selectLatest = false } = {}) {
