@@ -70,6 +70,12 @@ async function main() {
         assert.equal(await page.locator('#art-list button[data-id="2001"]').getAttribute("aria-current"), "true");
         await page.mouse.move(0, 0);
       }
+      // 처음엔 '전체': 보도자료·외부 기사·공시가 시간순으로 섞여 있음
+      assert.deepEqual(await page.locator("#art-cat button").evaluateAll((xs) => xs.map((x) => [x.firstChild.textContent.trim(), x.getAttribute("aria-pressed")])),
+        [["전체", "true"], ["자사 보도자료", "false"], ["외부 기사", "false"], ["공시", "false"]]);
+      assert.deepEqual([...new Set(await page.locator("#art-list li").evaluateAll((xs) => xs.map((x) => x.dataset.k)))].sort(), ["disc", "ext", "pr"]);
+      assert.equal(await list.count(), await page.locator("#art-cat button:not([data-v=all]) small").evaluateAll((xs) => xs.reduce((n, x) => n + +x.textContent, 0)));
+      await page.locator('#art-cat button[data-v="pr"]').click();
       await page.locator("#pr-close").click();
       assert.equal(await page.evaluate(() => location.hash), "#/pr");
 
@@ -222,12 +228,15 @@ async function main() {
       // 시각 고치기는 수정 메뉴에서 동작하고, 카드 3개는 줄을 꽉 채움.
       await page.goto(`${base}/#/pr/2003`);
       await page.locator("#pr-detail .pr-title").filter({ hasText: "반도체 장비용 렌즈 수주" }).waitFor();
-      if (width > 700) for (const [w, h] of [[1280, 720], [1440, 780], [1920, 950]]) {   // 넓은 화면: 목록 | 기사 | 관련 기사 세 칸, 서로 겹치지 않게
+      if (width > 700) for (const [w, h] of [[1280, 720], [1440, 780], [1920, 950]]) {   // 넓은 화면: 왼쪽 목록, 오른쪽 큰 그래프. 겹치지 않고 +30·+60분 값이 그래프 안에
         await page.setViewportSize({ width: w, height: h });
-        const c = await page.evaluate(() => { const r = (q) => document.querySelector(q).getBoundingClientRect();
-          return { side: document.documentElement.scrollWidth - innerWidth, gap1: r("#pr-detail").left - r(".art-list").right, gap2: r(".obs-folds").left - r(".pr-title").right,
-            low: r(".obs-folds").bottom - innerHeight, head: r(".news-controls").top - r("#pr-score").bottom, seg: r(".page-head .seg").left - r("#pr-score").right }; });
-        assert.ok(c.side <= 0 && c.gap1 > 0 && c.gap2 > 0 && c.low <= 0 && c.head >= 0 && c.seg > 0, `${w}×${h}: ${JSON.stringify(c)}`);
+        await page.waitForTimeout(500);
+        const c = await page.evaluate(() => { const r = (q) => document.querySelector(q).getBoundingClientRect(), ch = r("#pr-detail .rx-chart");
+          return { side: document.documentElement.scrollWidth - innerWidth, gap: r("#pr-detail").left - r(".art-list").right, list: r(".art-list").bottom - innerHeight,
+            chartW: ch.width / innerWidth, chartLow: ch.bottom - innerHeight, seg: r(".page-head .seg").left - r(".art-more").right,
+            steps: [...document.querySelectorAll(".rx-step")].map((e) => { const b = e.getBoundingClientRect(); return !e.hidden && b.left >= ch.left && b.right <= ch.right && b.top >= ch.top && b.bottom <= ch.bottom; }) }; });
+        assert.ok(c.side <= 0 && c.gap > 0 && c.list <= 0 && c.chartW > 0.5 && c.chartLow < 0 && c.seg > 0, `${w}×${h}: ${JSON.stringify(c)}`);
+        assert.deepEqual(c.steps, [true, true], `${w}×${h} +30분·+60분 표시`);
       }
       await page.setViewportSize({ width, height });
       assert.equal(await page.locator("#pr-detail .pr-meta").count(), 0);
@@ -540,7 +549,7 @@ async function main() {
         await page.locator("#art-cond").click();
         await page.locator(`#art-pop button[data-ck="range"][data-cv="${cv}"]`).click();
         const seen = new Set();
-        for (let i = 0; i < 8; i++) { seen.add(await page.locator('#pr-score b[data-key="sc-pr-month"]').textContent()); await page.waitForTimeout(40); }
+        for (let i = 0; i < 8; i++) { seen.add(await page.locator('#pr-score b[data-key="sc-all-month"]').textContent()); await page.waitForTimeout(40); }
         assert.ok(seen.size > 1, `기간 ${cv}: 숫자가 바뀌며 올라감 ${[...seen]}`);
         await page.keyboard.press("Escape");
       }

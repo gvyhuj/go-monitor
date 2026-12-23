@@ -6,7 +6,7 @@ const vm = require("node:vm");
 const source = fs.readFileSync(path.join(__dirname, "../web/app.js"), "utf8");
 const formatters = source.slice(source.indexOf("  function measureList("), source.indexOf("  const artViewSeg ="));
 const counts = source.slice(source.indexOf("    const since = isoDate("), source.indexOf("    function baselineBlock("));
-const summary = source.slice(source.indexOf("    function baselineBlock("), source.indexOf("    if (![\"pr\", \"ext\", \"disc\"]"));
+const summary = source.slice(source.indexOf("    function baselineBlock("), source.indexOf("    if (!LABEL[artState.cat])"));
 const context = {
   esc: (value) => String(value), sgnCls: () => "", pct: (value) => `${(value * 100).toFixed(2)}%`,
   points: (value) => `${(value * 100).toFixed(2)}%p`,

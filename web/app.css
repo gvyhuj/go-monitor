@@ -1634,30 +1634,54 @@ dialog[open].disc-pop::backdrop { animation: mv-fade var(--dur) var(--ease); }
   .rec-card .tl-val small { display: none; }
 }
 
-/* 뉴스: 넓은 화면은 목록 | 고른 기사와 그래프 | 관련 기사 세 칸 */
+@media (min-width: 721px) { .news-controls #art-q { flex-basis: 160px; min-width: 110px; } }
+
+/* +30분·+60분 지점의 등락 */
+.rx-step { position: absolute; z-index: 3; transform: translate(calc(-100% - 6px), calc(-100% - 6px)); padding: 1px 7px; border-radius: 6px; background: color-mix(in srgb, var(--surface) 88%, transparent); font-size: 12.5px; font-weight: 700; white-space: nowrap; pointer-events: none; }
+.rx-step::after { content: ""; position: absolute; right: -10px; bottom: -10px; width: 8px; height: 8px; border-radius: 50%; background: currentColor; box-shadow: 0 0 0 2px var(--surface); }
+.rx-step[hidden] { display: none; }
+
+/* 뉴스: 넓은 화면은 왼쪽에 제목 목록, 오른쪽에 고른 기사와 큰 1시간 그래프 */
 @media (min-width: 1240px) {
   body:has(.art-layout, .dash-bento) :is(.wrap, .band-inner) { max-width: none; padding: 0 24px; }
   main:has(.art-layout, .dash-bento) { padding: 12px 0; }
-  main:has(.art-layout) > .wrap { position: relative; }      /* 요약은 제목과 같은 줄에 */
-  main:has(.art-layout) .page-head { margin-bottom: 12px; align-items: center; min-height: 44px; }
-  main:has(.art-layout) #pr-score { position: absolute; top: 0; left: 108px; }
-  main:has(.art-layout) .score-line { margin: 0; padding: 0 0 0 20px; border: 0; border-left: 1px solid var(--line-2); border-radius: 0; background: none; box-shadow: none; min-height: 44px; align-items: center; gap: 0 24px; }
-  main:has(.art-layout) .score-line span { display: flex; align-items: baseline; gap: 8px; }
-  main:has(.art-layout) .score-line b { font-size: 16px; }
-  .art-list { max-height: calc(100dvh - 196px); }
   body:has(.art-layout) .foot { display: none; }
-  .art-layout { grid-template-columns: clamp(340px, 24vw, 440px) minmax(0, 1fr); gap: 24px; }
-  #pr-detail:has(> .obs-folds) { display: grid; grid-template-columns: minmax(0, 1fr) clamp(300px, 23vw, 420px); grid-template-rows: repeat(12, auto) 1fr; column-gap: 24px; }
-  #pr-detail > * { grid-column: 1; min-width: 0; }
-  #pr-detail > .obs-folds { grid-column: 2; grid-row: 1 / -1; align-self: start; margin: 0; padding: 14px 16px; border: 1px solid var(--line); border-radius: var(--r-md); background: var(--surface); }
-  #pr-detail > .obs-folds .outlet-list { margin: 0; }
-  #pr-detail > .obs-folds h3 { margin-top: 0; }
-  #related-articles .related-article-meta { display: block; margin: 0; }
-  #related-articles .related-article-row { padding: 9px 0; }
-  #related-articles ul { max-height: calc(100dvh - 260px); overflow-y: auto; }
-  #pr-detail > .lead-disc { margin-bottom: 0; }
-  #pr-cards > div { flex-direction: row; align-items: center; gap: 4px; padding: 5px 8px; }      /* 세 칸이어도 한 줄로 */
-  #pr-cards strong { font-size: 14px; }
+  /* 탭·조건을 제목과 같은 줄에, 요약 숫자는 목록에서 뺌 */
+  main:has(.art-layout) .page-head { margin-bottom: 12px; align-items: center; min-height: 44px; }
+  .news-controls { margin: -53px 172px 12px 74px; min-height: 38px; flex-wrap: nowrap; }
+  .news-controls #art-q { flex-basis: 240px; }
+  #pr-score { display: none; }
+  .art-layout { grid-template-columns: clamp(440px, 34vw, 620px) minmax(0, 1fr); gap: 14px; }
+  .art-list { height: calc(100dvh - 138px); max-height: none; top: 12px; }
+  .art-layout:has(.art-list) { min-height: calc(100dvh - 138px); }
+  /* 목록 한 건: 제목을 먼저 크게, 그 아래 날짜와 매체 */
+  .art-list li > button[data-id] { display: grid; grid-template-columns: auto auto minmax(0, 1fr) auto; align-items: center; gap: 1px 8px; padding: 8px 14px; }
+  .art-list .t { order: -1; grid-column: 1 / -1; margin: 0; font-size: 15.5px; font-weight: 650; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .art-list .t::before { content: ""; display: inline-block; width: 9px; height: 9px; margin-right: 8px; border-radius: 50%; background: var(--mk-pr); }
+  .art-list li[data-k="ext"] .t::before { background: var(--muted); border-radius: 0; clip-path: polygon(50% 0, 100% 100%, 0 100%); }
+  .art-list li[data-k="disc"] .t::before { background: var(--mk-disc); border-radius: 1px; }
+  .art-list .al-meta { flex-wrap: nowrap; font-size: 12.5px; white-space: nowrap; }
+  .art-list .al-foot { margin: 0; font-size: 12.5px; flex-wrap: nowrap; white-space: nowrap; }
+  .art-list .k-office { padding: 0; border: 0; background: none; font-size: 12.5px; }
+  .art-list li[data-k="disc"] .al-meta > :not(.muted) { display: none; }
+  .art-list .al-rx { position: static; grid-column: 4; }
+  .art-list .al-rx small { display: inline; margin-left: 5px; }
+  .art-list li > button[data-id]::after { display: none; }
+  /* 고른 기사 */
+  #pr-detail { padding: 14px 20px; border: 1px solid var(--line); border-radius: var(--r-md); background: var(--surface); min-height: calc(100dvh - 138px); }
+  #pr-detail .intraday-box { margin-top: 12px; padding: 0; border: 0; background: none; }
+  #pr-detail .rx-chart { height: clamp(210px, calc(100dvh - 508px), 560px); }
+  #pr-detail .pr-title { font-size: 21px; margin-bottom: 8px; }
+  #pr-detail > .lead-disc { margin: 0 0 4px; }
+  #pr-detail > .obs-folds { margin-top: 10px; }
+  /* 관련 기사: 매체 단추로 한 줄에 */
+  #related-articles { display: flex; align-items: center; flex-wrap: wrap; gap: 6px 12px; margin-top: 10px; }
+  #related-articles h3 { margin: 0; font-size: 14px; }
+  #related-articles ul { display: flex; flex-wrap: wrap; gap: 6px; margin: 0; max-height: 76px; overflow-y: auto; }
+  #related-articles li { border: 1px solid var(--line-2); border-radius: 7px; }
+  #related-articles .related-article-row { padding: 3px 10px; }
+  #related-articles .related-article-meta { margin: 0; color: var(--ink-2); }
+  #related-articles .related-article-title { display: none; }
   /* 대시보드: 추이·주제 옆에 언론사와 기자 */
   main:has(.dash-bento) .page-head { margin-bottom: 8px; }
   .dash-bento { grid-template-columns: repeat(2, minmax(0, 1fr)) repeat(2, minmax(0, 1.2fr)); grid-template-rows: auto auto 1fr; }
@@ -1666,5 +1690,4 @@ dialog[open].disc-pop::backdrop { animation: mv-fade var(--dur) var(--ease); }
   .dash-bento > .d-topic .dash-chips-row { flex-flow: row wrap; }
   .dash-bento > .d-half { grid-area: 2 / 3 / 4 / 4; }
   .dash-bento > .d-half ~ .d-half { grid-column: 4; }
-  #pr-detail .rx-chart { height: clamp(200px, calc(100dvh - 540px), 480px); }
 }
