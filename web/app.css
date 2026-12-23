@@ -1880,8 +1880,6 @@ button.seg-chip:hover { text-decoration: underline; text-underline-offset: 4px; 
   .days-controls .rec-tabs { width: 100%; }
   .days-controls .seg button { min-height: 44px; padding: 0 11px; }
   .days-controls .mv-th input { width: 60px; height: 44px; font-size: 16px; }
-  .days-dl { display: flex; gap: 8px; margin: 14px 0; }
-  .days-dl .btn { flex: 1; justify-content: center; height: 44px; padding: 0 6px; font-size: 13px; }
   .ps-cards { gap: 8px; }
   .ps-card { padding: 12px; }
   .ps-card .ps-hint { display: none; }

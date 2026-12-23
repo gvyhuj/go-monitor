@@ -338,19 +338,6 @@
     throw new Error("이 사이트에서는 쓸 수 없는 기능입니다.");
   }
 
-  function csvDownload(rows) {
-    const p = (x) => (x == null ? "" : (x * 100).toFixed(2));
-    const head = ["번호", "날짜", "시작", "끝", "구분", "기준", "대형", "움직임(%)", "KOSDAQ 같은 기간(%)", "가장 유력한 원인", "신뢰도", "판단 요약", "분석 단계", "감지 근거"];
-    const q = (v) => `"${String(v ?? "").replace(/"/g, '""')}"`;
-    const lines = [head.map(q).join(",")].concat(rows.map((e) => [e.id, e.start_ts.slice(0, 10), hhmm(e.start_ts), hhmm(e.last_ts), e.kind, isDaily(e) ? "하루" : "장중", e.tier === "대형" ? "대형" : "", p(e.peak_return_5m), p(e.kosdaq_change), e.cause_headline || "", e.cause_confidence || "", e.cause_summary || "", e.cause_stage || "", e.rule || ""].map(q).join(",")));
-    const blob = new Blob(["\ufeff" + lines.join("\r\n")], { type: "text/csv;charset=utf-8" });
-    const a = document.createElement("a");
-    a.href = URL.createObjectURL(blob);
-    a.download = `events_${isoDate(new Date()).replace(/-/g, "")}.csv`;
-    a.click();
-    setTimeout(() => URL.revokeObjectURL(a.href), 2000);
-  }
-
   function csvDownloadRows(name, head, rows) {
     const q = (v) => `"${String(v ?? "").replace(/"/g, '""')}"`;
     const lines = [head.map(q).join(",")].concat(rows.map((r) => r.map(q).join(",")));
@@ -988,15 +975,12 @@
     const net = (v) => (v == null ? "-" : `<span class="${sgnCls(v)}">${v > 0 ? "+" : ""}${Math.round(v).toLocaleString("ko-KR")}</span>`);
     const hit = (ch) => !daysState.dir || (ch != null && (daysState.dir === "up" ? ch > 0 && ch >= daysState.th / 100 : ch < 0 && ch <= -daysState.th / 100));
     const inRange = () => spanRows(daily, daysState);
-    const dl = `<button type="button" class="btn" id="days-csv">엑셀로 내려받기</button>
-        <button type="button" class="btn" id="events-csv" title="감지 기준(급등·급락 ±10%, 대형 ±15%, 관찰 ±5~10%)에 걸린 하루·장중 기록 전체">급등·급락 기록 받기</button>`;
     box.innerHTML = `<a class="days-back" href="#/">‹ 주가 기록</a><div class="controls days-controls">
         <div class="rec-tabs" role="tablist">${[...REC_RANGES, ["custom", "기간 지정"]].map(([v, t]) => `<button type="button" data-drange="${v}" aria-pressed="${daysState.range === v}">${t}</button>`).join("")}</div>
         ${periodHtml(daily, daysState, "data-dperiod")}
         <span class="muted">등락 고르기</span><div class="seg" role="group" aria-label="등락 고르기">${[["", "끄기"], ["up", "오른 날"], ["down", "내린 날"]].map(([v, t]) => `<button type="button" data-dir="${v}" aria-pressed="${daysState.dir === v}">${t}</button>`).join("")}</div>
-        <label class="field mv-th"><span>기준 (%)</span><input type="number" id="mv-th" min="0" step="0.5" value="${esc(String(daysState.th))}"${daysState.dir ? "" : " disabled"}></label>
-        <span class="spacer"></span>${NARROW.matches ? "" : dl}</div>
-      <div id="days-sum" class="days-sum"></div>${NARROW.matches ? `<div class="days-dl">${dl}</div>` : ""}
+        <label class="field mv-th"><span>기준 (%)</span><input type="number" id="mv-th" min="0" step="0.5" value="${esc(String(daysState.th))}"${daysState.dir ? "" : " disabled"}></label></div>
+      <div id="days-sum" class="days-sum"></div>
       <div class="table-wrap"><table class="days-table"><thead><tr>
         <th>날짜</th><th>시가</th><th>고가</th><th>저가</th><th>종가</th><th>등락</th><th>거래량</th><th>KOSDAQ</th>
         <th>외국인</th><th>기관</th><th>개인</th><th>보도자료</th><th>외부 기사</th><th>주요 공시</th></tr></thead><tbody id="days-body"></tbody></table></div>`;
@@ -1108,12 +1092,6 @@
       const v = parseFloat(ev.target.value); if (!(v > 0)) return;
       daysState.th = Math.round(v * 10) / 10; draw();
     };
-    $("#events-csv").onclick = async () => { try { csvDownload((await api("/api/events")).events || []); } catch (e) { toast(e.message, "err"); } };
-    $("#days-csv").onclick = () => csvDownloadRows("일별기록",
-      ["날짜", "시가", "고가", "저가", "종가", "등락(%)", "거래량", "KOSDAQ(%)", "외국인 순매수", "기관 순매수", "개인 순매수", "보도자료", "외부 기사", "주요 공시"],
-      rows.map((x) => [x.date, x.open, x.high, x.low, x.close, x.change == null ? "" : (x.change * 100).toFixed(2), x.volume,
-        x.kosdaq == null ? "" : (x.kosdaq * 100).toFixed(2), x.foreign ?? "", x.organ ?? "", x.individual ?? "",
-        prN[x.date] || 0, extN[x.date] || 0, discN[x.date] || 0]));
     // 장중 오늘 줄은 열어 둔 동안에도 새 값으로: 실시간 시세가 오면 바로, 그 밖에는 30초마다 (한투 호출은 늘지 않음)
     const refreshLive = async () => {
       const next = await withLiveDay(baseDays);
@@ -1236,7 +1214,7 @@
       if (!wide) rows = rows.slice(0, Math.max(calState.n, rows.findIndex((x) => x.date === calState.sel) + 1));      // 고른 날은 늘 보이게
       const th = (k, t) => { const on = calState.sort === k;
         return `<th scope="col" ${on ? `aria-sort="${k === "change" ? "other" : "descending"}"` : ""}>${["date", "change", "volume"].includes(k) ? `<button type="button" data-tsort="${k}" title="${{ date: "최근 날부터", change: "크게 움직인 날부터", volume: "거래량이 많은 날부터" }[k]}">${t}<i aria-hidden="true">${on ? "▾" : "↕"}</i></button>` : t}</th>`; };
-      const html = `<a class="dt-all" href="#/days">자세히 보기·엑셀</a>` + (!all ? `<p class="muted day-nochart">${calState.big && wide ? "조건에 맞는 날이 없습니다." : "고른 기간에 거래일이 없습니다."}</p>`
+      const html = `<a class="dt-all" href="#/days">자세히 보기</a>` + (!all ? `<p class="muted day-nochart">${calState.big && wide ? "조건에 맞는 날이 없습니다." : "고른 기간에 거래일이 없습니다."}</p>`
         : `<table><caption>${wide || calState.flow ? "외국인·기관·개인은 순매수(주)" : ""}</caption><thead><tr>${th("date", "날짜")}${marks ? '<th scope="col" aria-label="소식"></th>' : ""}${cols.map((k) => th(k, COLS[k][0])).join("")}</tr></thead>
           <tbody>${rows.map((x) => { const on = x.date === calState.sel; return `<tr data-pick="${x.date}"${on ? ' class="on"' : ""}><th scope="row"><button type="button" ${on ? 'aria-current="date"' : ""}>${dayName(x.date)}</button></th>${marks ? `<td>${marksOf(x.date, "dt-k")}</td>` : ""}${cols.map((k) => `<td class="${COLS[k][2] || ""}">${COLS[k][1](x)}</td>`).join("")}</tr>`; }).join("")}</tbody></table>
           ${rows.length < all ? `<button type="button" class="dt-more" data-tmore>더 보기 <small>${all}일 중 ${rows.length}일</small></button>` : ""}`);
@@ -1256,15 +1234,17 @@
     }
     function drawDays() {
       if (calState.table) { drawTable(); return; }
-      const el = $("#rec-days ol"), html = [...daily].reverse().map((x) => {
+      const month = daily.slice(-22).reverse(), old = calState.sel < month[month.length - 1].date;      // 최근 한 달만
+      const el = $("#rec-days ol"), html = month.map((x, i) => {
         const on = x.date === calState.sel;
-        return `<li><button type="button" data-pick="${x.date}" ${on ? 'aria-current="date"' : 'tabindex="-1"'}><span>${dayName(x.date)}</span>
+        return `<li><button type="button" data-pick="${x.date}" ${on ? 'aria-current="date"' : old && !i ? "" : 'tabindex="-1"'}><span>${dayName(x.date)}</span>
           ${marksOf(x.date, "dy-k")}${cell(x)}</button></li>`;
       }).join("");
       if (el._html === html) return;
       const focus = el.contains(document.activeElement), moved = el._sel !== calState.sel;
       el._html = html; el._sel = calState.sel; el.innerHTML = html;
       const on = $("[aria-current]", el);
+      if (!on) return;
       if (focus) on.focus({ preventScroll: true });
       if (moved) {      // 고른 날이 목록 안에 보이게 (페이지는 움직이지 않음)
         const a = el.getBoundingClientRect(), b = on.getBoundingClientRect();
@@ -1286,7 +1266,7 @@
       const rows = [...(artDay[ds] || []).map((a) => ({ ...a, k: isPr(a) ? "pr" : "ext", more: articleEntries(a).length - 1 })), ...(discDay[ds] || []).map((x) => ({ ...x, k: "disc", more: 0 }))];
       const li = rows.map((x) => {
         const h = hours[x.id], ago = x.untimed ? 99 : now - minOf(x.ts), fresh = ago >= 0 && ago < 10;
-        return [x.untimed ? 1e4 : minOf(x.ts), `<li data-news="${esc(x.id)}"${fresh ? ' class="new"' : ""}><time>${x.untimed ? "--:--" : hhmm(x.ts)}</time><i class="mk ${x.k}"></i>
+        return [x.untimed ? -1 : minOf(x.ts), `<li data-news="${esc(x.id)}"${fresh ? ' class="new"' : ""}><time>${x.untimed ? "--:--" : hhmm(x.ts)}</time><i class="mk ${x.k}"></i>
           <div>${x.url ? `<a class="tt" href="${esc(x.url)}" target="_blank" rel="noopener" title="원문 열기">${esc(x.title)}</a>` : `<span class="tt">${esc(x.title)}</span>`}
           <small>${x.k === "disc" ? "주요 공시" : `${x.k === "pr" ? "보도자료" : MARK_NAME[x.k]} · ${esc(x.office || "")}`}${x.more ? ` 외 ${x.more}건` : ""}${fresh ? ` · <b>${ago ? `${ago}분 전` : "방금"}</b>` : ""}</small></div>
           <a class="tr" href="#/pr/${esc(x.id)}" title="${h && h.price ? `공개 때 ${won(h.price)}원 · ` : ""}공개 뒤 주가 자세히">${h && h.own != null && !h.until ? `<small class="hr">1시간 뒤</small> ` : ""}${hourHtml(h, x)}</a></li>`];
@@ -1297,7 +1277,7 @@
           <button type="button" class="tt" data-ev="${e.id}">${kindOf(e)} 구간 ~${hhmm(e.peak_ts || e.last_ts)}</button><b class="${c}">${pct(e.peak_return_5m)}</b></li>`]);
       });
       const html = `<div class="tml-h"><h3>${mdOf(ds)} 소식 ${rows.length ? `${rows.length}건` : "없음"}</h3></div>
-        ${li.length ? `<ol>${li.sort((p, q) => p[0] - q[0]).map((x) => x[1]).join("")}</ol>` : ""}${rows.length ? "" : nearNews(ds)}`;
+        ${li.length ? `<ol>${li.sort((p, q) => q[0] - p[0]).map((x) => x[1]).join("")}</ol>` : ""}${rows.length ? "" : nearNews(ds)}`;
       if (el._html !== html) { el._html = html; el.innerHTML = html; }
     }
     // 줄에 마우스를 올리면(폰은 누르면) 차트의 그 소식 점을 크게
