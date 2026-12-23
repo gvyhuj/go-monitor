@@ -1847,6 +1847,8 @@ button.seg-chip:hover { text-decoration: underline; text-underline-offset: 4px; 
   .rec-top .rec-tabs { width: 100%; }
   .dt-mode button { min-height: 38px; }
   .rec-bar { gap: 8px; }
+  .kq-switch { gap: 6px; font-size: 12px; }
+  .kq-dash { display: none; }
   #rec-table :is(th, td) { height: 46px; padding: 0 0 0 6px; }
   #rec-table :is(th, td):first-child { padding-left: 8px; }
   #rec-table th button { min-height: 44px; }
