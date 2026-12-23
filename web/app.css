@@ -1644,6 +1644,7 @@ button.seg-chip:hover { text-decoration: underline; text-underline-offset: 4px; 
 #rec-table td.b { font-weight: 700; }
 #rec-table td.q { color: var(--ink-2); }
 #rec-table td .tint { display: inline-grid; width: 76px; height: 30px; }
+#rec-table :is(.up1, .dn1) { background: none; }      /* 고른 줄에서 하얗게 뜨지 않게 */
 #rec-table tbody tr { cursor: pointer; }
 #rec-table tbody tr:hover > *, #rec-table .on > * { background: var(--canvas); }
 #rec-table .on > th { box-shadow: inset 3px 0 var(--ink); }
