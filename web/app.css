@@ -1678,7 +1678,7 @@ dialog[open].disc-pop::backdrop { animation: mv-fade var(--dur) var(--ease); }
   /* 고른 기사 */
   #pr-detail { padding: 10px 20px; border: 1px solid var(--line); border-radius: var(--r-md); background: var(--surface); min-height: calc(100dvh - var(--news-top)); }
   #pr-detail .intraday-box { margin-top: 12px; padding: 0; border: 0; background: none; }
-  #pr-detail .rx-chart { height: clamp(210px, calc(100dvh - var(--news-top) - 350px), 560px); }
+  #pr-detail .rx-chart { height: clamp(210px, calc(100dvh - var(--news-top) - 356px), 560px); }
   #pr-detail .pr-title { font-size: 21px; margin-bottom: 4px; }
   #pr-detail > .lead-disc { margin: 0 0 4px; }
   #pr-detail > .obs-folds { margin-top: 10px; }
