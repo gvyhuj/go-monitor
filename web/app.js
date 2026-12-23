@@ -1209,11 +1209,13 @@
     try {
       const lv = await api("/api/intraday"), lb = (lv && lv.bars) || [], last = daily[daily.length - 1];
       if (lv && lv.date > last.date && lb.length) {
-        const close = lb[lb.length - 1].c, kc = lv.kosdaq && lv.kosdaq.length ? lv.kosdaq[lv.kosdaq.length - 1].c : null;
+        // 현재가·등락·KOSDAQ은 첫 화면 큰 가격과 같은 값 (1분봉은 1분마다 받아 15초마다 받는 현재가보다 늦음)
+        const now = liveFor(lv.date), k = now && STATUS.kosdaq, kq = k && k.change_pct != null && k.traded_at?.slice(0, 10) === lv.date ? k.change_pct / 100 : null;
+        const close = now ? now.price : lb[lb.length - 1].c, kc = lv.kosdaq && lv.kosdaq.length ? lv.kosdaq[lv.kosdaq.length - 1].c : null;
         const base = lv.prev_close || last.close;
-        daily.push({ date: lv.date, close, open: lb[0].o, high: Math.max(...lb.map((b) => b.h)), low: Math.min(...lb.map((b) => b.l)),
-          volume: lb.reduce((s, b) => s + (b.v || 0), 0), change: base ? close / base - 1 : null,
-          kosdaq: kc && last.kosdaq_close ? kc / last.kosdaq_close - 1 : null, kosdaq_close: kc,
+        daily.push({ date: lv.date, close, open: lb[0].o, high: Math.max(close, ...lb.map((b) => b.h)), low: Math.min(close, ...lb.map((b) => b.l)),
+          volume: lb.reduce((s, b) => s + (b.v || 0), 0), change: now ? now.chg : base ? close / base - 1 : null,
+          kosdaq: kq != null ? kq : kc && last.kosdaq_close ? kc / last.kosdaq_close - 1 : null, kosdaq_close: kc,
           foreign: null, organ: null, individual: null, foreign_ratio: null, themes: lv.themes || null, theme_info: lv.theme_info || null,
           foreign_est: lv.foreign_est || null, traders: lv.traders_live || null, live: true });
         DAY_ROWS[lv.date] = daily[daily.length - 1];
