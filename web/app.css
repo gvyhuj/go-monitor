@@ -1625,6 +1625,10 @@ button.seg-chip:hover { text-decoration: underline; text-underline-offset: 4px; 
 #rec-table td.b { font-weight: 700; }
 #rec-table td.q { color: var(--ink-2); }
 #rec-table td .tint { display: inline-grid; width: 76px; height: 30px; }
+/* 오르면 빨강, 내리면 파랑 글자. 배경은 글자가 읽히게 옅게 */
+#rec-table .tint:is([class*="up"], [class*="dn"]):not(.up0) { color: color-mix(in srgb, var(--tc) 75%, var(--ink)); }
+#rec-table .on .up-t { color: color-mix(in srgb, var(--up) 85%, var(--ink)); }
+#rec-table :is(.up2, .dn2) { --ta: 8%; } #rec-table :is(.up3, .dn3) { --ta: 14%; } #rec-table :is(.up4, .dn4) { --ta: 20%; }
 #rec-table :is(.up1, .dn1) { background: none; }      /* 고른 줄에서 하얗게 뜨지 않게 */
 #rec-table tbody tr { cursor: pointer; }
 #rec-table tbody tr:hover > *, #rec-table .on > * { background: var(--canvas); }

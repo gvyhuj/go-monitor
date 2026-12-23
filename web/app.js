@@ -1191,9 +1191,9 @@
     const kosdaqOf = (x) => { const k = x.date === latest && liveFor(latest) && STATUS.kosdaq; return k && k.change_pct != null && k.traded_at?.slice(0, 10) === x.date ? k.change_pct / 100 : x.kosdaq; };
     // 차트 자리의 일별 표. 줄을 누르면 그날 소식. 좁은 화면은 시세·수급으로 나누고 여덟 줄부터
     function drawTable() {
-      const el = $("#rec-table"), wide = WIDE.matches, net = (v) => (v == null ? "-" : `${v > 0 ? "+" : v < 0 ? "−" : ""}${int(Math.abs(v))}`);
+      const el = $("#rec-table"), wide = WIDE.matches, sgn = (v, t) => (v == null ? "-" : `<span class="${sgnCls(v)}">${t}</span>`), net = (v) => sgn(v, `${v > 0 ? "+" : v < 0 ? "−" : ""}${int(Math.abs(v))}`);
       const live = liveFor(latest), day = (x) => (x.date === latest && live ? { ...x, close: live.price } : x);
-      const COLS = { close: ["종가", (x) => won(x.close), "b"], change: ["등락", cell], kosdaq: ["KOSDAQ", (x) => { const v = kosdaqOf(x); return v == null ? "-" : pct(v); }, "q"],
+      const COLS = { close: ["종가", (x) => won(x.close), "b"], change: ["등락", cell], kosdaq: ["KOSDAQ", (x) => { const v = kosdaqOf(x); return sgn(v, pct(v)); }, "q"],
         open: ["시가", (x) => won(x.open), "q"], high: ["고가", (x) => won(x.high), "q"], low: ["저가", (x) => won(x.low), "q"], volume: ["거래량", (x) => int(x.volume)],
         foreign: ["외국인", (x) => net(x.foreign)], organ: ["기관", (x) => net(x.organ)], individual: ["개인", (x) => net(x.individual)] };
       const cols = wide ? Object.keys(COLS) : calState.flow ? ["change", "foreign", "organ", "individual"] : ["close", "change", "volume"];

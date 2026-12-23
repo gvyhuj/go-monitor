@@ -116,6 +116,9 @@ async function main() {
         const v = await nums(col);
         assert.deepEqual(v, [...v].sort((a, b) => b - a), key);
       }
+      // 오르면 빨강, 내리면 파랑 글자
+      const odd = await table.locator("tbody td").evaluateAll((xs) => xs.filter((x) => /^[+−](?!0\.00%)/.test(x.textContent)).map((x) => [x.textContent, getComputedStyle(x.firstElementChild).color]).filter(([t, c]) => { const [r, , b] = c.match(/[\d.]+/g).map(Number); return (t[0] === "+") !== (r > b); }));
+      assert.deepEqual(odd, [], "부호와 글자색");
       assert.equal(await page.evaluate(() => document.activeElement.dataset.tsort), "volume", "정렬한 뒤에도 초점이 남음");
       await table.locator('[data-tsort="date"]').click();
       if (wide) {
