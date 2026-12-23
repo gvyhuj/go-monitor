@@ -39,18 +39,21 @@ async function main() {
       await page.locator("#rec-chart .ev-tag").nth(2).waitFor();
       const tg = await page.locator("#rec-chart .ev-tag").evaluateAll((els) => els.map((el) => { const r = el.getBoundingClientRect(); return { l: r.left, r: r.right, t: r.top, b: r.bottom }; }));
       tg.forEach((p, i) => tg.slice(i + 1).forEach((q) => assert.ok(p.r <= q.l || q.r <= p.l || p.b <= q.t || q.b <= p.t, `차트 글자 겹침 ${JSON.stringify([p, q])}`)));
-      // 날짜별 등락: 폰은 차트·표시 설명 아래, 넓은 화면은 왼쪽. 표시마다 뜻이 화면에 적혀 있음
+      // 날짜별 등락: 폰은 없고(소식은 맨 아래), 넓은 화면은 왼쪽. 표시마다 뜻이 화면에 적혀 있음
       const days = page.locator("#rec-days"), day = (d) => days.locator(`[data-pick="${d}"]`);
-      const at = await page.evaluate(() => Object.fromEntries(["#rec-chart", ".rec-left .rec-legend", "#rec-days", "#rec-news"].map((q) => { const r = document.querySelector(q).getBoundingClientRect(); return [q, { x: r.x, y: r.y }]; })));
-      if (width <= 720) assert.ok(at["#rec-chart"].y < at[".rec-left .rec-legend"].y && at[".rec-left .rec-legend"].y < at["#rec-days"].y && at["#rec-days"].y < at["#rec-news"].y, JSON.stringify(at));
+      const at = await page.evaluate(() => Object.fromEntries(["#rec-chart", ".rec-left .rec-legend", "#rec-days", "#rec-news", "#rec-day", "#rec-side", ".b-seg"].map((q) => { const r = document.querySelector(q).getBoundingClientRect(); return [q, { x: r.x, y: r.y }]; })));
+      if (width <= 720) assert.ok(await days.isHidden() && at["#rec-chart"].y < at[".rec-left .rec-legend"].y && ["#rec-day", "#rec-side", ".b-seg"].every((q) => at[q].y <= at["#rec-news"].y), JSON.stringify(at));
       else assert.ok(at["#rec-days"].x < at["#rec-chart"].x && at["#rec-chart"].x < at["#rec-news"].x, JSON.stringify(at));
       assert.match(await page.locator(".rec-left .rec-legend").innerText(), /자사 보도자료[\s\S]*주요 공시[\s\S]*외부 기사/);
       assert.equal(await days.locator("[aria-current]").getAttribute("data-pick"), "2026-10-29");
       assert.equal(await day("2026-10-29").locator(".dy-k").getAttribute("aria-label"), "자사 보도자료 2건");
       // 누르거나 화살표로 날짜를 옮기고, 소식 없는 날은 가까운 소식으로 이어 줌
-      await day("2026-10-28").click();
-      await page.keyboard.press("ArrowDown");
-      await page.waitForFunction(() => document.activeElement?.dataset.pick === "2026-10-27" && document.activeElement.getAttribute("aria-current"));
+      if (width <= 720) for (const _ of [1, 2]) await page.locator('#rec-head [data-step="-1"]').click();
+      else {
+        await day("2026-10-28").click();
+        await page.keyboard.press("ArrowDown");
+        await page.waitForFunction(() => document.activeElement?.dataset.pick === "2026-10-27" && document.activeElement.getAttribute("aria-current"));
+      }
       assert.match(await page.locator("#rec-news").innerText(), /10\/27 소식 없음[\s\S]*가까운 날 소식/);
       await page.locator("#rec-news .near [data-pick]").first().click();
       await page.locator("#rec-news [data-news]").first().waitFor();

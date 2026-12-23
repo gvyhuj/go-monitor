@@ -45,6 +45,7 @@ async function main() {
   try {
     for (const [width, height] of [[1280, 900], [390, 844]]) {
       const page = await browser.newPage({ viewport: { width, height }, reducedMotion: "reduce" });   // 움직임 없이 값 검사 (움직임은 아래 따로)
+      await page.addInitScript(() => { const parse = JSON.parse; JSON.parse = (...a) => { const v = parse(...a), r = v && Array.isArray(v.items) && v.items.find((x) => x.id === "2001" && x.event_id); if (r) window.__eid = r.event_id; return v; }; });
       await page.addInitScript(() => { window.__opened = []; window.open = (u) => { window.__opened.push(u); return null; }; });   // GitHub 창 대신 주소만 기록
       await page.clock.setFixedTime(new Date("2026-10-29T12:00:00+09:00"));   // '최근 1년' 조건 기준
       const errors = [];
@@ -135,7 +136,7 @@ async function main() {
       assert.equal(await page.locator("#pr-detail [data-rxr], #rx-cmp").count(), 0);
       await page.locator("#pr-detail .rx-chart canvas").first().waitFor();
       assert.equal(await page.locator("#pr-close").innerText(), "← 전체 기사 보기");
-      assert.equal(await page.locator("#obs-question").innerText(), "AI에게 묻기");
+      assert.equal(await page.getByText("AI에게").count(), 0, "AI에게 묻기는 없음");
       assert.equal(await page.locator("#rx-tab-note").innerText(), "", "공개 직후 탭 아래 안내 문장 없음");
       assert.match(await page.locator("#pr-cards").innerText(), /1시간 뒤 이 종목\s*−2\.\d\d%\s*같은 1시간 KOSDAQ\s*[+−]?\d\.\d\d%\s*30분 뒤 이 종목\s*−1\.\d\d%/);
       assert.match(await page.locator("#pr-detail .fact").innerText(), /공개 전 1시간[\s\S]*앞뒤 1시간 소식/);
@@ -148,7 +149,7 @@ async function main() {
       assert.deepEqual(await page.evaluate(() => [...document.querySelectorAll("#pr-cards small, #pr-cards strong")]
         .filter((e) => e.scrollWidth > e.clientWidth + 1 || e.getBoundingClientRect().right > e.parentElement.getBoundingClientRect().right + 1).map((e) => e.textContent)), [], "카드 글자가 잘리지 않음");
       // 접는 항목 없음: 유사 사건 칸도 없앰 (2026-11-16)
-      assert.deepEqual(await page.locator("#pr-detail .obs-folds > .obs-fold, #obs-extras > .obs-fold").count(), 0);
+      assert.deepEqual(await page.locator("#pr-detail .obs-folds > .obs-fold").count(), 0);
       assert.equal(await page.locator("#pr-detail").getByText("유사 사건").count(), 0);
       // 관련 기사는 그래프 아래에 항상 펼쳐지고 제목은 원문으로 연결.
       const related = page.locator("#related-articles");
@@ -162,7 +163,6 @@ async function main() {
       assert.equal(await page.locator("#pr-detail .pr-meta").count(), 0, "기사의 언론사·공개 시각·기사 열기 줄 제거");
       assert.equal(await page.locator(".pr-detail-actions .pr-daychart").count(), 1);
       assert.equal(await page.locator(".pr-detail-actions #pr-close").count(), 1);
-      assert.equal(await page.locator(".pr-detail-actions #obs-question").count(), 1, "AI에게 묻기는 제목 옆 버튼 줄에");
       assert.equal(await page.locator(".obs-cta").count(), 0);
       assert.match(await page.locator('#art-list button[data-id="2001"]').innerText(), /같은 내용 기사 8개/);
       assert.equal(await related.locator("xpath=ancestor::details").count(), 0);
@@ -182,7 +182,6 @@ async function main() {
         assert.equal(articlePopup.url(), "https://example.org/2001");
         await articlePopup.close();
       }
-      assert.equal(await related.evaluate((el) => !!(el.compareDocumentPosition(document.querySelector("#obs-extras")) & Node.DOCUMENT_POSITION_FOLLOWING)), true);
       // '수정' 메뉴 → 실은 매체 · 같은 내용 합치기 팝업
       if (width > 700) {
         await page.locator(".art-more > summary").click();
@@ -199,20 +198,7 @@ async function main() {
         assert.ok(right < 2, `수정 메뉴가 오른쪽 끝 (${right}px)`);
       }
 
-      // AI에게 묻기: 질문 전체를 복사만 하고(새 창 없음) '질문이 복사되었습니다.' 알림이 잠깐 뜸
-      assert.equal(await page.locator("#obs-note-open").count(), 0);
-      await page.locator("#obs-question:not([disabled])").waitFor();
-      await page.evaluate(() => { window.__copied = null; navigator.clipboard.writeText = async (t) => { window.__copied = t; }; window.__opened.length = 0; });
-      await page.locator("#obs-question").click();
-      await page.waitForFunction(() => window.__copied);
-      const copied = await page.evaluate(() => window.__copied);
-      assert.ok(copied.length > 8000 && copied.includes('"event_id"'), `질문 전체 복사 (${copied.length}자)`);
-      assert.equal(await page.locator("#toast").innerText(), "질문이 복사되었습니다.");
-      assert.equal(await page.evaluate(() => window.__opened.length), 0, "새 창을 열지 않음");
-
-      // The event ID is visible for linking, and old 뉴스 반응 links open the same article in the list.
-      const eid = await page.locator("#obs-extras").getAttribute("data-eid");
-      assert.match(eid, /^ne-[0-9a-f]+$/);
+      // Old 뉴스 반응 links open the same article in the list.
       await page.locator("#pr-close").click();
       assert.equal(await page.evaluate(() => location.hash), "#/pr");
       await page.locator("#pr-detail .rx-ov").waitFor();
@@ -232,6 +218,8 @@ async function main() {
       assert.equal(await page.evaluate(() => location.hash), "#/pr/2001");
       await page.locator("#pr-close").click();
       await page.locator("#pr-detail .rx-ov").waitFor();
+      const eid = await page.evaluate(() => window.__eid);
+      assert.match(eid, /^ne-[0-9a-f]+$/);
       await page.goto(`${base}/#/react/event/${eid}`);
       await page.locator("#pr-detail .pr-title").filter({ hasText: "광학미러 공급 계약 체결" }).waitFor();
       assert.equal(await page.evaluate(() => location.hash), "#/pr/2001");

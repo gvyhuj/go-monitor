@@ -317,8 +317,6 @@
     if (p === "/api/coarse") return kv("coarse").catch(() => ({ days: {} }));
     if (p === "/api/reactions") return kv("reactions");
     if (p === "/api/hours") return kv("hours");
-    if (p === "/api/observatory") return kv("observatory");
-    if (p.startsWith("/api/observatory/")) return kv("observation:" + decodeURIComponent(p.split("/").pop()));
     m = p.match(/^\/api\/disclosures\/(.+)$/);
     if (m) {
       const all = await kv("disclosure_details");
@@ -1463,7 +1461,7 @@
       // 가장 최근 거래일이 +10% 이상: 하루에 한 번 축하 종이 조각
       if (calState.sel === latest && price[latest]) { const lv = liveFor(latest); confettiOnce(latest, lv ? lv.chg : price[latest].change); }
     }
-    // 머리 칸을 누르면: 하루 급등·급락 기록이 있으면 그 기록, 없으면 장 마감 뒤 자동 하루 분석 (없으면 AI에게 묻기)
+    // 머리 칸을 누르면: 하루 급등·급락 기록이 있으면 그 기록, 없으면 장 마감 뒤 자동 하루 분석
     async function openHead() {
       const ds = calState.sel, i = daily.findIndex((x) => x.date === ds);
       const ev = events.filter((e) => isDaily(e) && e.start_ts.slice(0, 10) === ds && e.tier !== "일일").slice(-1)[0];
@@ -1471,7 +1469,7 @@
       let d = null;
       try { d = await api(`/api/intraday?date=${ds}`); } catch (_) { d = null; }
       if (!d || d.date !== ds) d = { date: ds, bars: [], prev_close: (price[ds] || {}).base, close: (price[ds] || {}).close };
-      openDay(d, arts, i > 0 ? daily[i - 1].date : null, price[ds]);
+      openDay(d, price[ds]);
     }
 
     // 아래 작은 칸: 고른 날 사업 분야
@@ -1651,9 +1649,9 @@
         };
       }
       st.range = null;
-      if (!coarseIv) attachRange(art, chart, d, st, arts, i > 0 ? daily[i - 1].date : null);
-      const dayAsk = $("[data-day-ask]", art);
-      if (dayAsk) dayAsk.onclick = () => openDay(d, arts, i > 0 ? daily[i - 1].date : null, price[ds]);
+      if (!coarseIv) attachRange(art, chart, d, st);
+      const dayOpen = $("[data-day-open]", art);
+      if (dayOpen) dayOpen.onclick = () => openDay(d, price[ds]);
       revealRecordChart($(".day-chart", art));
     }
 
@@ -1788,9 +1786,9 @@
   }
   let recResize = null;
 
-  // ---------------------------------------------------------------- 차트 구간 골라 원인 묻기
+  // ---------------------------------------------------------------- 차트 구간 골라 숫자 보기
   // PC는 차트를 마우스로 끌어 구간을 고르고, 폰은 시작·끝을 차례로 누름 (손가락 끌기는 페이지 스크롤과 겹치므로)
-  function attachRange(card, chart, d, st, arts, prevDay) {
+  function attachRange(card, chart, d, st) {
     const el = $(".day-chart", card), panel = $(".range-panel", card);
     if (!el || !panel) return;
     el.classList.add("range-able");
@@ -1808,7 +1806,7 @@
       box.style.left = `${Math.min(a, b)}px`;
       box.style.width = `${Math.max(2, Math.abs(b - a))}px`;
     };
-    const show = () => { paint(); renderRangePanel(panel, d, st, arts, prevDay, () => { st.range = null; show(); }); };
+    const show = () => { paint(); renderRangePanel(panel, d, st, () => { st.range = null; show(); }); };
     let drag = null;
     el.addEventListener("pointerdown", (ev) => {
       if (ev.pointerType !== "mouse" || ev.button !== 0) return;
@@ -1895,9 +1893,9 @@
     };
   }
 
-  function renderRangePanel(panel, d, st, arts, prevDay, clear) {
+  function renderRangePanel(panel, d, st, clear) {
     if (!st.range) {
-      panel.innerHTML = `<p class="range-hint">차트를 누르거나 끌어 구간을 고르면 움직인 원인을 물어볼 수 있습니다.</p>`;
+      panel.innerHTML = `<p class="range-hint">차트를 누르거나 끌면 그 구간의 등락과 거래량이 나옵니다.</p>`;
       return;
     }
     const r = rangeStats(d, st.range[0], st.range[1]);
@@ -1912,56 +1910,28 @@
         <span>구간 안 최고 <b class="num ${sgnCls(r.swingHi)}">${pct(r.swingHi)}</b><span class="muted">(${r.hiAt})</span> · 최저 <b class="num ${sgnCls(r.swingLo)}">${pct(r.swingLo)}</b><span class="muted">(${r.loAt})</span></span>
         <span>KOSDAQ <b class="num">${r.kq == null ? "-" : pct(r.kq)}</b></span>
         <span>거래량 <b class="num">${int(r.vol)}주</b>${r.volRatio ? ` <span class="muted">(그날 다른 시간의 ${r.volRatio.toFixed(1)}배)</span>` : ""}</span>
-        <button type="button" class="btn-link" data-range-clear>선택 해제</button></div>
-      <div class="ask-row"><button class="btn primary small" type="button" data-range-ask>이 구간 AI에게 묻기</button></div></div>`;
+        <button type="button" class="btn-link" data-range-clear>선택 해제</button></div></div>`;
     $("[data-range-clear]", panel).onclick = clear;
-    $("[data-range-ask]", panel).onclick = () => openAsk(rangeContext(d, r, arts, prevDay, "이 구간 움직임의 원인을 찾아 줘."));
-  }
-
-  /** 구간 질문용 자료: 숫자·사실만 (원인 판단은 넣지 않음). whole: 그날 장 전체(하루 움직임)를 묻는 경우 */
-  function rangeContext(d, r, arts, prevDay, question, whole = false) {
-    const name = ($("#q-name") && $("#q-name").textContent) || "이 종목";
-    const L = [];
-    if (whole) {
-      L.push(`아래는 '${name}' 주가의 ${d.date} 하루 움직임(전일 종가 대비 ${pct(r.fromPrev)})에 대해 내 사이트가 가진 숫자와 사실 자료야. 원인 판단은 들어 있지 않아.`);
-      L.push(`웹 검색으로 ① 전날 장 마감 뒤부터 ${r.endLabel ? `${d.date} ${r.endLabel} 기준시각까지` : "이날 장 마감까지"} 나온 이 종목 공시·기사·리포트 ② 밤사이 미국 증시·환율 등 해외 변수 ③ 이 종목이 속한 테마의 최근 며칠 흐름과 이날 흐름 ④ 그날 시장 전체 흐름(지수, 외국인·기관 수급)을 확인해줘.`);
-      L.push("그리고 '이날 직접 방아쇠가 된 일'과 '그 전부터 쌓여 있던 배경'을 구분해서 설명해줘. 장중에 크게 꺾이거나 튄 시각이 있으면 그 시각도 짚어줘. 확인된 사실과 추정을 구분하고, 근거 기사는 링크를 달아줘. 설명되지 않는 부분은 억지로 연결하지 말고 '미확인'으로 남겨줘.");
-    } else {
-      L.push(`아래는 '${name}' 주가가 특정 구간에 갑자기 움직인 것에 대해 내 사이트가 가진 숫자와 사실 자료야. 원인 판단은 들어 있지 않아.`);
-      L.push("이 구간의 움직임이 초점이지만, 원인을 이 시간 안에서만 찾지는 말아줘. 웹 검색으로 ① 전날 장 마감 뒤부터 이 시점까지 나온 이 종목 공시·기사·리포트 ② 밤사이 미국 증시·환율 등 해외 변수 ③ 이 종목이 속한 테마의 최근 며칠 흐름과 이 구간 흐름 ④ 그날 시장 전체 흐름(지수, 외국인·기관 수급)을 확인해줘.");
-      L.push("그리고 '이 구간에 직접 방아쇠가 된 일'과 '그 전부터 쌓여 있던 배경'을 구분해서 설명해줘. 확인된 사실과 추정을 구분하고, 근거 기사는 링크를 달아줘. 설명되지 않는 부분은 억지로 연결하지 말고 '미확인'으로 남겨줘.");
-    }
-    L.push("답의 첫 줄은 '한 줄 요약 (신뢰도 높음/중간/낮음)' 형식으로 써줘. 한국어 존댓말로.", "");
-    L.push(whole ? `[하루] ${d.date} (분봉 ${r.from}~${r.to}) · ${r.fromOpen ? "전일 종가" : "시가"} ${won(r.startPx)}원 → ${r.endLabel || "종가"} ${won(r.endPx)}원 (${pct(r.endPx / r.startPx - 1)})`
-      : `[구간] ${d.date} ${r.from}~${r.to} (${r.minutes}분) · 이 종목 ${pct(r.own)} (${r.fromOpen ? "전일 종가 " : ""}${won(r.startPx)}원 → ${won(r.endPx)}원)`);
-    if (d.prev_close) L.push(`[전일 대비] 전일 종가 ${won(d.prev_close)}원 · ${whole ? r.endLabel || "종가" : "구간 끝"} ${pct(r.fromPrev)} · ${whole ? "장중" : "구간"} 최저 ${pct(r.low.fromPrev)}(${r.low.at}) · ${whole ? "장중" : "구간"} 최고 ${pct(r.high.fromPrev)}(${r.high.at})`);
-    L.push(`[KOSDAQ ${whole ? r.endLabel && r.endLabel.includes("시간외") ? "이날 정규장 (전일 대비)" : "이날 (전일 대비)" : "같은 구간"}] ${r.kq == null ? "데이터 없음" : pct(r.kq)}`);
-    L.push(`[거래량] ${whole ? "이날" : "구간"} ${int(r.vol)}주${r.volRatio ? ` · 1분당 거래량이 그날 다른 시간의 ${r.volRatio.toFixed(1)}배` : ""}`);
-    L.push(themeLine(d.date));
-    const since = `${prevDay || d.date}T15:30`, until = `${d.date}T${r.to}`;
-    (arts || []).filter((a) => a.category !== "단순 언급" && !a.hidden && a.ts && a.ts >= since && a.ts <= until).slice(0, 8)
-      .forEach((a) => L.push(`[이 종목 기사] ${a.ts.replace("T", " ")} 「${a.title}」${a.office ? ` (${a.office})` : ""}`));
-    return `${L.join("\n")}\n\n[질문] ${question}`;
   }
 
   /** 장 마감 뒤 하루 칸(급등·급락 기록이 없는 날)을 누르면: 장 마감 뒤 자동으로 해 둔 하루 분석을 급등·급락 상세와 같은 창으로.
-   *  아직 분석이 없으면(분석 전·오래된 날) AI에게 묻는 창 */
-  async function openDay(d, arts, prevDay, px) {
+   *  아직 분석이 없으면(분석 전·오래된 날) 그날 숫자만 */
+  async function openDay(d, px) {
     openDrawer(`<p class="loading">불러오는 중…</p>`);
     let r = null;
     try { r = await api(`/api/day/${d.date}`); } catch (_) { r = null; }
     if (r && r.event && r.cause) renderEventDrawer(r);
-    else openDayAsk(d, arts, prevDay, px);
+    else openDayNumbers(d, px);
   }
 
-  /** 장 마감 뒤 하루 칸을 누르면: 그날 장 전체를 AI에게 묻는 창 (구간 묻기와 같은 자료·같은 기록 방식) */
-  function openDayAsk(d, arts, prevDay, px) {
+  /** 하루 칸을 누르면: 그날 등락·KOSDAQ·거래량과 테마·수급 */
+  function openDayNumbers(d, px) {
     const r = d.bars && d.bars.length ? rangeStats(d, toTime(d.bars[0].t), toTime(d.bars[d.bars.length - 1].t)) : null;
-    if (!r) {                        // 1분 기록이 없는 날: 묻기 창 대신 그날 일봉 자료(테마 등락·순매수·거래원)만
+    if (!r) {                        // 1분 기록이 없는 날: 그날 일봉 자료(테마 등락·순매수·거래원)만
       const ch = px && px.change;
       openDrawer(`
       <h2 class="d-title" id="drawer-title">${dayLabel(d.date)} 하루${ch == null ? "" : ` <span class="${sgnCls(ch)}">${pct(ch)}</span>`}</h2>
-      <p class="d-sub">이날은 1분 기록이 없어 하루 움직임을 묻는 창을 만들지 않습니다.</p>
+      <p class="d-sub">이날은 1분 기록이 없습니다.</p>
       <section class="evidence"><section class="d-block" data-ev-rel></section><section class="d-block"><div data-ev-flow></div></section></section>`);
       fillDayEvidence($("#drawer-body"), d.date, ch, { rel: true, flow: true });
       return;
@@ -1970,33 +1940,23 @@
     const fin = live ? live.price : d.close;                                        // 네이버 종가·현재가 (넥스트레이드 포함)
     if (fin) { r.endPx = fin; r.fromPrev = fin / d.prev_close - 1; }
     if (live) r.endLabel = `${live.at} ${live.ext ? "시간외 포함 최종가" : now ? "현재가" : "정규장 종가"}`;
-    if (now) r.to = live.at;
     if (px && px.kosdaq != null) r.kq = px.kosdaq;                                  // KOSDAQ도 전일 대비
     if (now && STATUS.quote.volume != null) r.vol = STATUS.quote.volume;          // 장중: 네이버 현재가의 누적 거래량
     else if (px && px.volume != null) r.vol = px.volume;                           // 거래량도 일봉(거래소 집계)과 같게
+    if (px && d.prev_close) for (const k of ["high", "low"]) if (px[k] != null) r[k].fromPrev = px[k] / d.prev_close - 1;      // 장중 최고·최저도 주요 숫자와 같은 값
     const vol = r.vol;
     openDrawer(`
       <h2 class="d-title" id="drawer-title">${dayLabel(d.date)} ${now ? `${live.at} 현재` : "하루"} <span class="${sgnCls(r.fromPrev)}">${pct(r.fromPrev)}</span></h2>
-      <p class="d-sub">기준가 ${won(d.prev_close)}원 → ${r.endLabel || "일봉 종가"} ${won(r.endPx)}원. 분봉 구간 ${r.from}~${r.to}의 숫자와 그날 기사를 AI에게 물을 질문으로 복사합니다.${live && live.ext ? " KOSDAQ은 정규장 기준입니다." : ""}</p>
+      <p class="d-sub">기준가 ${won(d.prev_close)}원 → ${r.endLabel || "일봉 종가"} ${won(r.endPx)}원${live && live.ext ? "." : ""}${live && live.ext ? " KOSDAQ은 정규장 기준입니다." : ""}</p>
       <dl class="facts four">
         <div><dt>${now ? "지금 등락" : live && live.ext ? "시간외 포함 등락" : "종가 등락"}</dt><dd class="num ${sgnCls(r.fromPrev)}">${pct(r.fromPrev)}</dd></div>
         <div><dt>KOSDAQ</dt><dd class="num ${sgnCls(r.kq)}">${r.kq == null ? "-" : pct(r.kq)}</dd></div>
         <div><dt>장중 최고 · 최저</dt><dd class="num"><span class="${sgnCls(r.high.fromPrev)}">${pct(r.high.fromPrev)}</span> · <span class="${sgnCls(r.low.fromPrev)}">${pct(r.low.fromPrev)}</span></dd></div>
         <div><dt>거래량</dt><dd class="num">${int(vol)}주</dd></div>
       </dl>
-      <div class="ask-row"><button class="btn primary" type="button" data-day-gpt title="숫자·사실 자료를 질문으로 복사합니다">AI에게 묻기</button></div>
       <section class="evidence"><section class="d-block" data-ev-rel></section><section class="d-block"><div data-ev-flow></div></section></section>`);
-    const box = $("#drawer-body");
-    fillDayEvidence(box, d.date, r.fromPrev, { rel: true, flow: true });
-    $("[data-day-gpt]", box).onclick = () => openAsk(rangeContext(d, r, arts, prevDay, now ? "오늘 장 시작부터 지금까지 주가 움직임의 원인을 찾아 줘." : "이날 하루 주가 움직임의 원인을 찾아 줘.", true));
+    fillDayEvidence($("#drawer-body"), d.date, r.fromPrev, { rel: true, flow: true });
   }
-
-  /** AI에게 묻기: 질문(숫자·사실 자료)을 복사만 함. 붙여넣을 곳(ChatGPT 등)은 사용자가 고름 */
-  async function openAsk(text) {
-    try { await navigator.clipboard.writeText(text); toast("질문이 복사되었습니다."); }
-    catch (_) { toast("질문을 복사하지 못했습니다. 다시 눌러 주세요.", "err"); }
-  }
-
 
   function dayCardHtml(d, dayArts, isLatest) {
     const closed = d.bars.length && d.bars[d.bars.length - 1].t.slice(11) >= "15:30";
@@ -2025,7 +1985,7 @@
       dayTotal = dailyEv
         ? `<button type="button" class="day-total is-event" data-id="${dailyEv.id}">${inner}</button>`
         : closed && !(live && live.open)
-          ? `<button type="button" class="day-total is-event" data-day-ask title="이날 하루 움직임을 AI에게 묻기">${inner}</button>`
+          ? `<button type="button" class="day-total is-event" data-day-open title="이날 하루 자세히">${inner}</button>`
           : `<div class="day-total">${inner}</div>`;
     }
     const chart = d.bars.length
@@ -2130,7 +2090,6 @@
   }
 
   // 왜 움직였나: 넣은 원인을 위에 (하루 기록은 장중에 여러 번 넣을 수 있어 넣은 시각·그때 등락과 함께 최신부터).
-  // 원인이 없으면 ① 묻기 → ② 붙여넣기 → ③ 저장 순서로 바로 보이게
   function manualBlock(e) {
     const m = e.manual;
     const daily = isDaily(e);
@@ -2141,19 +2100,15 @@
       const intra = x.start_ts.slice(0, 10) === day && hhmm(x.start_ts) < "15:30";
       return `<span class="mc-when">${intra ? `${hhmm(x.start_ts)} 기준` : "장 마감 뒤"}${x.move != null ? ` <b class="${sgnCls(x.move)}">${pct(x.move)}</b>` : ""}</span>`;
     };
-    const view = entries.length ? entries.map((x, i) => `<div class="manual-cause">
+    const view = entries.map((x, i) => `<div class="manual-cause">
         <div class="mc-head">${when(x)}${esc(causeHead(x))}</div>
         <div class="mc-body">${mdRender(x.body || "")}</div>
         <div class="ask-row editable mc-actions"><button class="btn-link" type="button" data-mc-del="${i}">삭제</button></div>
-        </div>`).join("")
-      : "";
-    const has = entries.length > 0;
-    return `<div class="sec-head"><h3 class="d-sec">왜 움직였나</h3>${daily && entries.length > 1 ? `<span class="stage">원인 기록 ${entries.length}개</span>` : ""}</div>
+        </div>`).join("");
+    if (!entries.length) return "";
+    return `<section class="d-block d-conclusion"><div class="sec-head"><h3 class="d-sec">왜 움직였나</h3>${daily && entries.length > 1 ? `<span class="stage">원인 기록 ${entries.length}개</span>` : ""}</div>
       ${view}
-      <div class="ask-block">
-        <div class="ask-row"><button class="btn primary" type="button" id="ask-gpt" title="숫자·사실 자료를 질문으로 복사합니다">${has ? "AI에게 다시 묻기" : "AI에게 묻기"}</button></div>
-        <span class="form-msg" id="ask-claude-msg"></span>
-      </div>`;
+      <span class="form-msg" id="cause-msg"></span></section>`;
   }
 
   const STATE_TXT = { top5: "", out: "5위 밖·멈춤", none: "미집계", unknown: "", hidden: "5위 밖" };
@@ -2231,11 +2186,6 @@
         ${ks.map((k) => `<li><span class="nm">${nm(k)}</span>${bar(th[k])}<span class="num v ${sgnCls(th[k])}">${pct(th[k])}</span></li>`).join("")}</ul>
       <p class="note">그날 하루 등락(전일 대비)입니다.</p>`;
   }
-  /** 원인 질문용 한 줄: 그날 네이버 테마 등락 */
-  function themeLine(ds) {
-    const th = (DAY_ROWS[ds] || {}).themes || {}, ks = Object.keys(th);
-    return ks.length ? `[그날 네이버 테마 등락] ${ks.sort((a, b) => th[b] - th[a]).map((k) => `${k} ${pct(th[k])}`).join(", ")}` : "[그날 네이버 테마 등락] 사이트에 기록 없음";
-  }
   function dayFlowBlock(ds) {
     const x = DAY_ROWS[ds] || {}, t = x.traders;
     const inv = x.foreign != null || x.organ != null || x.individual != null
@@ -2297,7 +2247,7 @@
         <div><dt>거래대금${daily ? " (저장 당시)" : ""}</dt><dd class="num">${e.trade_value ? eok(e.trade_value) : "-"}</dd></div>
       </dl>
       `}
-      <section class="d-block d-conclusion">${manualBlock(e)}</section>
+      ${manualBlock(e)}
       ${e.tier === "요청" ? `<p class="editable" style="margin-top:12px"><button class="btn danger small" type="button" data-ev-del="${e.id}">이 기록 삭제</button><span class="form-msg"></span></p>` : ""}
       <section class="evidence">
         <section class="d-block" data-ev-rel></section>
@@ -2307,11 +2257,10 @@
     // 그날 테마 등락은 일별 자료로, 자동 분석에 거래원 자료가 없으면 그것도 일별 자료로 채움
     fillDayEvidence($("#drawer-body"), e.start_ts.slice(0, 10), daily ? mv : null,
       { rel: true, flow: !(c && (c.flows || c.investor_day)) });
-    $("#ask-gpt").onclick = () => openAsk(eventContext(d, "이 움직임의 원인을 찾아 줘."));
     const dDel = $("#drawer-body [data-ev-del]");
     if (dDel) dDel.onclick = () => deleteRecord(dDel);
     // 원인 삭제 → 암호화된 요청(GitHub 이슈)으로 보냄
-    const msg = $("#ask-claude-msg");
+    const msg = $("#cause-msg");
     const entries = e.manual ? (e.manual.entries && e.manual.entries.length ? e.manual.entries : [e.manual]) : [];
     const sendReq = async (item) => {
       msg.className = "form-msg";
@@ -2325,62 +2274,6 @@
         sendReq({ type: "cause_delete", date: x.date, direction: x.direction, scope: x.scope, start_ts: x.start_ts, last_ts: x.last_ts, at_ts: x.start_ts });
       };
     });
-  }
-
-  // 원인 질문용: 숫자·사실 자료만 정리 (사이트의 자동 추정 결론은 넣지 않음 — 답이 그 결론에 끌려가지 않게)
-  function eventContext(d, question) {
-    const e = d.event, c = d.cause || {};
-    const name = ($("#q-name") && $("#q-name").textContent) || "이 종목";
-    const L = [];
-    L.push(`아래는 '${name}' 주가 움직임에 대해 내 사이트가 자동으로 모은 숫자와 사실 자료야. 원인 판단은 들어 있지 않아.`);
-    L.push("웹 검색으로 ① 그날 시장 전체 흐름(지수, 외국인·기관 수급) ② 이 종목이 속한 테마의 최근 며칠 흐름 ③ 이 종목 자체 소식(공시·기사·리포트)을 확인해서 원인을 찾아줘.");
-    L.push("확인된 사실과 추정을 구분하고, 근거 기사는 링크를 달아줘. 설명되지 않는 부분은 억지로 연결하지 말고 '미확인'으로 남겨줘.");
-    L.push("검색한 자료는 아래 거래일 날짜와 맞는지 꼭 확인하고, 검색으로 확인한 지수·등락률이 아래 숫자와 다르면 다르다고 적어줘.");
-    L.push("답의 첫 줄은 '한 줄 요약'으로 써줘. 한국어 존댓말로.", "");
-    const ca = c.causal || {};
-    const recent = (ca.recent || []).filter((x) => x.own != null);
-    const md = (s) => `${+s.slice(5, 7)}/${+s.slice(8, 10)}`;
-    const day = e.start_ts.slice(0, 10);
-    const prev = recent.length ? recent[recent.length - 1].date : null;
-    const ti = ca.intensity;
-    const valX = ti && ti.value_x != null ? `직전 20거래일 평균의 ${ti.value_x.toFixed(1)}배` : null;
-    const snapshot = isDaily(e) ? dailySnapshot(e) : null;
-    L.push(isDaily(e)
-      ? `[움직임] ${day} 하루 (${prev ? md(prev) : "전일"} 기준가 → ${snapshot.label}${snapshot.price != null ? ` ${won(snapshot.price)}원` : ""}) ${pct(snapshot.change)} · KOSDAQ${snapshot.live && snapshot.live.ext ? " 정규장" : " 같은 날"} ${pct(snapshot.kosdaq)} · 거래대금(저장 당시) ${e.trade_value ? eok(e.trade_value) : "-"}${valX ? ` (${valX})` : ""}`
-      : `[움직임] ${e.start_ts.replace("T", " ")}~${hhmm(e.last_ts)} ${pct(e.peak_return_5m)} · KOSDAQ ${e.kosdaq_change == null ? "-" : pct(e.kosdaq_change)} · 거래대금 ${e.trade_value ? eok(e.trade_value) : "-"}${valX ? ` · 그날 하루 거래대금 ${valX}` : ""}`);
-    if (snapshot) L.push(`[분석 기준] ${dailyEvidenceNote(e)} 아래 수급은 저장 당시 자료입니다.`);
-    if (recent.length) L.push(`[직전 ${recent.length}거래일] ${recent.map((x) => `${md(x.date)} ${pct(x.own)}(KOSDAQ ${x.kosdaq == null ? "-" : pct(x.kosdaq)})`).join(", ")}`);
-    const f = c.flows;
-    if (f) {
-      const r = (x) => `${x.name}${x.foreign ? "(외국계)" : ""} ${x.net >= 0 ? "+" : ""}${int(x.net)}주${x.net_is_min ? " 이상" : ""}`;
-      const q = (x) => `${x.name}${x.foreign ? "(외국계)" : ""} ${int(x.qty)}주`;
-      // 거래소가 공개하는 건 매수·매도 각각 상위 5곳뿐: 그 숫자 그대로 + 순매수는 아는 만큼만('이상'은 최소치)
-      if (f.top5 && ((f.top5.buy || []).length || (f.top5.sell || []).length))
-        L.push(`[창구 상위 5 (거래소 공개, ${f.top5.at ? `${hhmm(f.top5.at)}까지 ` : ""}그날 누적)] 매수: ${(f.top5.buy || []).map(q).join(", ") || "-"} / 매도: ${(f.top5.sell || []).map(q).join(", ") || "-"}`);
-      L.push(`[창구 순매수${f.basis === "구간" ? ` ${hhmm(f.from_ts)}~${hhmm(f.to_ts)}` : ""}] 순매수 상위: ${(f.top_buyers || []).map(r).join(", ") || "-"} / 순매도 상위: ${(f.top_sellers || []).map(r).join(", ") || "-"} / 외국계 창구 합계 ${f.foreign_net >= 0 ? "+" : ""}${int(f.foreign_net || 0)}주`);
-      L.push("(창구 순매수: 매수·매도 중 한쪽만 상위 5위에 든 창구는 다른 쪽 수량이 공개되지 않아, 5위 마지막 수량을 넘지 않는다는 것만으로 계산한 최소치에 '이상'을 붙임. 상위 5곳 밖 창구는 보이지 않음)");
-    } else L.push("[창구] 사이트에 이 시간대 거래원 기록 없음 (없다는 뜻이 아니라 수집되지 않음)");
-    const inv = c.investor_day;
-    if (inv) L.push(`[투자자별 확정치] 외국인 ${int(inv.foreign_net || 0)}주, 기관 ${int(inv.organ_net || 0)}주, 개인 ${int(inv.individual_net || 0)}주`);
-    else L.push("[투자자별 확정치] 사이트에 기록 없음 (수집되지 않음, 직접 확인 필요)");
-    const b = c.buyer;
-    if (b) {
-      (b.lines || []).filter((l) => ["테마 묶음", "개별 관심", "테마 일부", "연속성", "외국인 확정치"].includes(l.kind))
-        .forEach((l) => L.push(`[${l.kind}] ${l.text}`));
-      const peers = (b.peers || []).filter((p) => p.listed && p.net);
-      if (peers.length) L.push(`[같은 날 ${b.broker} 창구의 비교 종목 매매] ${peers.map((p) => `${p.name} ${p.net >= 0 ? "+" : ""}${int(p.net)}주`).join(", ")}`);
-    }
-    L.push(themeLine(day));
-    const ac = c.articles;
-    const lead = (ac && ac.lead) || [];
-    if (lead.length) lead.slice(0, 5).forEach((a) => L.push(`[이 종목 기사] ${a.ts.replace("T", " ")} 「${a.title}」`));
-    else L.push("[이 종목 기사] 사이트가 모은 기사 없음 (직접 검색 필요)");
-    const ds = c.disclosures || [];
-    if (ds.length) ds.slice(0, 5).forEach((x) => L.push(`[공시] ${x.date} ${x.title}`));
-    else L.push("[공시] 사이트 기록상 당일·직전 거래일 공시 없음 (사이트 수집 누락일 수 있으니 DART 확인 필요)");
-    let text = L.filter((x) => x !== undefined).join("\n");
-    if (text.length > 5500) text = text.slice(0, 5500) + "\n…(일부 생략)";
-    return `${text}\n\n[질문] ${question}`;
   }
 
   // ---------------------------------------------------------------- articles (기사·공시 모음)
@@ -2446,29 +2339,6 @@
     const stamp = (t) => t ? t.slice(0, 16).replace("T", " ") : "시각 미상";
     return `${reason} ${stamp(x.analysis_ts || x.ts)}${x.start ? ` · 비교 시작 ${stamp(x.start)}` : ""}${x.mode ? ` · ${MODE_TXT[x.mode] || ""}` : ""}`;
   }
-const OBS_KIND = {company_press_release:'당사 보도자료',external_article:'외부기사',disclosure:'주요 공시'};
-// 이전 기록의 '외부 기업 발표'는 저장값을 바꾸지 않고 외부기사로 읽습니다.
-const obsKind = (k) => k === 'external_company_announcement' ? 'external_article' : k;
-function observationQuestion(d) {
-  // 질문용 사본 정리: 아직 오지 않은 날(값 없음)은 빼고, 거래 없던 1분은 그렇다고 적고, 'calc' 시각은 뜻을 풀어 씀
-  const o0=d.observation, o={...o0};
-  if(o0.intraday)o.intraday={...o0.intraday,points:(o0.intraday.points||[]).map(p=>p.stock_price==null&&p.kosdaq_price!=null?{time:p.time,offset:p.offset,kosdaq_price:p.kosdaq_price,kq:p.kq,note:'이 1분 체결 없음'}:p)};
-  if(o0.windows)o.windows=Object.fromEntries(Object.entries(o0.windows).map(([k,w])=>[k,{...w,points:(w.points||[]).filter(p=>p.stock_price!=null||p.kosdaq_price!=null)}]));
-  const mc=d.market_context;
-  return `${(STATUS && STATUS.name) || "이 종목"} 사건 관찰 기록입니다. 기사의 인과 효과를 단정하지 마세요.\n${JSON.stringify({event_id:d.event_id,title:d.title,first_public_at:d.first_public_at,time_source:d.time_source,time_status:d.time_status,pr_distributed_at:d.pr_distributed_at,analysis_at:d.analysis_at,observation:o,sources:d.members.map(x=>({title:x.title,ts:x.ts,url:x.url})),identity_status:d.identity_status,same_event_candidates:d.same_event_candidates,event_kind:d.event_kind,classification_sources:d.classification_sources,context:d.context,market_context:mc,snapshot_version:d.snapshot_version},null,2)}\n확인 사실 / 가능한 배경 / 직접 방아쇠 후보 / 반대 증거 / 미확인 / 당시 판단 신뢰도(주관적 평가)를 구분해 주세요. 출처 링크와 발표 시각을 제시하고 추가 외부 기사·공시 검색이 필요한 부분을 밝혀 주세요. 수집 정보 없음은 실제 사건 없음을 뜻하지 않습니다. 가격 기준: 일별·기준 가격은 거래소(KRX) 정규장 종가(넥스트레이드 시간외 제외, KOSDAQ은 지수 종가), 분 단위는 정규장 1분봉입니다. 네이버·증권사 앱의 '종가'는 시간외 포함 마지막 가격이라 다를 수 있습니다. 기업행동 수정주가 보정은 하지 않았으니 해당 기간이면 확인해 주세요.`;
-}
-const obsStamp = (t) => t ? t.slice(0,16).replace('T',' ').replace(/-/g,'.') : '시각 미상';
-// 기사 상세(뉴스 목록) 아래에 붙는 사건 관찰 기록: AI 질문 버튼 연결.
-// 그래프와 숫자는 기사 상세가 그림. host: 접는 항목을 넣을 곳. 버튼(#obs-question)은 기사 상세에 이미 있음
-async function observationExtras(host, eid) {
-  if(!host)return;
-  let d;
-  try { const index=await api('/api/observatory'); eid=index.aliases?.[eid]||eid;d=await api('/api/observatory/'+encodeURIComponent(eid)); }
-  catch(e){host.innerHTML=`<p class="obs-muted" role="alert">사건 관찰 기록을 불러오지 못했습니다: ${esc(e.message)}</p>`;return;}
-  if(!host.isConnected)return;
-  $('#obs-question').onclick=()=>openAsk(observationQuestion(d));      // 유사 사건 칸은 없앰 (2026-11-16)
-}
-
   // ---- '여러 기사 겹쳐 보기'(뉴스 목록 오른쪽)와 기사 그래프에 겹치는 다른 기사·중앙값: 같은 계산을 한 곳에서
   // Read only the observation at this minute, including for averages and index subtraction.
   const at = reactionAt;
@@ -3351,9 +3221,7 @@ async function observationExtras(host, eid) {
           return `<button type="button" class="btn small pr-daychart" data-daychart="${esc(rd)}" data-cur="${esc(a.id)}" data-cur-ts="${a.untimed ? "" : esc(a.ts)}" data-cur-k="${ck}" data-cur-title="${esc(a.title)}">${other ? `반응일(${+rd.slice(5, 7)}/${+rd.slice(8, 10)}) 주가 차트` : "그날 주가 차트"}</button>`;
         })() : "";
     const closeButton = `<button type="button" class="btn small" id="pr-close" title="이 기사 선택을 풀고, 지금 목록 기사 전체를 한 그래프로 겹쳐 봅니다">← 전체 기사 보기</button>`;
-    // AI에게 묻기는 제목 옆 버튼 줄 맨 앞에 (자료를 다 받으면 켜짐)
-    const askButton = d.observation_event_id ? `<button type="button" class="btn small primary" id="obs-question" disabled>AI에게 묻기</button>` : "";
-    let html = `<div class="pr-close-row"><span class="obs-eyebrow">선택한 ${noun}</span>${isDisc && !askButton ? closeButton : `<div class="pr-detail-actions">${askButton}${isDisc ? "" : dayChartButton}${closeButton}</div>`}</div>
+    let html = `<div class="pr-close-row"><span class="obs-eyebrow">선택한 ${noun}</span>${isDisc ? closeButton : `<div class="pr-detail-actions">${dayChartButton}${closeButton}</div>`}</div>
       <h2 class="pr-title${isDisc ? "" : " pr-article-title"}">${!isDisc && a.url ? `<a href="${esc(a.url)}" target="_blank" rel="noopener">${esc(a.title)}</a>` : esc(a.title)}</h2>`;
     if (isDisc) html += `<p class="pr-meta">${a.office ? `${esc(a.office)} 제출 · ` : ""}${dayLabel(a.ts)} ${a.untimed ? "접수 (시각 미상)" : `${hhmm(a.ts)} 접수`}${a.url ? ` · <a href="${esc(a.url)}" target="_blank" rel="noopener">${a.pblntf === "K" ? "KIND에서 원문 보기" : "DART에서 원문 보기"}</a>` : ""}${dayChartButton}</p>`;
     if (!isDisc) html += timeForm(a);
@@ -3434,7 +3302,7 @@ async function observationExtras(host, eid) {
       ${a.manual ? "" : `<div class="merge-box editable"><button type="button" class="btn-link" id="merge-open">같은 내용인데 따로 보이는 기사 합치기</button><div id="merge-list" hidden></div></div>`}
       ${missing ? `<p class="note">나머지 ${missing}곳은 네이버가 묶음으로만 알려줘 개별 링크가 없습니다 → <a href="https://search.naver.com/search.naver?where=news&query=${encodeURIComponent(`"${a.title.slice(0, 40)}"`)}" target="_blank" rel="noopener">네이버 뉴스에서 같은 제목 찾기</a></p>` : ""}
 </section></div></dialog>`;
-    html += `<div id="obs-extras" data-eid="${esc(d.observation_event_id || "")}"></div></div>`;      // 사건 관찰 기록 (AI 질문 버튼 연결)
+    html += "</div>";
     box.innerHTML = html;
     enter(box);
     const closeBtn = $("#pr-close");
@@ -3476,9 +3344,6 @@ async function observationExtras(host, eid) {
         <p class="note">기사 때문에 움직였는지는 이 숫자로 알 수 없습니다.</p>`);
       enter(rxEl, "mv-reveal");      // 선이 왼쪽에서 오른쪽으로 그려지듯 나타남
     }
-    if (d.observation_event_id) observationExtras($("#obs-extras", box), d.observation_event_id)
-      .then(() => { box.querySelectorAll("#obs-question").forEach((b) => { b.disabled = false; }); });
-
     box.querySelectorAll("[data-ev]").forEach((x) => x.addEventListener("click", (ev2) => { ev2.preventDefault(); openEvent(+x.dataset.ev); }));
     box.querySelectorAll(".dup-del").forEach((b) => b.addEventListener("click", async () => {
       const msg = $("#dup-msg");

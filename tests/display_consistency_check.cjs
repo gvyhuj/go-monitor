@@ -28,7 +28,7 @@ function harness() {
     causeHead: () => '', CONF_RE: /nomatch/, document: {}, MAIN_DISC: new Set(),
   };
   vm.createContext(ctx);
-  vm.runInContext(['liveFor', 'dailySnapshot', 'dailyEvidenceNote', 'renderEventDrawer', 'themeLine', 'eventContext'].map(fn).join('\n'), ctx);
+  vm.runInContext(['liveFor', 'dailySnapshot', 'dailyEvidenceNote', 'renderEventDrawer'].map(fn).join('\n'), ctx);
   return {ctx, $};
 }
 const event = { event_type: 'daily', status: 'closed', direction: 'up', start_ts: '2026-10-28T09:00',
@@ -41,13 +41,6 @@ test('closed daily drawer uses the same after-hours quote as the main screen', (
   // 하루 기록: 기준가 줄·등락/KOSDAQ/거래대금 칸·저장 당시 안내는 위 머리 박스와 겹쳐 뺌
   assert.doesNotMatch(html, /기준가\(전날 거래소 종가\)|분석 당시 저장된|거래대금|<dl class="facts/);
   assert.match(html, /기존 원인 본문/);
-});
-test('AI request identifies current quote separately from saved evidence', () => {
-  const {ctx} = harness();
-  const text = ctx.eventContext({event:{...event}, cause:{}}, '원인');
-  assert.match(text, /20:00/);
-  assert.match(text, /\+3\.01%/);
-  assert.match(text, /분석 당시/);
 });
 test('intraday event remains tied to its original interval', () => {
   const {ctx,$} = harness(); ctx.renderEventDrawer({event:{...event,event_type:'intraday'},cause:null});
@@ -86,24 +79,10 @@ test('news list overview explains distinct counts and the earlier calculation ti
   assert.match($('#rx-cards').innerHTML, /\+30분 중앙값[\s\S]*%p/);   // KOSDAQ 빼고 보기: 카드가 %p로
 });
 
-test('drawer and AI text carry no share split (market·own), only theme moves', () => {
+test('drawer carries no share split (market·own)', () => {
   const {ctx,$}=harness();
   const split={own:.04,market:.06,specific:-.02};
   ctx.renderEventDrawer({event:{...event},cause:{split}});
   assert.doesNotMatch($('#drawer-body').innerHTML,/모형 추정 기여분/);
-  const text=ctx.eventContext({event:{...event},cause:{split}},'검토');
-  assert.doesNotMatch(text,/몫 나누기|추정 기여분|고유/);   // 몫 나누기는 AI 질문에도 싣지 않음
-  assert.doesNotMatch(text,/업종/);                      // 업종 몫은 계산하지 않음
-  assert.match(text,/\[그날 네이버 테마 등락\]/);
 });
 
-test('AI text: broker top-5 as published, nets marked as minimum when one side is hidden', () => {
-  const {ctx}=harness();
-  const flows={basis:'당일 누적',foreign_net:2000,top_buyers:[{name:'키움증권',net:6000,net_is_min:true,foreign:false}],
-    top_sellers:[{name:'미래에셋',net:-5000,net_is_min:false,foreign:false}],
-    top5:{at:'2026-10-28T10:30',buy:[{name:'키움증권',qty:9000,foreign:false},{name:'모건스탠리',qty:6000,foreign:true}],sell:[{name:'미래에셋',qty:8000,foreign:false}]}};
-  const text=ctx.eventContext({event:{...event},cause:{flows}},'검토');
-  assert.match(text,/\[창구 상위 5 \(거래소 공개, 10:30까지 그날 누적\)\] 매수: 키움증권 9000주, 모건스탠리\(외국계\) 6000주 \/ 매도: 미래에셋 8000주/);
-  assert.match(text,/순매수 상위: 키움증권 \+6000주 이상 \/ 순매도 상위: 미래에셋 -5000주 \/ 외국계 창구 합계 \+2000주/);
-  assert.match(text,/최소치에 '이상'을 붙임/);
-});
