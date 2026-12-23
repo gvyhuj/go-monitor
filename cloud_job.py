@@ -102,6 +102,11 @@ def own_press_1223(code: str) -> int:
     return len(ids)
 
 
+def split_1223(log):
+    """1회용 (사용자 요청): 12/23 다른 내용인데 같은 묶음에 합쳐진 외부 기사 하나를 묶음에서 뺌 (대표라서 묶음 전체가 외부로 보였음)."""
+    apply_inbox({"type": "article_merge", "id": "gb539a9386e03b2d9b5", "into": None}, log)
+
+
 def apply_inbox(item: dict, log):
     """사이트에서 보낸 요청 하나를 기록에 반영."""
     t = item.get("type")
@@ -606,6 +611,13 @@ def main(argv) -> int:
         if n_own:
             set_state("articles:own_press_1223", now.isoformat(timespec="minutes"))
             annotate("notice", f"사용자 요청: 같은 보도자료 기사 {n_own}건을 한 묶음·자사로 바꿈")
+
+    if not get_state("articles:split_1223"):
+        split_1223(log)
+        set_state("articles:split_1223", now.isoformat(timespec="minutes"))
+        with connect() as conn:
+            left = conn.execute("SELECT COUNT(*) FROM article_links WHERE 'gb539a9386e03b2d9b5' IN (a, b)").fetchone()[0]
+        annotate("notice", f"사용자 요청: 잘못 합쳐진 외부 기사 1건을 묶음에서 뺌 (남은 연결 {left}건)")
 
     if not get_state("articles:reporter_retry_v4"):
         with connect() as conn:

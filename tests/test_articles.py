@@ -435,3 +435,25 @@ def test_own_press_1223_merges_two_and_leaves_other_outlet(tmpdb):
     assert set(rows) == {"f", "m", "old"}
     assert rows["f"]["kind"] == "pr" and [r["id"] for r in rows["f"]["related_titles"]] == ["e"]
     assert not rows["m"]["kind_override"] and not rows["old"]["kind_override"]
+
+
+def test_split_1223_wrongly_merged_ext_lead_no_longer_hides_own_press(tmpdb):
+    """세 건이 한 묶음이고 대표가 외부로 지정돼 있으면 묶음 전체가 외부로 보임 → 대표만 빼면 나머지는 자사."""
+    import cloud_job
+    with db.connect() as conn:
+        for aid, ts, office, title in (("gb539a9386e03b2d9b5", "2026-12-23T08:00", "다른방송", f"내일장 {NAME} 예감"),
+                                       ("e", "2026-12-23T09:02", "이데일리", f"{NAME}, 보안 기준 충족"),
+                                       ("f", "2026-12-23T09:00", "파이낸셜뉴스", f"{NAME}, 공급망 등록 지위 확보")):
+            _art(conn, aid, ts, title)
+            conn.execute("UPDATE articles SET office=? WHERE id=?", (office, aid))
+    import logging
+    log = logging.getLogger("t")
+    cloud_job.apply_inbox({"type": "article_merge", "ids": ["f", "gb539a9386e03b2d9b5"], "into": "e"}, log)
+    articles.group_stories("X")
+    cloud_job.apply_inbox({"type": "article_kind", "id": "gb539a9386e03b2d9b5", "kind": "ext"}, log)
+    cloud_job.own_press_1223("X")
+    cloud_job.split_1223(log)
+    rows = {r["id"]: r for r in articles.article_rows("X")}
+    assert set(rows) == {"f", "gb539a9386e03b2d9b5"}
+    assert rows["f"]["kind"] == "pr" and [r["id"] for r in rows["f"]["related_titles"]] == ["e"]
+    assert rows["gb539a9386e03b2d9b5"]["kind"] == "ext"
