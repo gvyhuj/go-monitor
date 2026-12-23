@@ -2678,7 +2678,7 @@
       <div class="controls news-controls"><div class="seg" id="art-cat" aria-label="기사 구분"></div>
         <input type="search" class="art-search" id="art-q" placeholder="제목·매체·제출인 검색" aria-label="기사·공시 검색" autocomplete="off"><span id="art-day"></span>
         <div class="art-cond-wrap"><button type="button" class="art-dd" id="art-cond" aria-expanded="false" aria-controls="art-pop">조건 ▾ <b id="art-cond-txt"></b></button><div class="art-pop" id="art-pop" role="dialog" aria-label="목록 조건" hidden></div></div>
-        <label class="art-dd">정렬 <select id="art-sort" aria-label="정렬"><option value="time">최신순</option><option value="up">많이 오른 순</option><option value="down">많이 내린 순</option></select></label>
+        <label class="art-dd">정렬 <select id="art-sort" aria-label="정렬"><option value="time">최신순</option><option value="n">많이 쌓인 순</option><option value="up">많이 오른 순</option><option value="down">많이 내린 순</option></select></label>
         <details class="art-more art-right editable"><summary aria-label="수정">수정 ▾</summary><div class="art-more-menu">
           <button class="btn-link" type="button" id="pr-toggle" title="자동으로 모이지 않은 보도자료나 정확한 배포 시각을 아는 기사를 직접 넣습니다">기사 등록</button>
           <button class="btn-link" type="button" id="art-multi" title="기사 여러 개를 골라 한 번에 삭제하거나 구분을 바꿉니다">여러 개 고르기</button>
@@ -2694,6 +2694,7 @@
         </div>
         <div class="form-msg" id="pr-msg" role="status"></div>
       </form>
+      <div class="art-topics" id="art-topics" role="group" aria-label="주제별 쌓인 기사"></div>
       <div class="disc-types" id="disc-types" role="group" aria-label="공시 종류" hidden></div>
       <div class="art-bulk editable" id="art-bulk" hidden></div>
       <div class="pr-layout art-layout">
@@ -2794,8 +2795,10 @@
       if (r === "custom") return (!artState.from || dd0 >= artState.from) && (!artState.to || dd0 <= artState.to);
       return dd0 >= isoDate(new Date(Date.now() - +r * 864e5)); };
     const condOk = (id, ts, topic) => { const r = rxById.get(id);
-      return inRange(ts) && (artState.mode === "all" || (r && r.mode === artState.mode)) && (!artState.topic || (topic || (r && r.topic)) === artState.topic); };
-    const discHits = (list) => list.filter((x) => onDay(x.ts) && condOk(x.id, x.ts) && hit(x.title, x.filer, x.kind));
+      return inRange(ts) && (artState.mode === "all" || (r && r.mode === artState.mode)) && (!artState.topic || (topic || (r && r.topic) || "기타") === artState.topic); };
+    // 주제: 공시는 주제가 따로 없으면 같은 내용 기사의 주제를 따라감
+    const topicOf = (x) => (x.lead ? byId.get(x.lead) : rxById.get(x.id) || {}).topic || ((x.links || []).map((id) => (byId.get(id) || {}).topic).find(Boolean)) || "기타";
+    const discHits = (list) => list.filter((x) => onDay(x.ts) && condOk(x.id, x.ts, topicOf(x)) && hit(x.title, x.filer, x.kind));
     const tsOf = (x) => (x.lead ? byId.get(x.lead) : x).ts || "";
     const shown = (cat) => cat === "all" ? sortList(cat, [...shown("pr"), ...shown("ext"), ...discHits(discs)].sort((p, q) => tsOf(q).localeCompare(tsOf(p))))
       : sortList(cat, cat === "disc" ? discHits(groups.disc)
@@ -2809,6 +2812,7 @@
     const rxVal = (x) => { const r = rxOf(x); return r ? stepV(r, reactState.h) : null; };
     function sortList(cat, list) {
       if (artState.sort === "time") return list;
+      if (artState.sort === "n") { const n = (x) => countOf(x) + (discsOf.get(x.lead) || 0); return [...list].sort((p, q) => n(q) - n(p)); }
       const key = artState.sort === "up" ? (v) => -v : (v) => v;
       return [...list].sort((p, q) => { const a = rxVal(p), b = rxVal(q); if (a == null) return b == null ? 0 : 1; if (b == null) return -1; return key(a) - key(b); });
     }
@@ -2852,7 +2856,7 @@
     qBox.value = artState.q || "";
     qBox.oninput = () => { artState.q = qBox.value; renderList(); followTab(); };
     const seg = $("#art-cat");
-    seg.innerHTML = Object.keys(LABEL).map((v) => `<button type="button" data-v="${v}" aria-pressed="${artState.cat === v}">${LABEL[v]} <small></small></button>`).join("");
+    seg.innerHTML = Object.keys(LABEL).map((v) => `<button type="button" data-v="${v}" aria-pressed="${artState.cat === v}">${v === "all" ? "" : `<i class="mk ${v}"></i>`}${LABEL[v]} <small></small></button>`).join("");
     seg.onclick = (ev) => {
       const b = ev.target.closest("button"); if (!b) return;
       artState.cat = b.dataset.v;
@@ -2912,22 +2916,35 @@
       }
     }
 
-    // 넓은 화면의 목록 줄: 작은 1시간 그래프(공개 15분 전~1시간 뒤)와 +30분·+60분·시장 대비
-    const sparkCells = (x) => {
-      const r = rxOf(x), st = (r && r.steps) || {}, pts = ((r && r.path && r.path.own) || []).filter(([m, v]) => m >= -15 && m <= 60 && v != null);
-      const diff = st["60"] && st["60"].diff, max = Math.max(0.02, ...pts.map(([, v]) => Math.abs(v)));      // 작은 움직임이 커 보이지 않게 위아래 최소 2%
-      const X = (m) => ((m + 15) * 2).toFixed(1), Y = (v) => (18 - v / max * 16).toFixed(1);
-      const line = pts.map(([m, v]) => `${X(m)},${Y(v)}`).join(" ");
-      const cell = (v, f) => `<span class="al-n ${sgnCls(v)}">${v == null ? "-" : f(v)}</span>`;
-      return `<span class="al-spark ${sgnCls(st["60"] && st["60"].own)}">${pts.length > 1 ? `<svg viewBox="0 0 150 36" preserveAspectRatio="none" aria-hidden="true"><path class="z" d="M0 18H150M30 0V36"/><polygon points="${X(pts[0][0])},18 ${line} ${X(pts[pts.length - 1][0])},18"/><polyline points="${line}"/></svg>` : ""}</span>${cell(st["30"] && st["30"].own, pct)}${cell(st["60"] && st["60"].own, pct)}${cell(diff, points)}`;
-    };
-    const listHead = '<li class="al-head" aria-hidden="true"><span>제목</span><span>공개 뒤 1시간</span><span>+30분</span><span>+60분</span><span>시장 대비</span></li>';
+    // 넓은 화면의 목록 줄: 같은 내용이 몇 건 쌓였는지. 표시 하나 = 기사(또는 공시) 한 건
+    const KIND_NAME = { pr: "자사 보도자료", ext: "외부 기사", disc: "공시" };
+    const kindOf = (x) => (!x.lead ? "disc" : x.kind === "ext" ? "ext" : "pr");
+    const countOf = (x) => (x.lead ? articleEntries(byId.get(x.lead)).length : 1);
+    const discsOf = new Map();                  // 기사 → 같은 내용의 공시 수
+    discs.forEach((x) => (x.links || []).forEach((id) => discsOf.set(id, (discsOf.get(id) || 0) + 1)));
+    const mark = (k, n = 1) => `<i class="mk ${k}"></i>`.repeat(n);
+    const stackCell = (x) => { const k = kindOf(x), n = countOf(x), dn = discsOf.get(x.lead) || 0;
+      return `<span class="al-kind">${KIND_NAME[k]} · ${esc(topicOf(x))}</span><span class="al-stack" title="같은 내용: ${KIND_NAME[k]} ${n}건${dn ? `, 공시 ${dn}건` : ""}"><span>${mark("disc", dn)}${mark(k, Math.min(n, 12))}</span><b>${n + dn}건</b></span>`; };
+    const listHead = () => '<li class="al-head" aria-hidden="true"><span>제목</span><span>같은 내용으로 쌓인 기사</span><span>' + `+${reactState.h}분` + '</span></li>';
+    // 주제별로 얼마나 쌓였는지: 지금 조건(기간·검색·구분)의 기사·공시를 한 건씩 셈. 누르면 그 주제만
+    function renderTopics() {
+      const pick = artState.topic; artState.topic = "";
+      const by = new Map();
+      shown(artState.cat).forEach((x) => { const t = topicOf(x), o = by.get(t) || { pr: 0, ext: 0, disc: 0, n: 0 }; o[kindOf(x)] += countOf(x); o.n += countOf(x); by.set(t, o); });
+      artState.topic = pick;
+      const rows = [...by].sort((p, q) => (p[0] === "기타") - (q[0] === "기타") || q[1].n - p[1].n), max = Math.max(1, ...rows.map(([, o]) => o.n));
+      $("#art-topics").innerHTML = rows.map(([t, o]) => `<button type="button" data-t="${esc(t)}" aria-pressed="${t === pick}">
+        <span class="tp-name">${esc(t)}<b>${o.n}건</b></span><span class="tp-bar">${["pr", "ext", "disc"].map((k) => `<i class="${k}" style="width:${o[k] / max * 100}%"></i>`).join("")}</span>
+        <span class="tp-by">${["pr", "ext", "disc"].filter((k) => o[k]).map((k) => `<span title="${KIND_NAME[k]}">${mark(k)}${o[k]}</span>`).join("")}</span></button>`).join("");
+    }
+    $("#art-topics").onclick = (ev) => { const b = ev.target.closest("button"); if (!b) return;
+      artState.topic = artState.topic === b.dataset.t ? "" : b.dataset.t; drawCond(); renderList(); followTab(); };
     const discRow = (x) => {
       const ef = x.effect || {};
       return `<li data-k="disc"><button type="button" data-id="${esc(x.id)}" aria-current="${x.id === current}">
       <span class="al-meta"><span class="ktag k-disc">공시</span>${catTag(x.kind || "공시")}<span class="muted">${dayLabel(x.ts)} ${x.untimed ? "시각 미상" : hhmm(x.ts)}</span>${artFlags(ef)}</span>
       <span class="t">${esc(x.title)}</span>
-      <span class="al-foot">${verdictTag(ef)}<span class="muted">${esc(x.filer || "")}</span>${(x.links || []).length ? `<span class="muted">같은 내용 기사 ${x.links.length}건</span>` : ""}</span>${rxCell(x)}${sparkCells(x)}</button></li>`;
+      <span class="al-foot">${verdictTag(ef)}<span class="muted">${esc(x.filer || "")}</span>${(x.links || []).length ? `<span class="muted">같은 내용 기사 ${x.links.length}건</span>` : ""}</span>${rxCell(x)}${stackCell(x)}</button></li>`;
     };
     const artRow = (e) => {
       const a = byId.get(e.lead), ef = a.effect || {};
@@ -2936,19 +2953,19 @@
       return `<li data-k="${e.kind === "ext" ? "ext" : "pr"}"><button type="button" data-id="${esc(a.id)}" aria-current="${a.id === current}"${multi.on ? ` aria-pressed="${multi.ids.has(a.id)}"${a.manual ? ' data-nopick="1" title="직접 등록한 기사는 하나씩 삭제합니다"' : ""}` : ""}>
         ${multi.on ? `<span class="pick-box${pickable ? "" : " off"}" aria-hidden="true"></span>` : ""}<span class="al-meta"><span class="ktag k-office">${esc(a.office || "-")}</span>${toneTag(a.tone)}<span class="muted">${dayLabel(a.ts)} ${hhmm(a.ts)}</span>${artFlags(ef, a, e)}</span>
         <span class="t">${esc(a.title)}</span>
-        ${verdictTag(ef) || articleCount > 1 ? `<span class="al-foot">${verdictTag(ef)}${articleCount > 1 ? `<span class="muted">같은 내용 기사 ${articleCount}개</span>` : ""}</span>` : ""}${rxCell(e)}${sparkCells(e)}</button></li>`;
+        ${verdictTag(ef) || articleCount > 1 ? `<span class="al-foot">${verdictTag(ef)}${articleCount > 1 ? `<span class="muted">같은 내용 기사 ${articleCount}개</span>` : ""}</span>` : ""}${rxCell(e)}${stackCell(e)}</button></li>`;
     };
     function renderList() {
       $("#art-list").classList.toggle("is-multi", multi.on && canMulti());
       seg.querySelectorAll("button").forEach((b) => {
         b.setAttribute("aria-pressed", String(b.dataset.v === artState.cat));
-        // 탭 숫자: 검색어가 있으면 맞는 수 (공시는 종류 버튼과 관계없이 전체 공시 중)
-        b.querySelector("small").textContent = b.dataset.v === "disc"
-          ? (artState.q ? discs.filter((x) => hit(x.title, x.filer, x.kind)).length : discs.length) : shown(b.dataset.v).length;
+        // 탭 숫자: 지금 조건에 맞는 수 (공시는 종류 버튼과 관계없이)
+        b.querySelector("small").textContent = (b.dataset.v === "disc" ? discHits(discs) : shown(b.dataset.v)).length;
       });
       typeBox.hidden = artState.cat !== "disc";
       if (artState.cat === "disc") renderTypes();
       renderScore();
+      renderTopics();
       const ul = $("#art-list");
       if (artState.cat === "disc") {
         const list = shown("disc");
@@ -2958,7 +2975,7 @@
             : `<li class="empty"><strong>${discs.length ? "선택한 종류의 공시가 없습니다." : "아직 모인 공시가 없습니다."}</strong>${discs.length ? "위 종류 버튼을 눌러 다른 공시도 볼 수 있습니다." : "자동 수집이 돌면 DART에서 이 회사 공시를 모읍니다."}</li>`;
           return;
         }
-        ul.innerHTML = listHead + list.map(discRow).join("");
+        ul.innerHTML = listHead() + list.map(discRow).join("");
         ul.onclick = (ev) => { const b = ev.target.closest("button[data-id]"); if (b) openInPlace(b.dataset.id); };
         return;
       }
@@ -2967,7 +2984,7 @@
         ul.innerHTML = `<li class="empty"><strong>${artState.q ? "검색에 맞는 기사가 없습니다." : artState.day ? "이날 이 구분의 기사가 없습니다." : "해당 기사가 없습니다."}</strong>${artState.day ? "위 날짜 표시의 ✕를 누르면 전체가 보입니다." : ""}</li>`;
         return;
       }
-      ul.innerHTML = listHead + list.map((x) => (x.lead ? artRow(x) : discRow(x))).join("");
+      ul.innerHTML = listHead() + list.map((x) => (x.lead ? artRow(x) : discRow(x))).join("");
       ul.onclick = (ev) => {
         const b = ev.target.closest("button[data-id]"); if (!b) return;
         if (!multi.on) { openInPlace(b.dataset.id); return; }
