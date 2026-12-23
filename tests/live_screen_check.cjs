@@ -46,6 +46,10 @@ async function main() {
       await has(page, ".rec-day-head", "+14.71%");
       await page.locator('[data-mode="table"]').click();
       await has(page, "#rec-table tbody tr", /11,700[\s\S]*99,000/);
+      await page.locator(".rh-more").click();      // 하루 분석 창: 지금이 오늘 최고면 장중 최고도 같은 값
+      await page.locator("#drawer-body .facts").waitFor();
+      const [now, , high] = await page.locator("#drawer-body .facts dd").allInnerTexts();
+      assert.equal(high.split(" · ")[0].trim(), now.trim());
     },
     async "끊겨도 소식 유지"() {
       const s = await open(live, "2026-10-29T09:31:20+09:00"), { page } = s;

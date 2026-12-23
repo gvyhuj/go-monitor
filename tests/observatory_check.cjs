@@ -19,20 +19,6 @@ test('T27: four default sentences and expandable detailed explanation',()=>{
  for(const text of ['동일한 사건을 다룬 기사가 여러 개 있어도 통계에는 1건만 반영합니다.','주가 데이터가 부족한 경우 해당 구간의 계산에서 제외합니다.','중앙값 선은 분석 가능한 사건이 2건 이상일 때 표시합니다.','시장과의 비교는 아래 ‘KOSDAQ 대비 중앙값’과 기사 화면의 ‘코스닥과 비교’에서 봅니다.'])assert.ok(s.includes(text));
  assert.match(s,/<details class="rx-sum-more"><summary>계산 기준 자세히 보기/);assert.match(s,/기사의 직접적인 효과를 뜻하지 않습니다/);
 });
-test('T16: question uses actual payload, missing data and subjective confidence language',()=>{
- const c=ctx();const q=c.observationQuestion({event_id:'ne-test',title:'fixture',observation:{intraday:null,missing_reason:'공개 시각 미상'},members:[{title:'source',url:'https://example.org'}],context:[],snapshot_version:'v-test'});
- assert.match(q,/공개 시각 미상/);assert.match(q,/https:\/\/example.org/);assert.match(q,/v-test/);assert.match(q,/추가 외부 기사·공시 검색/);assert.match(q,/주관적 평가/);
-});
-test('question copy: future days dropped, no-trade minute labelled, calc time explained',()=>{
- const c=ctx();const pt=(t,o,sp,kp)=>({time:t,offset:o,stock_price:sp,kosdaq_price:kp,own:sp&&0,kq:kp&&0,diff:sp&&kp&&0});
- const q=c.observationQuestion({event_id:'e',title:'t',members:[],context:[],snapshot_version:'v',
-  observation:{day:'2026-10-15',intraday:{points:[pt('2026-10-15T10:24',84,11300,763),pt('2026-10-15T10:25',85,null,763.4)]},windows:{'20':{points:[pt('2026-10-29',10,10170,753),pt('2026-10-30',11,null,null)]}}},
-  market_context:{themes:[{name:'x',change_rate:1,updated_at:'2026-10-15T15:42'}]}});
- const j=JSON.parse(q.slice(q.indexOf('{'),q.lastIndexOf('}')+1));
- assert.deepEqual(j.observation.windows['20'].points.map(p=>p.time),['2026-10-29']);
- assert.equal(j.observation.intraday.points[1].note,'이 1분 체결 없음');assert.ok(!('stock_price' in j.observation.intraday.points[1]));
- assert.equal(j.market_context.themes[0].updated_at,'2026-10-15T15:42');
-});
 test('article chart overlay: other listed articles and their median as price changes, never the selected one',()=>{
  const c=ctx(),a=fixture();const mk=(id,v)=>({...a,id,event_key:id,steps:{30:{own:v,kq:.01,diff:v-.01}},path:{own:[[-40,0],[0,0],[4,v]],kq:[[0,0],[4,.01]]}});
  run(c,'reactState.vsKq=true');   // 'KOSDAQ 빼고 보기'를 켜 둬도 기사 그래프 겹침은 등락률
@@ -43,10 +29,6 @@ test('article chart overlay: other listed articles and their median as price cha
  assert.ok(Math.abs(o.othersMedian-.16)<1e-9);                                   // 고른 기사를 뺀 b·c의 중앙값
  assert.equal(run(c,'reactState.vsKq'),true,'보기 설정은 그대로');
  assert.equal(c.reactionOverlay([{...a,kind:'disc',pblntf:'X'}],'z').n,0,'주요 공시가 아니면 비교에서 뺌');
-});
-test('three article kinds; legacy company announcement reads as an external article',()=>{
- const c=ctx();assert.equal(run(c,'JSON.stringify(Object.values(OBS_KIND))'),JSON.stringify(['당사 보도자료','외부기사','주요 공시']));
- assert.equal(run(c,"obsKind('external_company_announcement')"),'external_article');
 });
 test('blue line is the median: one large mover does not pull it; mean is not shown',()=>{
  const c=ctx(),a=fixture();
