@@ -1330,9 +1330,8 @@
       box.querySelectorAll(".record-chart-entry").forEach((el) => el.classList.remove("record-chart-entry"));
     };
     const st = {};
-    const MORE_KEY = "rec-more", moreOn = () => { try { return localStorage.getItem(MORE_KEY) === "1"; } catch (_) { return false; } };      // 아래 숫자·테마는 접어 두고, 펼치면 다음에도 펼친 채로
     function shell() {
-      box.innerHTML = `<div class="bento${moreOn() ? " more" : ""}" id="rec-bento"><section class="panel rec-card">
+      box.innerHTML = `<div class="bento" id="rec-bento"><section class="panel rec-card">
           <div class="rec-top"><div class="rec-tabs" role="tablist">${[["1d", "1일"], ...REC_RANGES, ["custom", "기간 지정"]].map(([v, t]) => `<button type="button" data-range="${v}" aria-pressed="false">${t}</button>`).join("")}</div>
             <div class="rec-bar"><span id="rec-kq"></span>
               <span class="dt-sub" role="group" aria-label="표에 볼 것"><button type="button" data-flow="0">시세</button><button type="button" data-flow="1">수급</button></span>
@@ -1344,7 +1343,7 @@
             <div class="rec-legend">${markKey}</div></div>
           </div>
         </section><section id="rec-days" aria-label="날짜별 등락"><h3>날짜별 등락</h3><ol></ol></section>
-        <section id="rec-day"></section><section class="tml" id="rec-news" aria-label="그날 소식"></section><button type="button" class="rec-more" data-more aria-expanded="${moreOn()}">시가·수급·수익률·테마</button><aside class="rec-side" id="rec-side"></aside><div class="tcard b-seg">${segHtml()}</div></div>`;
+        <section id="rec-day"></section><section class="tml" id="rec-news" aria-label="그날 소식"></section><aside class="rec-side" id="rec-side"></aside><div class="tcard b-seg">${segHtml()}</div></div>`;
       const news = $("#rec-news", box);
       news.onmouseover = (ev) => { if (!NARROW.matches) pointNews(ev.target.closest("[data-news]"), true); };
       news.onmouseout = (ev) => { if (!NARROW.matches) pointNews(ev.target.closest("[data-news]"), false); };
@@ -1681,13 +1680,6 @@
     box.onclick = async (ev) => {
       const jp = ev.target.closest("[data-jump]");
       if (jp) { try { jp.showPicker(); } catch (_) {} return; }      // 날짜는 달력에서만 고름
-      const more = ev.target.closest("[data-more]");
-      if (more) {
-        const on = $("#rec-bento").classList.toggle("more");
-        more.setAttribute("aria-expanded", String(on));
-        try { localStorage.setItem(MORE_KEY, on ? "1" : "0"); } catch (_) {}
-        return;
-      }
       if (ev.target.closest("[data-today]")) { pick(latest); return; }
       const mode = ev.target.closest("[data-mode]"), flow = ev.target.closest("[data-flow]"), sort = ev.target.closest("[data-tsort]");
       if (mode) {
