@@ -1577,7 +1577,9 @@ button.seg-chip:hover { text-decoration: underline; text-underline-offset: 4px; 
 .tint { display: grid; place-items: center; border-radius: 4px; color: var(--ink); font-variant-numeric: tabular-nums; background: color-mix(in srgb, var(--tc, var(--line)) var(--ta, 40%), var(--surface)); }
 .tint[class*="up"] { --tc: var(--up); }
 .tint[class*="dn"] { --tc: var(--down); }
-.up1, .dn1 { --ta: 0%; } .up2, .dn2 { --ta: 16%; } .up3, .dn3 { --ta: 26%; } .up4, .dn4 { --ta: 38%; }
+/* 오르면 빨강, 내리면 파랑. 크게 움직일수록 배경이 진함 (글자가 읽히는 만큼만) */
+.up1, .dn1 { --ta: 5%; } .up2, .dn2 { --ta: 10%; } .up3, .dn3 { --ta: 15%; } .up4, .dn4 { --ta: 20%; }
+.tint:is([class*="up"], [class*="dn"]):not(.up0) { color: color-mix(in srgb, var(--tc) 75%, var(--ink)); }
 .tint.up0 { --tc: var(--line); }
 
 /* 날짜별 등락: 가로 띠 (넓은 화면은 왼쪽 목록) */
@@ -1625,11 +1627,7 @@ button.seg-chip:hover { text-decoration: underline; text-underline-offset: 4px; 
 #rec-table td.b { font-weight: 700; }
 #rec-table td.q { color: var(--ink-2); }
 #rec-table td .tint { display: inline-grid; width: 76px; height: 30px; }
-/* 오르면 빨강, 내리면 파랑 글자. 배경은 글자가 읽히게 옅게 */
-#rec-table .tint:is([class*="up"], [class*="dn"]):not(.up0) { color: color-mix(in srgb, var(--tc) 75%, var(--ink)); }
 #rec-table .on .up-t { color: color-mix(in srgb, var(--up) 85%, var(--ink)); }
-#rec-table :is(.up2, .dn2) { --ta: 8%; } #rec-table :is(.up3, .dn3) { --ta: 14%; } #rec-table :is(.up4, .dn4) { --ta: 20%; }
-#rec-table :is(.up1, .dn1) { background: none; }      /* 고른 줄에서 하얗게 뜨지 않게 */
 #rec-table tbody tr { cursor: pointer; }
 #rec-table tbody tr:hover > *, #rec-table .on > * { background: var(--canvas); }
 #rec-table .on > th { box-shadow: inset 3px 0 var(--ink); }

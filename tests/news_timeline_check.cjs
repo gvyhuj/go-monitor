@@ -99,6 +99,9 @@ async function main() {
         assert.ok(box.kq <= box.card + 1 && box.more <= box.card + 1 && box.gap < 6, `폰 ${w}: ${JSON.stringify(box)}`);
       }
       await page.setViewportSize({ width, height });
+      // 날짜별 등락: 조금 움직인 날도 오르면 빨강, 내리면 파랑 (글자와 배경 모두)
+      const plain = await page.locator("#rec-days .tint").evaluateAll((xs) => xs.filter((x) => /^[+−](?!0\.00%)/.test(x.textContent)).filter((x) => { const c = getComputedStyle(x); return [c.color, c.backgroundColor].some((k) => { const [r, , b] = k.match(/[\d.]+/g).map(Number); return (x.textContent[0] === "+") !== (r > b); }); }).map((x) => x.textContent));
+      assert.deepEqual(plain, [], "색이 없는 날");
       // 차트 ↔ 표: 같은 자리에서 바꾸고, 줄을 누르면 그날 소식. 좁은 화면은 시세·수급으로 나눔
       const wide = width >= 1240, table = page.locator("#rec-table"), trs = table.locator("tbody tr"), heads = () => table.locator("thead th").evaluateAll((xs) => xs.map((x) => x.textContent.replace(/[▾↕]/g, "")));
       await page.locator('[data-mode="table"]').click();
