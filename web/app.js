@@ -993,7 +993,7 @@
     const inRange = () => spanRows(daily, daysState);
     const dl = `<button type="button" class="btn" id="days-csv">엑셀로 내려받기</button>
         <button type="button" class="btn" id="events-csv" title="감지 기준(급등·급락 ±10%, 대형 ±15%, 관찰 ±5~10%)에 걸린 하루·장중 기록 전체">급등·급락 기록 받기</button>`;
-    box.innerHTML = `<div class="controls days-controls">
+    box.innerHTML = `<a class="days-back" href="#/">‹ 주가 기록</a><div class="controls days-controls">
         <div class="rec-tabs" role="tablist">${[...REC_RANGES, ["custom", "기간 지정"]].map(([v, t]) => `<button type="button" data-drange="${v}" aria-pressed="${daysState.range === v}">${t}</button>`).join("")}</div>
         ${periodHtml(daily, daysState, "data-dperiod")}
         <span class="muted">등락 고르기</span><div class="seg" role="group" aria-label="등락 고르기">${[["", "끄기"], ["up", "오른 날"], ["down", "내린 날"]].map(([v, t]) => `<button type="button" data-dir="${v}" aria-pressed="${daysState.dir === v}">${t}</button>`).join("")}</div>
@@ -1238,12 +1238,12 @@
       if (!wide) rows = rows.slice(0, Math.max(calState.n, rows.findIndex((x) => x.date === calState.sel) + 1));      // 고른 날은 늘 보이게
       const th = (k, t) => { const on = calState.sort === k;
         return `<th scope="col" ${on ? `aria-sort="${k === "change" ? "other" : "descending"}"` : ""}>${["date", "change", "volume"].includes(k) ? `<button type="button" data-tsort="${k}" title="${{ date: "최근 날부터", change: "크게 움직인 날부터", volume: "거래량이 많은 날부터" }[k]}">${t}<i aria-hidden="true">${on ? "▾" : "↕"}</i></button>` : t}</th>`; };
-      const html = !all ? `<p class="muted day-nochart">${calState.big && wide ? "조건에 맞는 날이 없습니다." : "고른 기간에 거래일이 없습니다."}</p>`
+      const html = `<a class="dt-all" href="#/days">자세히 보기·엑셀</a>` + (!all ? `<p class="muted day-nochart">${calState.big && wide ? "조건에 맞는 날이 없습니다." : "고른 기간에 거래일이 없습니다."}</p>`
         : `<table><caption>${wide || calState.flow ? "외국인·기관·개인은 순매수(주)" : ""}</caption><thead><tr>${th("date", "날짜")}${marks ? '<th scope="col" aria-label="소식"></th>' : ""}${cols.map((k) => th(k, COLS[k][0])).join("")}</tr></thead>
           <tbody>${rows.map((x) => { const on = x.date === calState.sel; return `<tr data-pick="${x.date}"${on ? ' class="on"' : ""}><th scope="row"><button type="button" ${on ? 'aria-current="date"' : ""}>${dayName(x.date)}</button></th>${marks ? `<td>${marksOf(x.date, "dt-k")}</td>` : ""}${cols.map((k) => `<td class="${COLS[k][2] || ""}">${COLS[k][1](x)}</td>`).join("")}</tr>`; }).join("")}</tbody></table>
-          ${rows.length < all ? `<button type="button" class="dt-more" data-tmore>더 보기 <small>${all}일 중 ${rows.length}일</small></button>` : ""}`;
+          ${rows.length < all ? `<button type="button" class="dt-more" data-tmore>더 보기 <small>${all}일 중 ${rows.length}일</small></button>` : ""}`);
       if (el._html === html) return;
-      const f = el.contains(document.activeElement) && document.activeElement, key = f && (f.dataset.tsort ? `[data-tsort="${f.dataset.tsort}"]` : f.closest("[data-pick]") ? `[data-pick="${f.closest("[data-pick]").dataset.pick}"] button` : "[data-tmore]");
+      const f = el.contains(document.activeElement) && document.activeElement, key = f && (f.dataset.tsort ? `[data-tsort="${f.dataset.tsort}"]` : f.closest("[data-pick]") ? `[data-pick="${f.closest("[data-pick]").dataset.pick}"] button` : f.matches("a") ? ".dt-all" : "[data-tmore]");
       el._html = html; el.innerHTML = html;
       if (key) $(key, el)?.focus({ preventScroll: true });
     }
@@ -1699,6 +1699,7 @@
       }
       if (flow) { calState.flow = flow.dataset.flow === "1"; drawMode(); drawTable(); return; }
       if (sort) { calState.sort = sort.dataset.tsort; calState.n = 8; drawTable(); return; }
+      if (ev.target.closest(".dt-all")) { Object.assign(daysState, { range: rangeOf(), from: calState.from, to: calState.to }); return; }      // 보던 기간 그대로
       if (ev.target.closest("[data-tmore]")) { calState.n += 20; drawTable(); return; }
       const step = ev.target.closest("[data-step]");
       if (step) { const i = daily.findIndex((x) => x.date === calState.sel) + +step.dataset.step; if (daily[i]) pick(daily[i].date); return; }
@@ -1721,8 +1722,9 @@
       }
       const pk = ev.target.closest("[data-pick]");
       if (pk) {
+        const inTable = pk.closest("#rec-table");      // 고르면 표를 새로 그려 누른 줄이 화면에서 빠지므로 먼저 봄
         pick(pk.dataset.pick);
-        if (pk.closest("#rec-table") && innerWidth <= 980) $("#rec-news").scrollIntoView({ behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" });      // 좁은 화면은 소식이 표 아래에 있음
+        if (inTable && innerWidth <= 980) $("#rec-news").scrollIntoView({ behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" });      // 좁은 화면은 소식이 표 아래에 있음
         return;
       }
       const e = ev.target.closest("[data-id]");
@@ -3962,7 +3964,7 @@ async function observationExtras(host, eid) {
     if (page !== lastRoutePage) { lastRoutePage = page; enter(main, "mv-page"); }      // 화면이 바뀔 때만 부드럽게 (같은 화면 갱신은 그대로)
     if (page !== "pr") artState.day = null;
     document.querySelectorAll(".tabs a").forEach((a) => {
-      const on = a.dataset.route === (["dash", "calendar", "events"].includes(page) ? "dash" : ["pivot", "react"].includes(page) ? "pr" : page);
+      const on = a.dataset.route === (["dash", "calendar", "events", "days"].includes(page) ? "dash" : ["pivot", "react"].includes(page) ? "pr" : page);
       if (on) a.setAttribute("aria-current", "page"); else a.removeAttribute("aria-current");
     });
     const dashView = { dash: "recent", calendar: "recent", events: "recent", days: "days" }[page];

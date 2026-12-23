@@ -91,7 +91,7 @@ async function main() {
       assert.equal(await table.locator('[aria-current="date"]').innerText(), "10/22 목");
       await trs.first().locator("td").nth(1).click();
       await page.locator('#rec-news [data-news="2901"]').waitFor();
-      await page.waitForFunction(() => { const r = document.querySelector("#rec-news h3, #rec-news .tml-h").getBoundingClientRect(); return r.top >= 0 && r.top < innerHeight; });
+      await page.waitForFunction(() => { const r = document.querySelector("#rec-news h3, #rec-news .tml-h").getBoundingClientRect(); return r.top >= 0 && r.top < innerHeight * 2 / 3; });
       const nums = (k) => trs.locator(`td:nth-child(${k})`).evaluateAll((xs) => xs.map((x) => Math.abs(parseFloat(x.textContent.replace(/[,+−%]/g, "")) || 0)));
       for (const [key, col] of [["change", 4], ["volume", wide ? 9 : 5]]) {
         await table.locator(`[data-tsort="${key}"]`).click();
@@ -112,6 +112,16 @@ async function main() {
       assert.equal(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth), 0);
       await page.locator('[data-mode="chart"]').click();
       assert.equal(await page.locator('[data-range][aria-pressed="true"]').getAttribute("data-range"), "1d", "표를 보고 오면 보던 기간 그대로");
+      await page.locator('[data-mode="table"]').click();
+      // 자세한 표: 메뉴 대신 표의 링크로, 보던 기간 그대로 갔다가 표로 돌아옴
+      await page.locator('[data-range="3m"]').click();
+      await table.locator(".dt-all").click();
+      await page.locator(".days-table").waitFor();
+      assert.equal(await page.locator('[data-drange][aria-pressed="true"]').getAttribute("data-drange"), "3m");
+      assert.equal(await page.locator('.tabs [data-route="dash"]').getAttribute("aria-current"), "page");
+      await page.locator(".days-back").click();
+      await table.locator("tbody tr").first().waitFor();
+      await page.locator('[data-mode="chart"]').click(); await page.locator('[data-range="1d"]').click();
       await page.locator("[data-jump]").evaluate((el) => { el.value = "2026-10-22"; el.dispatchEvent(new Event("change", { bubbles: true })); });
       // 줄 ↔ 차트 점
       await page.locator('#rec-chart .nw-mk[data-ids~="2001"]').waitFor();
@@ -119,15 +129,14 @@ async function main() {
       await page.locator('#rec-chart .nw-mk.hot[data-ids~="2001"]').waitFor();
       // 폰: 메뉴 네 칸이 아래에, 검색은 눌러야 나옴
       const tabs = page.locator(".tabs :is(a, button):visible");
-      assert.deepEqual(await tabs.allInnerTexts(), width > 720 ? ["주가 기록", "일별 표", "뉴스"] : ["주가 기록", "일별 표", "뉴스", "검색"]);
+      assert.deepEqual(await tabs.allInnerTexts(), width > 720 ? ["주가 기록", "뉴스"] : ["주가 기록", "뉴스", "검색"]);
       if (width <= 720) {
         assert.ok((await tabs.first().boundingBox()).y > height - 80);
         assert.equal(await page.locator("#gsearch-q").isVisible(), false);
-        await tabs.nth(3).click();
+        await tabs.nth(2).click();
         assert.equal(await page.locator("#gsearch-q").evaluate((el) => el === document.activeElement), true);
         await tabs.nth(1).click();
-        await page.locator(".days-table").waitFor();
-        assert.equal(await tabs.nth(1).getAttribute("aria-current"), "page");
+        await page.locator("#art-list button[data-id]").first().waitFor();
         assert.equal(await page.locator("#gsearch-q").isVisible(), false);
         await tabs.nth(0).click();
         await page.locator('#rec-news [data-news]').first().waitFor();

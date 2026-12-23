@@ -1648,6 +1648,9 @@ button.seg-chip:hover { text-decoration: underline; text-underline-offset: 4px; 
 #rec-table tbody tr:hover > *, #rec-table .on > * { background: var(--canvas); }
 #rec-table .on > th { box-shadow: inset 3px 0 var(--ink); }
 .dt-k { display: inline-flex; gap: 3px; }
+.dt-all, .days-back { display: inline-flex; align-items: center; font-size: 14px; font-weight: 600; color: var(--link); text-decoration: none; }
+.dt-all:hover, .days-back:hover { text-decoration: underline; text-underline-offset: 3px; }
+.days-back { min-height: 44px; }
 .dt-more { width: 100%; height: 44px; border: 0; background: none; font: inherit; font-size: 14px; font-weight: 600; color: var(--link); cursor: pointer; }
 .bento:not(.more) > :is(.rec-side, .b-seg) { display: none !important; }
 .rec-more { padding: 12px 0; border: 0; border-top: 1px solid var(--line); background: none; text-align: left; font-size: 14px; font-weight: 600; color: var(--ink-2); cursor: pointer; }
@@ -1778,6 +1781,8 @@ button.seg-chip:hover { text-decoration: underline; text-underline-offset: 4px; 
 }
 @media (min-width: 1240px) {
   .dt-sub { display: none; }
+  #rec-table { position: relative; }
+  .dt-all { position: absolute; top: -2px; left: 8px; font-size: 13px; }
   .tbl > :not(.tml), .tbl > .rec-card > * { grid-column: 1 / 3; }
   .bento.tbl > .tml { align-self: start; position: sticky; top: 0; height: 100vh; overflow-y: auto; }      /* 긴 표 아래쪽을 눌러도 그날 소식이 보이게 */
   #rec-table thead th { position: sticky; top: 0; z-index: 1; background: var(--surface); box-shadow: 0 1px 0 var(--line-2); }
@@ -1786,6 +1791,8 @@ button.seg-chip:hover { text-decoration: underline; text-underline-offset: 4px; 
 @media (max-width: 1239px) {
   .rec-bar { flex-basis: 100%; }
   .dt-big { display: none; }
+  #rec-table { display: flex; flex-direction: column; }
+  .dt-all { order: 1; justify-content: center; min-height: 44px; }
   #rec-kq .chart-tools { margin: 0; }
   .tbl.flow .rec-legend, #rec-table caption:empty { display: none; }
 }
@@ -1830,7 +1837,7 @@ button.seg-chip:hover { text-decoration: underline; text-underline-offset: 4px; 
   .gsearch { display: none; }
   .find .gsearch { display: block; position: absolute; top: 52px; left: 0; right: 0; z-index: 40; margin: 0; padding: 8px 16px; background: var(--surface); }
   .find .gsearch input { height: 44px; font-size: 16px; }
-  .tabs { position: fixed; inset: auto 0 0; z-index: 45; display: grid; grid-template-columns: repeat(4, 1fr); padding-bottom: env(safe-area-inset-bottom); background: var(--surface); border-top: 1px solid var(--line); }
+  .tabs { position: fixed; inset: auto 0 0; z-index: 45; display: grid; grid-template-columns: repeat(3, 1fr); padding-bottom: env(safe-area-inset-bottom); background: var(--surface); border-top: 1px solid var(--line); }
   .tabs :is(a, button) { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; height: 60px; padding: 0; border: 0; background: none; font-size: 12px; font-weight: 600; color: var(--muted); }
   .tabs svg { display: block; width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
   .tabs a[aria-current="page"] { color: var(--link); }
