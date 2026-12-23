@@ -14,13 +14,13 @@
   --lens: #5FA8E8;
 
   /* 본문 */
-  --canvas: #EEF1F5;
-  --surface: #FFFFFF;
+  --canvas: #E5E9EF;
+  --surface: #F3F5F8;      /* 순백은 눈이 부셔서 연한 회색 */
   --ink: #142033;
   --ink-2: #3D4A60;
   --muted: #5B677C;
-  --line: #DFE4EB;
-  --line-2: #C3CCD8;
+  --line: #D5DBE4;
+  --line-2: #B9C3D0;
 
   /* 국내 시세 관행: 상승 빨강, 하락 파랑 */
   --up: #CF2739;
@@ -1880,8 +1880,6 @@ button.seg-chip:hover { text-decoration: underline; text-underline-offset: 4px; 
   .days-controls .rec-tabs { width: 100%; }
   .days-controls .seg button { min-height: 44px; padding: 0 11px; }
   .days-controls .mv-th input { width: 60px; height: 44px; font-size: 16px; }
-  .days-dl { display: flex; gap: 8px; margin: 14px 0; }
-  .days-dl .btn { flex: 1; justify-content: center; height: 44px; padding: 0 6px; font-size: 13px; }
   .ps-cards { gap: 8px; }
   .ps-card { padding: 12px; }
   .ps-card .ps-hint { display: none; }
