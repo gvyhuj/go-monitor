@@ -3209,7 +3209,7 @@
     // 공시: 같은 내용이라 이 공시 시각부터 잰 기사들
     if (isDisc) {
       const ls = a.links || [];
-      html += `<details class="obs-fold" data-fold="links"><summary><span>같은 내용의 보도자료·기사</span><small>${ls.length}건</small></summary><div class="obs-fold-body"><section class="outlet-list">
+      html += `<details class="obs-fold" data-fold="links"${matchMedia("(min-width: 1240px)").matches ? " open" : ""}><summary><span>같은 내용의 보도자료·기사</span><small>${ls.length}건</small></summary><div class="obs-fold-body"><section class="outlet-list">
         ${ls.length ? `<ul>${ls.map((r) => `<li><span class="muted">${dayLabel(r.ts)} ${hhmm(r.ts)} · ${esc(r.office || "-")}</span> <a href="#/pr/${esc(r.id)}">${esc(r.title)}</a>${r.kind === "pr" ? ' <span class="ktag k-pr">자사 보도자료</span>' : ""}</li>`).join("")}</ul>`
           : `<p class="note">이 공시 뒤 36시간 안에 같은 내용(계약·실적·IR·증자·전환사채)으로 나온 기사가 없습니다.</p>`}</section></div></details>`;
     }

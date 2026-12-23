@@ -222,6 +222,14 @@ async function main() {
       // 시각 고치기는 수정 메뉴에서 동작하고, 카드 3개는 줄을 꽉 채움.
       await page.goto(`${base}/#/pr/2003`);
       await page.locator("#pr-detail .pr-title").filter({ hasText: "반도체 장비용 렌즈 수주" }).waitFor();
+      if (width > 700) for (const [w, h] of [[1280, 720], [1440, 780], [1920, 950]]) {   // 넓은 화면: 목록 | 기사 | 관련 기사 세 칸, 서로 겹치지 않게
+        await page.setViewportSize({ width: w, height: h });
+        const c = await page.evaluate(() => { const r = (q) => document.querySelector(q).getBoundingClientRect();
+          return { side: document.documentElement.scrollWidth - innerWidth, gap1: r("#pr-detail").left - r(".art-list").right, gap2: r(".obs-folds").left - r(".pr-title").right,
+            low: r(".obs-folds").bottom - innerHeight, head: r(".news-controls").top - r("#pr-score").bottom, seg: r(".page-head .seg").left - r("#pr-score").right }; });
+        assert.ok(c.side <= 0 && c.gap1 > 0 && c.gap2 > 0 && c.low <= 0 && c.head >= 0 && c.seg > 0, `${w}×${h}: ${JSON.stringify(c)}`);
+      }
+      await page.setViewportSize({ width, height });
       assert.equal(await page.locator("#pr-detail .pr-meta").count(), 0);
       assert.match(await page.locator("#pr-detail .intraday-box .vb-head").innerText(), /13:10 공개부터/, "머리 글과 그래프 기준 시각이 같음");
       assert.equal(await page.locator(".art-more-menu [data-time-open]").textContent(), "시각 고치기");
@@ -543,11 +551,13 @@ async function main() {
       await page.locator("#pr-detail .rx-chart.mv-reveal").waitFor();
       assert.equal(await page.locator("#pr-detail").evaluate((el) => getComputedStyle(el).position), "static", "오른쪽 상세도 페이지와 함께 스크롤");
       // 오른쪽 상세 위에서 휠을 돌리면 바로 페이지가 내려감.
+      await page.setViewportSize({ width: 1280, height: 560 });      // 넓은 화면은 한눈에 다 들어와, 스크롤이 생기는 낮은 창에서 확인
       await page.locator("#pr-detail .rx-chart").hover();
       const scrollBefore = await page.evaluate(() => window.scrollY);
       await page.mouse.wheel(0, 400);
       await page.waitForFunction((before) => window.scrollY > before, scrollBefore);
       assert.equal(await page.locator("#pr-detail").evaluate((el) => el.scrollTop), 0);
+      await page.setViewportSize({ width: 1280, height: 900 });
       assert.notEqual(await page.locator("#pr-detail").evaluate((el) => getComputedStyle(el).overscrollBehaviorY), "contain");
       // 주가 기록: 최초 진입과 기간 선택에만 효과. 날짜 이동·자동 갱신은 반복하지 않고 숫자 효과 유지.
       await page.evaluate(() => {
