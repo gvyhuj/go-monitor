@@ -82,6 +82,37 @@ async function main() {
         assert.ok(box.kq <= box.card + 1 && box.more <= box.card + 1 && box.gap < 6, `폰 ${w}: ${JSON.stringify(box)}`);
       }
       await page.setViewportSize({ width, height });
+      // 차트 ↔ 표: 같은 자리에서 바꾸고, 줄을 누르면 그날 소식. 좁은 화면은 시세·수급으로 나눔
+      const wide = width >= 1240, table = page.locator("#rec-table"), trs = table.locator("tbody tr"), heads = () => table.locator("thead th").evaluateAll((xs) => xs.map((x) => x.textContent.replace(/[▾↕]/g, "")));
+      await page.locator('[data-mode="table"]').click();
+      assert.deepEqual([await page.locator("#rec-chart").isVisible(), await page.locator("#rec-days").isVisible(), await page.locator('[data-range="1d"]').isVisible()], [false, false, false]);
+      assert.equal(await page.locator('[data-range][aria-pressed="true"]').getAttribute("data-range"), "1m");
+      assert.deepEqual(await heads(), wide ? ["날짜", "", "종가", "등락", "KOSDAQ", "시가", "고가", "저가", "거래량", "외국인", "기관", "개인"] : ["날짜", "", "종가", "등락", "거래량"]);
+      assert.equal(await table.locator('[aria-current="date"]').innerText(), "10/22 목");
+      await trs.first().locator("td").nth(1).click();
+      await page.locator('#rec-news [data-news="2901"]').waitFor();
+      await page.waitForFunction(() => { const r = document.querySelector("#rec-news h3, #rec-news .tml-h").getBoundingClientRect(); return r.top >= 0 && r.top < innerHeight; });
+      const nums = (k) => trs.locator(`td:nth-child(${k})`).evaluateAll((xs) => xs.map((x) => Math.abs(parseFloat(x.textContent.replace(/[,+−%]/g, "")) || 0)));
+      for (const [key, col] of [["change", 4], ["volume", wide ? 9 : 5]]) {
+        await table.locator(`[data-tsort="${key}"]`).click();
+        const v = await nums(col);
+        assert.deepEqual(v, [...v].sort((a, b) => b - a), key);
+      }
+      assert.equal(await page.evaluate(() => document.activeElement.dataset.tsort), "volume", "정렬한 뒤에도 초점이 남음");
+      await table.locator('[data-tsort="date"]').click();
+      if (wide) {
+        await page.locator("[data-big]").check();
+        assert.ok((await nums(4)).every((v) => v >= 2));
+        await page.locator("[data-big]").uncheck();
+      } else {
+        await page.locator('[data-flow="1"]').click();
+        assert.deepEqual(await heads(), ["날짜", "등락", "외국인", "기관", "개인"]);
+        await page.locator('[data-flow="0"]').click();
+      }
+      assert.equal(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth), 0);
+      await page.locator('[data-mode="chart"]').click();
+      assert.equal(await page.locator('[data-range][aria-pressed="true"]').getAttribute("data-range"), "1d", "표를 보고 오면 보던 기간 그대로");
+      await page.locator("[data-jump]").evaluate((el) => { el.value = "2026-10-22"; el.dispatchEvent(new Event("change", { bubbles: true })); });
       // 줄 ↔ 차트 점
       await page.locator('#rec-chart .nw-mk[data-ids~="2001"]').waitFor();
       if (width > 720) await rows.nth(0).hover(); else await rows.nth(0).locator("time").click();
