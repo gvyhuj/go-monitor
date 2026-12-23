@@ -44,19 +44,21 @@ async function main() {
       s.price = 11700; await s.run(40);
       await has(page, ".rc-info", /11,700원 \+14\.71%/);
       await has(page, ".rec-day-head", "+14.71%");
-      await page.locator('[data-mode="table"]').click();
-      await has(page, "#rec-table tbody tr", /11,700[\s\S]*99,000/);
-      await page.locator(".rh-more").click();      // 하루 분석 창: 지금이 오늘 최고면 장중 최고도 같은 값
+      await has(page, ".rh-s", /장중 최고 11,700원/);      // 머리와 주요 숫자가 같은 값
+      await has(page, ".rs-kv", /고가\s*11,700/);
+      await page.locator(".rh-p").click();      // 하루 분석 창: 지금이 오늘 최고면 장중 최고도 같은 값
       await page.locator("#drawer-body .facts").waitFor();
       const [now, , high] = await page.locator("#drawer-body .facts dd").allInnerTexts();
       assert.equal(high.split(" · ")[0].trim(), now.trim());
     },
     async "끊겨도 소식 유지"() {
       const s = await open(live, "2026-10-29T09:31:20+09:00"), { page } = s;
-      await has(page, "#rec-news h3", "소식 2건");
+      const count = async () => (await page.locator("#q-news b").allInnerTexts()).map(Number).reduce((a, b) => a + b, 0);
+      await page.locator('#q-news-list [data-open="2901"]').waitFor();
+      const was = await count();
       await page.route("**/d/**", (r) => r.abort());
       await s.run(130);
-      assert.match(await page.locator("#rec-news h3").innerText(), /소식 2건/);
+      assert.ok(was > 0); assert.equal(await count(), was);
     },
     async "장이 열리면 오늘로"() {
       const s = await open(before, "2026-10-29T08:50:00+09:00"), { page } = s;
@@ -67,8 +69,8 @@ async function main() {
     },
     async "360px 단추"() {
       const { page } = await open(live, "2026-10-29T09:31:20+09:00", { width: 360, height: 740 });
-      await page.locator("#rec-kq .kq-switch").waitFor();
-      const [bar, box] = await page.evaluate(() => [".dt-mode", ".rec-top"].map((q) => document.querySelector(q).getBoundingClientRect().right));
+      await page.locator(".kq-switch").waitFor();
+      const [bar, box] = await page.evaluate(() => [".kq-switch", ".rec-card"].map((q) => document.querySelector(q).getBoundingClientRect().right));
       assert.ok(bar <= box + 0.5, `단추 ${bar} > 칸 ${box}`);
     },
   };

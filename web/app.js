@@ -316,7 +316,6 @@
     if (p === "/api/daily") return kv("daily");
     if (p === "/api/coarse") return kv("coarse").catch(() => ({ days: {} }));
     if (p === "/api/reactions") return kv("reactions");
-    if (p === "/api/hours") return kv("hours");
     m = p.match(/^\/api\/disclosures\/(.+)$/);
     if (m) {
       const all = await kv("disclosure_details");
@@ -338,7 +337,14 @@
     throw new Error("이 사이트에서는 쓸 수 없는 기능입니다.");
   }
 
+  const TODAY_CARDS = ["q-price-card", "q-news-card", "q-events-card", "q-kosdaq-card", "q-volume-card"];
+  function restoreHero() {
+    const strip = $("#hero .today-strip");
+    if (!strip) return;
+    TODAY_CARDS.forEach((id) => { const el = document.getElementById(id); if (el && el.parentElement !== strip) strip.appendChild(el); });
+  }
   function cleanupPage() {
+    restoreHero();
     if (PAST_DAY) { PAST_DAY = null; renderQuote(); }
     charts.forEach((c) => { try { c.remove(); } catch (_) {} });
     charts = [];
@@ -493,7 +499,7 @@
       const order = { pr: 0, disc: 1, ext: 2 }, perBar = {};
       [...groups.values()].sort((p, q) => order[p.k] - order[q.k]).forEach((g) => {
         const n = document.createElement("button"), t = toTime(g.b.t);
-        n.type = "button"; n.className = `nw-mk ${g.k}${g.items.some((a) => a.cur) ? " cur" : ""}${g.items.every((a) => a.sub) ? " sub" : ""}`; n.dataset.ids = g.items.map((a) => a.id).join(" ");   // cur: 지금 열어 둔 기사·공시
+        n.type = "button"; n.className = `nw-mk ${g.k}${g.items.some((a) => a.cur) ? " cur" : ""}`;   // cur: 지금 열어 둔 기사·공시
         n.innerHTML = `<svg viewBox="0 0 16 16" aria-hidden="true">${SHAPE[g.k]}</svg>`;
         n.title = g.items.map((a) => `${hhmm(a.ts)} ${NAME[g.k]} · ${a.title}`).join(String.fromCharCode(10));
         n.setAttribute("aria-label", `${NAME[g.k]} ${g.items.length}건 뉴스 탭에서 열기`);
@@ -752,10 +758,7 @@
     const stuck = ((STATUS && STATUS.collect && STATUS.collect.sources) || []).some((r) => r.stale);
     const fresh = RELAY.at && Date.now() - new Date(`${RELAY.at}:00+09:00`).getTime() < 180000;
     const afterFresh = RELAY.afterAt && RELAY.after && Date.now() - new Date(`${RELAY.afterAt}:00+09:00`).getTime() < 180000;
-    const t = (x) => (x.slice(0, 10) === kstParts().day ? "" : `${+x.slice(5, 7)}/${+x.slice(8, 10)} `) + x.slice(11, 16);
-    const quoteAt = STATUS && STATUS.quote && STATUS.quote.traded_at, news = ((STATUS && STATUS.collect && STATUS.collect.sources) || []).find((r) => r.name === "이 종목 기사");
-    const newsAt = (news && news.last_ok) || (STATUS && STATUS.published_at);
-    const label = (afterFresh ? `애프터마켓 ${RELAY.afterAt.slice(11, 16)}` : fresh ? `실시간 ${RELAY.at.slice(11, 16)}` : quoteAt ? `주가 ${t(quoteAt)}` : engineBase) + (newsAt ? ` · 소식 ${quoteAt && quoteAt.slice(0, 10) === newsAt.slice(0, 10) ? newsAt.slice(11, 16) : t(newsAt)} 확인` : "");
+    const label = afterFresh ? `애프터마켓 ${RELAY.afterAt.slice(11, 16)}` : fresh ? `실시간 ${RELAY.at.slice(11, 16)}` : engineBase;
     setEngine(stuck ? "stale" : "ok", stuck ? `${label} · 수집 확인 필요` : label);
   }
   function setEngine(state, label) {
@@ -909,36 +912,87 @@
     $("#foot").innerHTML = "";      // 맨 아래 출처 문구·로그아웃 버튼은 뺌 (헷갈림)
   }
 
-  // ---------------------------------------------------------------- 공개 1시간 뒤 변화
-  // 주가 기록의 소식 시간표·뉴스 목록·기사 상세가 같은 값(core/observatory.add_hour)을 씀. 종목과 KOSDAQ은 서로 빼지 않고 나란히
-  const UNTIL = { close: "마감까지", open: "10시까지", late: "다음 장 10시까지" };
-  // 소식 표시 세 가지: 차트·날짜 목록·소식 줄이 같은 모양과 이름을 씀
-  const MARKS = [["pr", "자사 보도자료"], ["disc", "주요 공시"], ["ext", "외부 기사"]];
-  const MARK_NAME = Object.fromEntries(MARKS), markKey = MARKS.map(([k, t]) => `<span><i class="mk ${k}"></i>${t}</span>`).join("");
-  function hourWait(h, x) {      // 아직 값이 없을 때: 언제 나오는지
-    if (x.untimed) return "시각 미상";
-    if (!h || !h.start && Date.now() - Date.parse(x.ts) > 10 * 864e5) return "자료 없음";      // 오래된 소식: 그때 주가 기록이 없음
-    if (!h.start) return "다음 장 10시 뒤";
-    const due = h.until === "close" ? Date.parse(`${h.start.slice(0, 10)}T15:30:00+09:00`) : Date.parse(`${h.start}+09:00`) + 36e5;
-    const left = Math.ceil((due - Date.now()) / 60000);
-    return left > 0 ? h.until === "open" || h.until === "late" ? "10시에 나옴" : `${left}분 뒤 나옴` : left > -20 ? "곧 나옴" : "자료 없음";
-  }
-  function hourHtml(h, x) {
-    if (!h || h.own == null) return `<span class="wt">${hourWait(h, x)}</span>`;
-    return `<b class="${sgnCls(h.own)}">${pct(h.own)}</b>${h.until ? `<small>${UNTIL[h.until]}</small>` : ""}<small>KOSDAQ ${h.kq == null ? "자료 없음" : pct(h.kq)}</small>`;
+  // ---------------------------------------------------------------- 오늘 한눈에 (위 카드 줄)
+  // 소식 칸: 최근 거래일의 자사 보도자료(건수·실린 매체 수)·주요 공시·외부 기사. 차트 점과 같은 기준
+  function fillToday(daily, arts, discs, events, onNews, day = null) {
+    if (!daily.length) return;
+    const last = daily[daily.length - 1].date;
+    const latest = day && daily.some((x) => x.date === day) ? day : last;     // 고른 날 (없으면 최근 거래일)
+    const today = new Date(Date.now() + 9 * 3600e3).toISOString().slice(0, 10);
+    const when = latest === today ? "오늘" : `${+latest.slice(5, 7)}/${+latest.slice(8, 10)}`;
+    const on = (ts) => !!ts && ts.slice(0, 10) === latest;
+    PAST_DAY = latest === last ? null : latest;
+    const i = daily.findIndex((x) => x.date === latest), px = daily[i], pv = i > 0 ? daily[i - 1] : null;
+    const live = STATUS && STATUS.quote && STATUS.quote.price != null && String(STATUS.quote.traded_at || "").slice(0, 10) === latest;
+    if (PAST_DAY || !live) {            // 지난 날(또는 실시간 시세가 없을 때): 그날 종가·등락, KOSDAQ 등락, 거래량
+      const base = px.base || (pv && pv.close), chg = base ? px.close - base : null;     // 네이버 기준가 대비
+      $("#q-price").textContent = won(px.close);
+      $("#q-change").innerHTML = `${chg == null ? "" : `<span class="chg ${chg > 0 ? "up" : chg < 0 ? "down" : ""}">${chg > 0 ? "▲" : chg < 0 ? "▼" : ""} ${won(Math.abs(chg))} (${pct(px.change)})</span>`}<span class="asof">${when} 종가</span>`;
+      $("#q-kosdaq").innerHTML = px.kosdaq_close == null && px.kosdaq == null ? "-"       // 지수와 등락률을 함께 (지금 시세 칸과 같은 모양)
+        : `${px.kosdaq_close == null ? "" : px.kosdaq_close.toFixed(2)}<small class="${sgnCls(px.kosdaq)}">${px.kosdaq == null ? "" : pct(px.kosdaq)}</small>`;
+      $("#q-kosdaq-sub").textContent = "";
+      $("#q-volume").innerHTML = `${int(px.volume)}<small>주</small>`;
+    } else renderQuote();
+    const ar = arts.filter((a) => !a.hidden && a.category !== "단순 언급" && on(a.ts));
+    const isPr = (a) => a.kind === "pr" || a.kind === "company";
+    // 같은 내용 묶음도 매체별 기사 하나하나로 (그날 실린 것만, 같은 주소는 한 번). 건수 = 기사 수
+    const each = (list) => list.flatMap((a) => articleEntries(a).filter((r) => r.lead || on(r.ts)).map((r) => ({ ...r, untimed: r.lead ? a.untimed : r.untimed })))
+      .sort((x, y) => (x.untimed ? 1 : 0) - (y.untimed ? 1 : 0) || String(x.ts).localeCompare(String(y.ts)));
+    const pr = each(ar.filter(isPr)), extL = each(ar.filter((a) => !isPr(a))), ext = extL.length;
+    const dc = discs.filter((x) => on(x.ts) && MAIN_DISC.has(x.pblntf || "")).length;
+    $("#q-news-label").textContent = `${when} 소식`;
+    $("#q-news").innerHTML = `<span class="t-go" data-go="pr" title="뉴스 탭에서 이날 보도자료 보기"><i class="mk pr"></i>보도자료 <b>${pr.length}</b></span>`
+      + `<span class="t-go" data-go="disc" title="뉴스 탭에서 이날 공시 보기"><i class="mk disc"></i>공시 <b>${dc}</b></span><span class="t-go" data-go="ext" title="뉴스 탭에서 이날 외부 기사 보기"><i class="mk ext"></i>외부기사 <b>${ext}</b></span>`;
+    const dcList = discs.filter((x) => on(x.ts) && MAIN_DISC.has(x.pblntf || ""));
+    // 보도자료·공시·외부 기사를 섞어 최신부터 (시각을 모르는 것은 맨 뒤)
+    const lines = [...pr.map((a) => ({ k: "pr", a })), ...dcList.map((a) => ({ k: "disc", a })), ...extL.map((a) => ({ k: "ext", a }))]
+      .sort((x, y) => (x.a.untimed ? 1 : 0) - (y.a.untimed ? 1 : 0) || String(y.a.ts).localeCompare(String(x.a.ts)));
+    const MAXL = 4;
+    // 줄이 넘치면 종류(보도자료·공시·외부 기사)마다 첫 줄은 남기고 나머지를 앞에서부터 채움 (매체가 많아도 공시가 밀려나지 않게)
+    const firsts = new Set(["pr", "disc", "ext"].map((k) => lines.findIndex((x) => x.k === k)).filter((i) => i >= 0));
+    const shown = lines.length <= MAXL ? lines
+      : lines.filter((x, i) => firsts.has(i) || i < MAXL - [...firsts].filter((j) => j >= i).length);
+    const hiddenL = lines.filter((x) => !shown.includes(x));
+    $("#q-news-list").innerHTML = shown.map(({ k, a }) => `<span class="tn-item" data-open="${esc(a.id)}"${a.url ? ` data-url="${esc(a.url)}"` : ""} title="${esc(a.title)}"><i class="mk ${k}"></i><span class="muted">${a.untimed ? "--:--" : hhmm(a.ts)}</span>${k !== "disc" && a.office ? `<span class="tn-o">${esc(a.office)}</span>` : ""}<span class="tn-t">${esc(a.title)}</span></span>`).join("")
+      + (hiddenL.length ? `<span class="tn-more" data-go="${hiddenL[0].k}">외 ${hiddenL.length}건 →</span>` : "");
+    $("#q-news-sub").textContent = "";      // 매체별로 한 줄씩 보이므로 '몇 개 매체에 실림' 안내는 따로 두지 않음
+    const card = $("#q-news-card");
+    // 소식 건수가 바뀌면 숫자가 살짝 커졌다 돌아옴
+    const sig = $("#q-news").textContent; if (card && card.dataset.sig && card.dataset.sig !== sig) $("#q-news").querySelectorAll("b").forEach((b) => enter(b, "mv-pop")); if (card) card.dataset.sig = sig;
+    if (card) card.onclick = (ev) => {
+      const open = ev.target.closest("[data-open]");
+      if (open && open.dataset.url) { window.open(open.dataset.url, "_blank", "noopener"); return; }     // 기사·공시 원문으로 바로
+      if (open) { artState.day = latest; location.hash = `#/pr/${open.dataset.open}`; return; }
+      const go = ev.target.closest("[data-go]");
+      if (go) { artState.cat = go.dataset.go; artState.day = latest; location.hash = "#/pr"; return; }
+      return onNews ? onNews(latest) : (calState.sel = latest, location.hash = "#/");
+    };
+    // 급등·급락: 그날 알림 대상(관찰·직접 요청 제외) 중 가장 크게 움직인 것
+    const ev = (events || []).filter((e) => on(e.start_ts) && e.tier !== "관찰" && e.tier !== "요청");
+    $("#q-events-label").textContent = `${when} 급등·급락`;
+    if (!ev.length) $("#q-events").textContent = "없음";
+    else {
+      const top = ev.reduce((m, e) => (Math.abs(e.peak_return_5m || 0) > Math.abs(m.peak_return_5m || 0) ? e : m), ev[0]);
+      $("#q-events").innerHTML = `<span class="${sgnCls(top.peak_return_5m)}">${top.direction === "up" ? "급등" : "급락"} ${pct(top.peak_return_5m, 1)}</span>${ev.length > 1 ? `<small>외 ${ev.length - 1}건</small>` : ""}`;
+    }
   }
 
   // ---------------------------------------------------------------- dashboard
   // 최근 거래일(최대 15일)을 하루 한 장씩 세로로 쌓음. 카드가 화면 가까이 오면 그날 자료를 불러옴.
   // 이상변동이 없던 날은 한 줄로 접어 두고, 누르면 차트를 펼침. 오늘 카드만 30초마다 새로 그림.
+  // 주가 기록: [차트] [일별 표] (차트 = 기간 탭 + 히트맵 + 고른 날, 급등·급락 기록 내려받기는 일별 표에)
+  const VIEWS = [["recent", "차트", "#/"], ["days", "일별 표", "#/days"]];
   async function pageDashboard(view = "recent") {
-    main.innerHTML = `<div class="wrap"><div id="view"></div></div>`;
+    $("#hero").hidden = false;
+    main.innerHTML = `<div class="wrap"><div class="view-bar"><div class="seg" role="tablist" aria-label="보기">${VIEWS.map(([v, t, h]) =>
+      `<a href="${h}" role="tab" aria-pressed="${v === view}">${t}</a>`).join("")}</div></div><div id="view"></div></div>`;
     if (view === "days") return viewDays();
     return viewCalendar();
   }
 
   // 일별 표: 모든 거래일을 한 줄씩 (시세·수급·그날 기사·공시 수). 급등·급락 표와 따로
   async function viewDays() {
+    restoreHero();
     const box = $("#view");
     box.innerHTML = `<p class="loading">불러오는 중…</p>`;
     let daily, arts, discs;
@@ -952,8 +1006,10 @@
     if (!daily.length) { box.innerHTML = `<div class="empty"><strong>아직 일별 시세가 없습니다.</strong></div>`; return; }
     const baseDays = daily;
     daily = await withLiveDay(baseDays);      // 장중 오늘 줄도 (차트 화면과 같게)
+    $("#hero").hidden = true;      // 위 다섯 칸 카드 줄 대신 아래 '고른 기간' 카드
     let dayEvents = [];      // 급등·급락 기록 (기간 카드의 '급등락 N')
-    api("/api/events").then((d) => { dayEvents = d.events || []; if ($("#days-body")) draw(); }).catch(() => {});
+    api("/api/events").then((d) => { dayEvents = d.events || []; fillToday(daily, arts, discs, dayEvents); if ($("#days-body")) draw(); })
+      .catch(() => fillToday(daily, arts, discs, []));
     const count = (list, dayOf) => { const m = {}; list.forEach((x) => { const d = dayOf(x); if (d) m[d] = (m[d] || 0) + 1; }); return m; };
     const shown = (a) => !a.hidden && a.category !== "단순 언급" && a.ts;
     // 보도자료·외부 기사는 묶음 수가 아니라 기사 수 (같은 내용 묶음 속 매체별 기사도 각자 나온 날에 1건씩, 오늘 소식 칸과 같게)
@@ -965,7 +1021,7 @@
     const net = (v) => (v == null ? "-" : `<span class="${sgnCls(v)}">${v > 0 ? "+" : ""}${Math.round(v).toLocaleString("ko-KR")}</span>`);
     const hit = (ch) => !daysState.dir || (ch != null && (daysState.dir === "up" ? ch > 0 && ch >= daysState.th / 100 : ch < 0 && ch <= -daysState.th / 100));
     const inRange = () => spanRows(daily, daysState);
-    box.innerHTML = `<a class="days-back" href="#/">‹ 주가 기록</a><div class="controls days-controls">
+    box.innerHTML = `<div class="controls days-controls">
         <div class="rec-tabs" role="tablist">${[...REC_RANGES, ["custom", "기간 지정"]].map(([v, t]) => `<button type="button" data-drange="${v}" aria-pressed="${daysState.range === v}">${t}</button>`).join("")}</div>
         ${periodHtml(daily, daysState, "data-dperiod")}
         <span class="muted">등락 고르기</span><div class="seg" role="group" aria-label="등락 고르기">${[["", "끄기"], ["up", "오른 날"], ["down", "내린 날"]].map(([v, t]) => `<button type="button" data-dir="${v}" aria-pressed="${daysState.dir === v}">${t}</button>`).join("")}</div>
@@ -1041,7 +1097,7 @@
     draw();
     box.onclick = (ev) => {
       const a = ev.target.closest("a[data-day]");
-      if (a) { calState.sel = a.dataset.day; calState.table = false; return; }
+      if (a) { calState.sel = a.dataset.day; return; }
       const rb = ev.target.closest("[data-drange]");
       if (rb) {
         const prev = inRange(); daysState.range = rb.dataset.drange;
@@ -1094,9 +1150,7 @@
 
   // 주가 기록 (로빈후드·토스 종목 화면 참고): 기간 탭이 있는 큰 차트가 주인공, 선 위에 그날 소식 점,
   // 아래 고른 날 요약 + 그날 1분 차트(구간 골라 원인 묻기). 날마다 등락은 [일별 표]
-  const NARROW = matchMedia("(max-width: 720px)");      // 폰 화면 (app.css와 같은 기준)
-  const WIDE = matchMedia("(min-width: 1240px)");       // 표가 모든 열을 담는 너비 (app.css와 같은 기준)
-  const calState = { range: "1d", sel: null, from: "", to: "", table: false, sort: "date", big: false, flow: false, n: 8 };   // table 이하: 차트 자리의 일별 표
+  const calState = { range: "1d", sel: null, from: "", to: "" };
   const daysState = { range: "all", dir: "", th: 5, from: "", to: "" };   // 일별 표: 기간, 등락 고르기
   const MAIN_DISC = new Set(["A", "B", "C", "I", "K"]);       // 정기(실적)·주요사항·발행·거래소 공시·거래소 조치
   const REC_RANGES = [["1w", "1주", 5], ["1m", "1달", 22], ["3m", "3달", 66], ["1y", "1년", 250], ["all", "전체", 1e9]];
@@ -1146,16 +1200,14 @@
   async function viewCalendar() {
     const box = $("#view");
     box.innerHTML = `<p class="loading">불러오는 중…</p>`;
-    let daily, arts, discs, hours, events = [];
+    renderRules();
+    let daily, arts, discs;
     const getNews = () => Promise.all([      // 못 받으면 보던 것을 그대로
       api("/api/articles").then((d) => d.items || []).catch(() => arts || []),
       api("/api/disclosures").then((d) => d.items || []).catch(() => discs || []),
-      api("/api/hours").catch(() => hours || {}),
     ]);
     try {
-      [daily, [arts, discs, hours]] = await Promise.all([
-        api("/api/daily").then(keepDaily), getNews(),
-      ]);
+      [daily, [arts, discs]] = await Promise.all([api("/api/daily").then(keepDaily), getNews()]);
     } catch (e) { box.innerHTML = `<div class="empty"><strong>시세 자료를 불러오지 못했습니다.</strong>${esc(e.message)} 다음 자동 수집 뒤에 다시 열어 보세요.</div>`; return; }
     if (!$("#view")) return;
     if (!daily.length) { box.innerHTML = `<div class="empty"><strong>아직 일별 시세가 없습니다.</strong></div>`; return; }
@@ -1170,95 +1222,16 @@
     sortNews();
     const latest = daily[daily.length - 1].date;
     if (!calState.sel || !price[calState.sel]) calState.sel = latest;
-    const fillDay = () => { PAST_DAY = calState.sel === latest ? null : calState.sel; drawNews(); drawHeadSide(); };
+    const onNews = (ds) => { pick(ds); const el = $("#rec-day"); if (el) el.scrollIntoView({ behavior: "smooth", block: "start" }); };
+    let events = [];
+    const fillDay = () => { fillToday(daily, arts, discs, events, onNews, calState.sel); const g = $("#rec-bento"); if (g) $(".b-seg", g).innerHTML = segHtml(); drawHeadSide(); };
     api("/api/events").then((d) => { events = d.events || []; if ($("#view")) fillDay(); }).catch(() => {});
     const isPr = (a) => a.kind === "pr" || a.kind === "company";
     const news = (ds) => {
       const ar = artDay[ds] || [];
       return { pr: ar.filter(isPr).length, ext: ar.filter((a) => !isPr(a)).length, disc: (discDay[ds] || []).length };
     };
-    const rangeOf = () => (calState.table && calState.range === "1d" ? "1m" : calState.range);      // 표에는 1일이 없어 한 달로
-    const inRange = () => spanRows(daily, { ...calState, range: rangeOf() });
-    // 소식 시간표: 고른 날 소식을 공개 시각 순으로 (차트의 점과 같은 기준, 시각을 모르는 것은 맨 뒤). 장중 급등·급락 구간도 같은 줄에 끼움
-    const minOf = (ts) => +ts.slice(11, 13) * 60 + +ts.slice(14, 16);
-    // 날짜 목록: 모양은 그날 소식, 칸 색은 하루 변화 (2% 단위로 진하게)
-    const tint = (v) => (v == null ? "" : `${v < 0 ? "dn" : "up"}${v ? Math.min(4, Math.floor(Math.abs(v) * 50) + 1) : 0}`);
-    const chgOf = (x) => { const lv = x.date === latest ? liveFor(latest) : null; return lv ? lv.chg : x.change; };
-    const cell = (x) => { const v = chgOf(x); return `<b class="tint ${tint(v)}">${v == null ? "-" : pct(v)}</b>`; };
-    const dayName = (ds) => `${mdOf(ds)} <small>${"일월화수목금토"[new Date(ds).getUTCDay()]}</small>`;
-    // KOSDAQ도 가격과 같은 실시간 시세(중계 15초·정기 갱신)에서. 그날 시세가 없으면 일봉 값
-    const kosdaqOf = (x) => { const k = x.date === latest && liveFor(latest) && STATUS.kosdaq; return k && k.change_pct != null && k.traded_at?.slice(0, 10) === x.date ? k.change_pct / 100 : x.kosdaq; };
-    // 차트 자리의 일별 표. 줄을 누르면 그날 소식. 좁은 화면은 시세·수급으로 나누고 여덟 줄부터
-    function drawTable() {
-      const el = $("#rec-table"), wide = WIDE.matches, sgn = (v, t) => (v == null ? "-" : `<span class="${sgnCls(v)}">${t}</span>`), net = (v) => sgn(v, `${v > 0 ? "+" : v < 0 ? "−" : ""}${int(Math.abs(v))}`);
-      const live = liveFor(latest), day = (x) => (x.date === latest && live ? { ...x, close: live.price } : x);
-      const COLS = { close: ["종가", (x) => won(x.close), "b"], change: ["등락", cell], kosdaq: ["KOSDAQ", (x) => { const v = kosdaqOf(x); return sgn(v, pct(v)); }, "q"],
-        open: ["시가", (x) => won(x.open), "q"], high: ["고가", (x) => won(x.high), "q"], low: ["저가", (x) => won(x.low), "q"], volume: ["거래량", (x) => int(x.volume)],
-        foreign: ["외국인", (x) => net(x.foreign)], organ: ["기관", (x) => net(x.organ)], individual: ["개인", (x) => net(x.individual)] };
-      const cols = wide ? Object.keys(COLS) : calState.flow ? ["change", "foreign", "organ", "individual"] : ["close", "change", "volume"];
-      const cls = (k) => `${COLS[k][2] || ""}${wide && (k === "open" || k === "volume") ? " g" : ""}`;      // 넓은 표의 묶음 첫 칸: 시가·고가·저가 | 거래량·외국인·기관·개인
-      let rows = inRange().map(day).reverse();
-      if (wide && calState.big) rows = rows.filter((x) => Math.abs(chgOf(x)) >= 0.02);
-      if (calState.sort !== "date") { const by = calState.sort === "change" ? (x) => Math.abs(chgOf(x)) : (x) => x.volume; rows.sort((a, b) => by(b) - by(a)); }      // 등락은 오르내림과 상관없이 크게 움직인 날부터
-      const all = rows.length;
-      if (!wide) rows = rows.slice(0, Math.max(calState.n, rows.findIndex((x) => x.date === calState.sel) + 1));      // 고른 날은 늘 보이게
-      const th = (k, t) => { const on = calState.sort === k;
-        return `<th scope="col"${COLS[k] ? ` class="${cls(k)}"` : ""} ${on ? `aria-sort="${k === "change" ? "other" : "descending"}"` : ""}>${["date", "change", "volume"].includes(k) ? `<button type="button" data-tsort="${k}" title="${{ date: "최근 날부터", change: "크게 움직인 날부터", volume: "거래량이 많은 날부터" }[k]}">${t}<i aria-hidden="true">${on ? "▾" : "↕"}</i></button>` : t}</th>`; };
-      const html = `<a class="dt-all" href="#/days">자세히 보기</a>` + (!all ? `<p class="muted day-nochart">${calState.big && wide ? "조건에 맞는 날이 없습니다." : "고른 기간에 거래일이 없습니다."}</p>`
-        : `<table><caption>${wide || calState.flow ? "외국인·기관·개인은 순매수(주)" : ""}</caption><thead><tr>${th("date", "날짜")}${cols.map((k) => th(k, COLS[k][0])).join("")}</tr></thead>
-          <tbody>${rows.map((x) => { const on = x.date === calState.sel; return `<tr data-pick="${x.date}"${on ? ' class="on"' : ""}><th scope="row"><button type="button" ${on ? 'aria-current="date"' : ""}>${dayName(x.date)}</button></th>${cols.map((k) => `<td class="${cls(k)}">${COLS[k][1](x)}</td>`).join("")}</tr>`; }).join("")}</tbody></table>
-          ${rows.length < all ? `<button type="button" class="dt-more" data-tmore>더 보기 <small>${all}일 중 ${rows.length}일</small></button>` : ""}`);
-      if (el._html === html) return;
-      const f = el.contains(document.activeElement) && document.activeElement, key = f && (f.dataset.tsort ? `[data-tsort="${f.dataset.tsort}"]` : f.closest("[data-pick]") ? `[data-pick="${f.closest("[data-pick]").dataset.pick}"] button` : f.matches("a") ? ".dt-all" : "[data-tmore]");
-      el._html = html; el.innerHTML = html;
-      if (key) $(key, el)?.focus({ preventScroll: true });
-    }
-    // 차트 ↔ 표: 단추 줄과 보이는 칸을 맞춤
-    function drawMode() {
-      const t = calState.table;
-      $("#rec-bento").classList.toggle("tbl", t);
-      $("#rec-bento").classList.toggle("flow", calState.flow);
-      box.querySelectorAll("[data-mode]").forEach((b) => b.setAttribute("aria-pressed", String((b.dataset.mode === "table") === t)));
-      box.querySelectorAll("[data-flow]").forEach((b) => b.setAttribute("aria-pressed", String((b.dataset.flow === "1") === calState.flow)));
-      box.querySelectorAll("[data-range]").forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.range === rangeOf())));
-    }
-    // 소식 없는 날: 가까운 거래일의 소식 세 건으로 바로 가기
-    function nearNews(ds) {
-      const at = daily.findIndex((x) => x.date === ds);
-      const near = daily.map((x, i) => [Math.abs(i - at), x]).filter(([, x]) => (artDay[x.date] || discDay[x.date])).sort((p, q) => p[0] - q[0]).slice(0, 3).map((p) => p[1]).sort((p, q) => (p.date < q.date ? 1 : -1));
-      return near.length ? `<p>가까운 날 소식, 색 칸은 그날 하루 변화</p><ol class="near">${near.map((x) => {
-        const ar = artDay[x.date] || [], pr = ar.find(isPr), dc = (discDay[x.date] || [])[0], y = pr || dc || ar[0], k = pr ? "pr" : dc ? "disc" : "ext";
-        return `<li><button type="button" data-pick="${x.date}"><time>${mdOf(x.date)}</time><i class="mk ${k}" role="img" aria-label="${MARK_NAME[k]}"></i><span class="tt">${esc(y.title)}</span>${cell(x)}</button></li>`;
-      }).join("")}</ol>` : "";
-    }
-    function drawNews() {
-      const ds = calState.sel, el = $("#rec-news"), k = kstParts(), now = k.day === ds ? Math.floor(k.hm / 100) * 60 + k.hm % 100 : 1e9;
-      const rows = [...(artDay[ds] || []).map((a) => ({ ...a, k: isPr(a) ? "pr" : "ext", more: articleEntries(a).length - 1 })), ...(discDay[ds] || []).map((x) => ({ ...x, k: "disc", more: 0 }))];
-      const li = rows.map((x) => {
-        const h = hours[x.id], ago = x.untimed ? 99 : now - minOf(x.ts), fresh = ago >= 0 && ago < 10;
-        return [x.untimed ? -1 : minOf(x.ts), `<li data-news="${esc(x.id)}"${fresh ? ' class="new"' : ""}><time>${x.untimed ? "--:--" : hhmm(x.ts)}</time><i class="mk ${x.k}"></i>
-          <div>${x.url ? `<a class="tt" href="${esc(x.url)}" target="_blank" rel="noopener" title="원문 열기">${esc(x.title)}</a>` : `<span class="tt">${esc(x.title)}</span>`}
-          <small>${x.k === "disc" ? "주요 공시" : `${x.k === "pr" ? "보도자료" : MARK_NAME[x.k]} · ${esc(x.office || "")}`}${x.more ? ` 외 ${x.more}건` : ""}${fresh ? ` · <b>${ago ? `${ago}분 전` : "방금"}</b>` : ""}</small></div>
-          <a class="tr" href="#/pr/${esc(x.id)}" title="${h && h.price ? `공개 때 ${won(h.price)}원 · ` : ""}공개 뒤 주가 자세히">${h && h.own != null && !h.until ? `<small class="hr">1시간 뒤</small> ` : ""}${hourHtml(h, x)}</a></li>`];
-      });
-      events.filter((e) => !isDaily(e) && e.start_ts.slice(0, 10) === ds).forEach((e) => {
-        const c = sgnCls(e.peak_return_5m);
-        li.push([minOf(e.start_ts), `<li class="mv"><time>${hhmm(e.start_ts)}</time><i class="tml-ev ${c}">${e.direction === "up" ? "▲" : "▼"}</i>
-          <button type="button" class="tt" data-ev="${e.id}">${kindOf(e)} 구간 ~${hhmm(e.peak_ts || e.last_ts)}</button><b class="${c}">${pct(e.peak_return_5m)}</b></li>`]);
-      });
-      const html = `<div class="tml-h"><h3>${mdOf(ds)} 소식 ${rows.length ? `${rows.length}건` : "없음"}</h3></div>
-        ${li.length ? `<ol>${li.sort((p, q) => q[0] - p[0]).map((x) => x[1]).join("")}</ol>` : ""}${rows.length ? "" : nearNews(ds)}`;
-      if (el._html !== html) { el._html = html; el.innerHTML = html; }
-    }
-    // 줄에 마우스를 올리면(폰은 누르면) 차트의 그 소식 점을 크게
-    function pointNews(li, on) {
-      if (!li) return;
-      li.classList.toggle("on", on);
-      $("#rec-chart").classList.toggle("show-sub", on);      // 같은 내용을 실은 다른 매체(작은 점)는 그 줄을 짚을 때만
-      const m = $(`#rec-chart .nw-mk[data-ids~="${li.dataset.news}"]`);
-      if (m) { m.classList.toggle("hot", on); m.dispatchEvent(new MouseEvent(on ? "mouseenter" : "mouseleave")); }
-      return m;
-    }
+    const inRange = () => spanRows(daily, calState);
 
     let chart = null, loadSeq = 0, coarseAll = null, daySig = "";
     const quoteSig = () => JSON.stringify([STATUS && STATUS.quote, STATUS && STATUS.kosdaq]);
@@ -1278,28 +1251,29 @@
     const st = {};
     function shell() {
       box.innerHTML = `<div class="bento" id="rec-bento"><section class="panel rec-card">
-          <div class="rec-top"><div class="rec-tabs" role="tablist">${[["1d", "1일"], ...REC_RANGES, ["custom", "기간 지정"]].map(([v, t]) => `<button type="button" data-range="${v}" aria-pressed="false">${t}</button>`).join("")}</div>
-            <div class="rec-bar"><span id="rec-kq"></span>
-              <span class="dt-sub" role="group" aria-label="표에 볼 것"><button type="button" data-flow="0">시세</button><button type="button" data-flow="1">수급</button></span>
-              <label class="dt-big"><input type="checkbox" data-big ${calState.big ? "checked" : ""}>2% 이상 움직인 날만</label>
-              <span class="dt-mode" role="group" aria-label="보는 방법"><button type="button" data-mode="chart"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 17l6-6 4 4 8-9"/></svg>차트</button><button type="button" data-mode="table"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="5" width="16" height="14" rx="1"/><path d="M4 10h16M10 10v9"/></svg>일별 표</button></span></div></div>
+          <div class="rec-tabs" role="tablist">${[["1d", "1일"], ...REC_RANGES, ["custom", "기간 지정"]].map(([v, t]) => `<button type="button" data-range="${v}" aria-pressed="${calState.range === v}">${t}</button>`).join("")}</div>
           ${periodHtml(daily, calState, "data-period")}
           <div id="rec-head"></div>
-          <div class="rec-main"><div class="rec-left"><div id="rec-chart"></div><div id="rec-table"></div>
-            <div class="rec-legend">${markKey}</div></div>
-          </div>
-        </section>
-        <section id="rec-day"></section><section class="tml" id="rec-news" aria-label="그날 소식"></section><aside class="rec-side" id="rec-side"></aside><div class="tcard b-seg"></div></div>`;
-      const news = $("#rec-news", box);
-      news.onmouseover = (ev) => { if (!NARROW.matches) pointNews(ev.target.closest("[data-news]"), true); };
-      news.onmouseout = (ev) => { if (!NARROW.matches) pointNews(ev.target.closest("[data-news]"), false); };
-      news.onclick = (ev) => {
-        const e = ev.target.closest("[data-ev]"), li = ev.target.closest("[data-news]");
-        if (e) openEvent(+e.dataset.ev);
-        if (!NARROW.matches || !li || ev.target.closest("a")) return;
-        news.querySelectorAll("li.on").forEach((x) => pointNews(x, false));
-        if (pointNews(li, true)) $("#rec-chart").scrollIntoView({ block: "center", behavior: "smooth" });
-      };
+          <div class="rec-main"><div class="rec-left"><div id="rec-chart"></div>
+            <div class="rec-legend"><span><i class="mk pr"></i>자사 보도자료</span><span><i class="mk disc"></i>주요 공시</span><span><i class="mk ext"></i>외부 기사</span></div></div>
+            <aside class="rec-side" id="rec-side"></aside></div>
+        </section><div class="tcard b-seg">${segHtml()}</div></div>
+        <section id="rec-day"></section>`;
+      // 위 카드 줄의 소식 카드를 격자 안으로 옮김 (값은 계속 같은 카드에서 갱신됨).
+      // 가격 칸은 차트 칸 머리로, KOSDAQ은 머리 오른쪽으로, 거래량 칸은 오른쪽 '주요 숫자'로 옮겨 숨긴 위 줄에 둠 (급등·급락 칸은 머리의 표시로 대신)
+      const grid = $("#rec-bento", box), seg = $(".b-seg", grid);
+      const [, nc] = TODAY_CARDS.map((id) => document.getElementById(id));
+      grid.insertBefore(nc, seg);
+      $("#hero").hidden = true;
+      const side = $("#rec-side", grid);
+      if (window.ResizeObserver) {         // 오른쪽 숫자 칸 높이가 바뀌면 종가 선 차트 높이를 다시 맞춤
+        let t = 0, lastH = 0;
+        new ResizeObserver(() => {
+          const h = Math.round(side.getBoundingClientRect().height);
+          if (h === lastH) return; lastH = h;
+          clearTimeout(t); t = setTimeout(() => { if (!grid.isConnected) return; if (calState.range !== "1d") lineChart(); else fitDayChart(); }, 150);
+        }).observe(side);
+      }
     }
 
     // 그날 애프터마켓 거래(16:00~20:00). 정규장 종가·차트·분석은 별도 유지.
@@ -1324,21 +1298,26 @@
       const ds = calState.sel, px = price[ds];
       if (!px) return "";
       const live = ds === latest ? liveFor(ds) : null;
-      const kq = kosdaqOf(px);
+      // KOSDAQ도 가격과 같은 실시간 시세(중계 15초·정기 갱신)에서. 그날 시세가 없으면 일봉 값
+      const kl = live && STATUS.kosdaq, kq = kl && kl.change_pct != null && kl.traded_at?.slice(0, 10) === ds ? kl.change_pct / 100 : px.kosdaq;
       const close = live ? live.price : px.close, chg = live ? live.chg : px.change;
+      const base = (live && STATUS.quote.regular_close && STATUS.quote.regular_close.base) || px.base || (live && STATUS.quote.change != null ? STATUS.quote.price - STATUS.quote.change : null);
       const after = overtimeFor(ds), shownPrice = close, shownChg = chg;
       const ev = events.filter((e) => isDaily(e) && e.start_ts.slice(0, 10) === ds && e.tier !== "일일").slice(-1)[0] || null;
       const done = !(live && live.open);
       const tag = ds === latest ? `<span class="day-now">${live ? live.pending ? "종가 확인 중" : `${live.at} ${live.open ? "현재" : live.ext ? "시간외 포함" : "정규장 마감"}` : "장 마감"}</span>` : "";
+      const r = (v) => (base && v ? pct(v / base - 1) : "-");
       const ext = live ? live.ext : false;
+      const hi = px.high, lo = px.low;     // 주요 숫자와 같은 정규장 값
       const di = daily.findIndex((x) => x.date === ds), last = daily.length - 1;
       // 날짜 이동: ‹ 날짜(누르면 달력) › 오늘 — 차트 위 버튼 줄 대신 머리 안에 한 줄로
       const nav = `<span class="rh-nav"><button type="button" class="rh-arw" data-step="-1" ${di <= 0 ? "disabled" : ""} aria-label="이전 거래일">‹</button>
         <label class="rh-date" title="눌러서 달력에서 고르면 그날 1일 차트로 갑니다 (장이 안 열린 날이면 그 전 거래일)">${dayLabel(ds)}<i aria-hidden="true">▾</i><input type="date" aria-label="날짜로 가기" data-jump value="${esc(ds)}" min="${esc(daily[0].date)}" max="${esc(latest)}"></label>
         <button type="button" class="rh-arw" data-step="1" ${di >= last ? "disabled" : ""} aria-label="다음 거래일">›</button>
-        <button type="button" class="rh-today" data-today ${di >= last ? "disabled" : ""} title="오늘(휴장일이면 가장 최근 거래일)로">오늘</button></span><span class="rh-more">하루 분석</span>`;
+        <button type="button" class="rh-today" data-today ${di >= last ? "disabled" : ""} title="오늘(휴장일이면 가장 최근 거래일)로">오늘</button></span>`;
       return `<div role="button" tabindex="0" class="rh-box is-click" data-head title="${ev ? "이날 급등·급락 기록 자세히" : done ? "이날 하루 분석" : "지금까지 하루 움직임 분석"}">
-        <span class="rh-l"><span class="rh-d">${nav}${tag}${ev ? `<span class="chip ${ev.direction}">${kindOf(ev)}</span>` : ""}</span></span>
+        <span class="rh-l"><span class="rh-d">${nav}${tag}${ev ? `<span class="chip ${ev.direction}">${kindOf(ev)}</span>` : ""}</span>
+          <span class="rh-s">${base ? `기준가 ${won(base)}원 → ` : ""}${live && live.pending ? "최근 조회가 " : done ? ext ? "시간외 포함 최종가 " : "종가 " : ""}${won(close)}원 · 장중 최고 <span class="${sgnCls(hi && base ? hi - base : 0)}">${hi ? `${won(hi)}원 ` : ""}(${r(hi)})</span> / 최저 <span class="${sgnCls(lo && base ? lo - base : 0)}">${lo ? `${won(lo)}원 ` : ""}(${r(lo)})</span></span></span>
         <span class="rh-r"><span class="rh-nm"><b>${esc(STATUS.name || "")}</b>${esc(STATUS.symbol || "")}</span>
           <span class="rh-p"><span ${shownPrice == null ? "" : `data-count="${shownPrice}" data-key="rh-price"`}>${won(shownPrice)}</span><small>원</small><b class="${sgnCls(shownChg)}" ${shownChg == null ? "" : `data-count="${shownChg}" data-fmt="pct" data-key="rh-chg"`}>${shownChg == null ? "-" : pct(shownChg)}</b></span>${afterHtml(ds, close, after)}</span>
         <span class="rh-kq"><small>KOSDAQ${ext ? " 정규장" : ""}</small><b class="${sgnCls(kq)}" ${kq == null ? "" : `data-count="${kq}" data-fmt="pct" data-key="rh-kq"`}>${kq == null ? "-" : pct(kq)}</b></span>
@@ -1366,7 +1345,6 @@
       const lq = live && q && q.price != null ? q : null;
       const base = px.base || (lq && lq.change != null ? lq.price - lq.change : null);
       const colored = (v) => `<span class="${base && v ? sgnCls(v - base) : ""}">${v ? won(v) : "-"}</span>`;
-      const off = (v) => (base && v ? ` <small>${pct(v / base - 1)}</small>` : "");
       // 시가·고가·저가: 거래소 정규장(09:00~15:30) 1분봉 기준 (네이버 현재가는 장 마감 뒤 넥스트레이드 장외 값으로 바뀌어 섞이지 않게)
       const op = px.open, hi = px.high, lo = px.low;
       const kv = (k, v) => `<dt>${k}</dt><dd>${v}</dd>`;
@@ -1394,7 +1372,7 @@
       return `<h4>${mdOf(ds)} 주요 숫자 ${tip("", ["시가·고가·저가는 거래소 정규장(09:00~15:30) 기준입니다."])}</h4>
         <div class="rs-52"><div class="rs-bar"><i style="left:${(pos * 100).toFixed(1)}%"></i></div>
           <div class="rs-52l"><span>${full ? "52주" : "기록 중"} 최저 <b>${won(lo52)}</b></span><span>최고 <b>${won(hi52)}</b></span></div></div>
-        <dl class="rs-kv">${kv("기준가", base ? won(base) : "-")}${kv("시가", colored(op))}${kv("고가", colored(hi) + off(hi))}${kv("저가", colored(lo) + off(lo))}</dl>
+        <dl class="rs-kv">${kv("기준가", base ? won(base) : "-")}${kv("시가", colored(op))}${kv("고가", colored(hi))}${kv("저가", colored(lo))}</dl>
         <div class="rs-inv">${inv ? `<div><small>개인</small><b>${signed(px.individual)}</b></div><div><small>외국인</small><b>${signed(px.foreign)}</b></div><div><small>기관</small><b>${signed(px.organ)}</b></div>`
           : fe ? `<div><small>개인</small><b class="muted">-</b></div><div><small>외국인 <em class="muted">추정</em> ${tip("", [`${fe.ts ? `${hhmm(fe.ts)} 기준 ` : ""}외국계 창구 추정입니다.`, "개인·기관과 거래소 확정치는 장 마감 뒤에 나옵니다."])}</small><b>${signed(fe.buy - fe.sell)}</b></div><div><small>기관</small><b class="muted">-</b></div>`
           : `<p class="muted">개인·외국인·기관은 장 마감 뒤 집계</p>`}</div>
@@ -1404,11 +1382,9 @@
     }
     function drawHeadSide() {
       displayedQuoteSig = quoteSig();
-      const h = $("#rec-head"), s = $("#rec-side"), g = $(".b-seg", box), seg = segHtml();
-      if (g && g._html !== seg) { g.innerHTML = seg; g._html = seg; }
+      const h = $("#rec-head"), s = $("#rec-side");
       if (h) { h.innerHTML = headHtml(); countUp(h); }      // 날짜를 바꾸면 가격·등락·KOSDAQ 숫자가 이전 값에서 새 값으로
       if (s) s.innerHTML = sideHtml();
-      if (calState.table) drawTable();
       // 가장 최근 거래일이 +10% 이상: 하루에 한 번 축하 종이 조각
       if (calState.sel === latest && price[latest]) { const lv = liveFor(latest); confettiOnce(latest, lv ? lv.chg : price[latest].change); }
     }
@@ -1433,14 +1409,12 @@
     const themeUrl = (k) => naverThemeUrl(THEME_NOS[k]) || null;
     // 기록 전 날: 다른 분류(WICS)로 채우지 않고 '-' + 이유 (칸 이름 옆 '기록 전', 마우스를 올리면 설명)
     const noThemeTip = () => `네이버는 테마 등락률의 지난 기록을 주지 않아${themeFrom() ? ` ${mdOf(themeFrom())}부터` : ""} 직접 기록합니다. 그 전 날은 비어 있습니다.`;
-    // 이 종목과 테마의 등락률을 날짜별로 나란히: 고른 날부터 거슬러 5거래일. 폰 폭에 여섯 칸이 들어가게 소수 한 자리
     function segHtml() {
-      const at = selRow(), names = themeNames(), days = daily.slice(Math.max(0, at - 4), at + 1).reverse(), none = days.some((d) => !Object.keys(d.themes || {}).length);
-      if (!names.length) return '<h3 class="th-h">이 종목과 테마 등락</h3><p class="muted">테마 기록이 아직 없습니다</p>';
-      const td = (v, c = "") => { const t = v == null ? "-" : pct(v, 1); return `<td class="${c} ${/[1-9]/.test(t) ? sgnCls(v) : ""}"${v == null ? "" : ` title="${pct(v)}"`}>${t}</td>`; };
-      return `<h3 class="th-h">이 종목과 테마 등락 <small>네이버 테마 · 최근 ${days.length}거래일${none ? ` · <span title="${esc(noThemeTip())}">기록 전 ⓘ</span>` : ""}</small></h3>
-        <table class="th-t"><thead><tr><th scope="col">날짜</th><th scope="col" class="me">이 종목</th>${names.map((k) => `<th scope="col"><button type="button" data-theme="${esc(k)}" title="${esc(k)} · 누르면 이 테마의 그날 오른·내린 종목">${esc(themeLabel(k).split("/")[0])}</button></th>`).join("")}</tr></thead>
-        <tbody>${days.map((d) => `<tr data-pick="${d.date}"${d.date === calState.sel ? ' class="on"' : ""}><th scope="row">${dayName(d.date)}</th>${td(chgOf(d), "me")}${names.map((k) => td((d.themes || {})[k])).join("")}</tr>`).join("")}</tbody></table>`;
+      const x = daily[selRow()], th = x.themes || {}, names = themeNames(), none = !Object.keys(th).length;
+      return `<span class="tl">${mdOf(x.date)} 테마 등락 <small class="muted">네이버 테마${none && names.length ? ` · <span title="${esc(noThemeTip())}">기록 전 ⓘ</span>` : ""}</small></span>
+          <span class="seg-chips">${names.length ? names.map((k) =>
+            `<button type="button" class="seg-chip" data-theme="${esc(k)}" title="${esc(none ? noThemeTip() : `${k} · 누르면 이 테마의 그날 오른·내린 종목`)}">${esc(themeLabel(k))} <b class="${th[k] == null ? "" : sgnCls(th[k])}">${th[k] == null ? "-" : pct(th[k])}</b></button>`).join("")
+            : `<span class="muted">테마 기록이 아직 없습니다</span>`}</span>`;
     }
     // 테마 칸을 누르면: 그날 등락률, 오른·내린 종목 수, 많이 오른·내린 종목 5개씩, 네이버 테마 화면 링크
     function openTheme(k) {
@@ -1459,10 +1433,9 @@
     }
 
     // 일별 종가 선 (기간 탭), 선 위에 그날 소식 점, 마우스로 훑으면 그날 숫자
-    function lineChart() {
-      const H = 340;
+    function lineChart(H = 280) {
       const el = $("#rec-chart");
-      if (calState.table || calState.range === "1d") return;          // 1일 탭은 위 칸에 그날 1분 차트 (dayChart)
+      if (calState.range === "1d") return;          // 1일 탭은 위 칸에 그날 1분 차트 (dayChart)
       const rows = inRange();
       if (!rows.length) { el.innerHTML = `<p class="muted day-nochart">고른 기간에 거래일이 없습니다.</p>`; return; }
       const W = Math.max(320, Math.round(el.clientWidth || 760)), L = 8, R = 62, T = 16, B = 26;
@@ -1515,6 +1488,12 @@
       };
       const selRowOf = () => rows.find((x) => x.date === calState.sel) || rows[rows.length - 1];
       infoFor(selRowOf(), false);
+      // 오른쪽 숫자 칸이 차트보다 길면 그만큼 차트를 키워 다시 그림 (한 번만, 넓은 화면에서)
+      const left = el.closest(".rec-left"), side = $("#rec-side");
+      if (H === 280 && left && side && side.offsetHeight && getComputedStyle(left.parentElement).gridTemplateColumns.split(" ").length === 2) {
+        const spare = side.getBoundingClientRect().bottom - left.lastElementChild.getBoundingClientRect().bottom;   // 왼쪽 칸은 늘어나 있으므로 마지막 내용 기준
+        if (spare > 8) return lineChart(Math.min(560, H + spare));
+      }
       const svg = $(".rc-svg", el), cross = $(".dl-cross", el), dot = $(".rc-dot", el);
       revealRecordChart(svg);
       const hline = $(".rc-hline", el), halo = $(".rc-halo", el), xchip = $(".rc-xchip", el), ychip = $(".rc-ychip", el);
@@ -1542,11 +1521,20 @@
       svg.addEventListener("click", (ev) => { const h = ev.target.closest(".dl-hit"); if (h) pick(rows[+h.dataset.i].date); });
     }
 
+    // 1일 탭: 그날 급등·급락 줄이 없거나 적어 왼쪽 칸이 오른쪽 '주요 숫자'보다 짧으면, 남는 만큼 1분 차트를 키워 빈칸을 없앰
+    function fitDayChart() {
+      const el = $("#rec-chart"), c = el && $(".rc-day .day-chart", el), left = el && el.closest(".rec-left"), side = $("#rec-side");
+      if (!c || !left || !side) return;
+      c.style.height = "";                                   // 기본 높이(CSS)로 되돌린 뒤 다시 잼
+      if (getComputedStyle(left.parentElement).gridTemplateColumns.split(" ").length !== 2) return;   // 좁은 화면(한 줄)은 그대로
+      const spare = side.getBoundingClientRect().bottom - left.lastElementChild.getBoundingClientRect().bottom;
+      if (spare > 8) c.style.height = `${Math.min(600, c.offsetHeight + spare)}px`;
+    }
+
     // 고른 날 1분 차트 (없으면 야후 5분·60분봉), 구간 골라 원인 묻기
     // silent: 30초마다 새 자료 확인 → 바뀐 게 없으면 그대로, 바뀌었으면 '불러오는 중'·움직임 없이 한 번에 바꿈
     async function dayChart(silent) {
       const seq = ++loadSeq, ds = calState.sel;
-      if (calState.table) return;
       const el = calState.range === "1d" ? $("#rec-chart") : $("#rec-daychart");
       if (!el) return;
       const drop = () => { if (chart) { try { chart.remove(); } catch (_) {} charts = charts.filter((c) => c !== chart); chart = null; } };
@@ -1567,7 +1555,6 @@
       const sig = JSON.stringify([ds, coarseIv, d && d.bars && d.bars.length, d && d.bars && d.bars[d.bars.length - 1], d && d.events && d.events.length, (artDay[ds] || []).length, (discDay[ds] || []).length]);
       if (silent && sig === daySig) return;
       daySig = sig;
-      $("#rec-kq").replaceChildren();
       if (silent) { QUIET = true; drop(); requestAnimationFrame(() => requestAnimationFrame(() => { QUIET = false; })); }
       const i = daily.findIndex((x) => x.date === ds);
       const nav = calState.jumpNote || coarseIv ? `<div class="rc-head">${calState.jumpNote ? `<span class="muted rc-jump-note">${esc(calState.jumpNote)}</span>` : ""}
@@ -1581,7 +1568,7 @@
         events: d.events.filter((e) => !isDaily(e)), prevClose: d.prev_close, interactive: false, onEvent: (id) => openEvent(id),
         // 같은 내용 묶음도 매체별 기사마다 그 기사가 나온 시각에 표시 (그날 나온 것만)
         news: [...(artDay[ds] || []).filter((a) => !a.untimed).flatMap((a) => articleEntries(a).filter((r) => r.lead || (r.ts && !r.untimed && r.ts.slice(0, 10) === ds))
-          .map((r) => ({ ts: r.ts, k: isPr(a) ? "pr" : "ext", title: r.office ? `${r.office} · ${r.title}` : r.title, id: r.id, sub: !r.lead }))),
+          .map((r) => ({ ts: r.ts, k: isPr(a) ? "pr" : "ext", title: r.office ? `${r.office} · ${r.title}` : r.title, id: r.id }))),
           ...(discDay[ds] || []).filter((x) => !x.untimed).map((x) => ({ ts: x.ts, k: "disc", title: x.title, id: x.id }))],
         onNews: (id) => { artState.day = ds; location.hash = `#/pr/${id}`; },
         extendTo: closed || coarseIv ? null : `${d.date}T15:30`, barMinutes: coarseIv || 1,
@@ -1592,7 +1579,7 @@
         const bar = document.createElement("div");
         bar.className = "chart-tools";
         bar.innerHTML = `<button type="button" class="kq-switch" role="switch" aria-checked="${kqOn()}" title="KOSDAQ의 전일 대비 등락률을 이 종목 가격으로 바꿔 점선으로 겹쳐 봄 (전일 종가선에서 같은 높이 = 같은 등락률)"><span class="kq-dash" aria-hidden="true"></span>KOSDAQ 겹쳐 보기<span class="kq-track" aria-hidden="true"><span class="kq-knob"></span></span></button>`;
-        if (WIDE.matches || calState.range !== "1d") $(".day-chart", art).before(bar); else $("#rec-kq").append(bar);      // 좁은 화면은 차트·표 단추와 한 줄
+        $(".day-chart", art).before(bar);
         const sw = $(".kq-switch", bar);
         sw.onclick = () => {
           const on = !kqOn();
@@ -1605,6 +1592,7 @@
       if (!coarseIv) attachRange(art, chart, d, st);
       const dayOpen = $("[data-day-open]", art);
       if (dayOpen) dayOpen.onclick = () => openDay(d, price[ds]);
+      requestAnimationFrame(fitDayChart);
       revealRecordChart($(".day-chart", art));
     }
 
@@ -1614,13 +1602,13 @@
           <b class="num ${sgnCls(px.change)}">${px.change == null ? "-" : pct(px.change)}</b><span class="muted">KOSDAQ ${px.kosdaq == null ? "-" : pct(px.kosdaq)}</span>`;
     }
     function dayPanel() {
-      $("#rec-day").innerHTML = calState.table || calState.range === "1d" ? "" : `<section class="panel rec-daycard">
+      $("#rec-day").innerHTML = calState.range === "1d" ? "" : `<section class="panel rec-daycard">
         <div class="rec-day-head">${dayHead()}</div>
         <div id="rec-daychart" class="rec-daychart"></div>
 </section>`;
     }
 
-    function render() { shell(); drawMode(); fillDay(); lineChart(); dayPanel(); dayChart(); }
+    function render() { shell(); fillDay(); lineChart(); dayPanel(); dayChart(); }
     function pick(ds) {
       if (!price[ds]) return;
       stopChartEntry();
@@ -1632,19 +1620,6 @@
       const jp = ev.target.closest("[data-jump]");
       if (jp) { try { jp.showPicker(); } catch (_) {} return; }      // 날짜는 달력에서만 고름
       if (ev.target.closest("[data-today]")) { pick(latest); return; }
-      const mode = ev.target.closest("[data-mode]"), flow = ev.target.closest("[data-flow]"), sort = ev.target.closest("[data-tsort]");
-      if (mode) {
-        if (calState.table === (mode.dataset.mode === "table")) return;
-        stopChartEntry();
-        calState.table = !calState.table; calState.n = 8;
-        $("#rec-kq").replaceChildren();
-        drawMode(); if (calState.table) drawTable(); lineChart(); dayPanel(); dayChart();
-        return;
-      }
-      if (flow) { calState.flow = flow.dataset.flow === "1"; drawMode(); drawTable(); return; }
-      if (sort) { calState.sort = sort.dataset.tsort; calState.n = 8; drawTable(); return; }
-      if (ev.target.closest(".dt-all")) { Object.assign(daysState, { range: rangeOf(), from: calState.from, to: calState.to }); return; }      // 보던 기간 그대로
-      if (ev.target.closest("[data-tmore]")) { calState.n += 20; drawTable(); return; }
       const step = ev.target.closest("[data-step]");
       if (step) { const i = daily.findIndex((x) => x.date === calState.sel) + +step.dataset.step; if (daily[i]) pick(daily[i].date); return; }
       if (ev.target.closest("[data-head].is-click")) { openHead(); return; }
@@ -1654,28 +1629,23 @@
       if (rb) {
         stopChartEntry();
         const was = calState.range, prev = was === "1d" ? [] : inRange(); calState.range = rb.dataset.range;
-        chartEntryPending = !calState.table && calState.range !== "1d"; calState.n = 8;
-        drawMode();
+        chartEntryPending = calState.range !== "1d";
+        box.querySelectorAll("[data-range]").forEach((b) => b.setAttribute("aria-pressed", String(b === rb)));
         $(".rec-period", box).hidden = calState.range !== "custom";
         if (calState.range === "custom") startPeriod(daily, calState, prev, box, "data-period");
-        if (calState.table) { drawTable(); return; }
         if (calState.range === "1d") { calState.sel = latest; fillDay(); }
         if (calState.range === "1d" || was === "1d") { if (calState.range !== "1d" && chart) { try { chart.remove(); } catch (_) {} chart = null; } lineChart(); dayPanel(); dayChart(); }
         else lineChart();
         return;
       }
       const pk = ev.target.closest("[data-pick]");
-      if (pk) {
-        const inTable = pk.closest("#rec-table");      // 고르면 표를 새로 그려 누른 줄이 화면에서 빠지므로 먼저 봄
-        pick(pk.dataset.pick);
-        if (inTable && innerWidth <= 980) $("#rec-news").scrollIntoView({ behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" });      // 좁은 화면은 소식이 표 아래에 있음
-        return;
-      }
+      if (pk) { pick(pk.dataset.pick); return; }
       const e = ev.target.closest("[data-id]");
       if (e && e.closest(".day-card") && !e.closest(".range-panel")) { openEvent(+e.dataset.id); return; }
+      const del = ev.target.closest("[data-ev-del]");
+      if (del) { deleteRecord(del); return; }
     };
-    box.onkeydown = (ev) => {
-      // 숫자 입력 막기: Enter·스페이스·↓는 달력 열기, Tab·Esc는 그대로
+    box.onkeydown = (ev) => {     // 숫자 입력 막기: Enter·스페이스·↓는 달력 열기, Tab·Esc는 그대로
       if (ev.target.matches("[data-head].is-click") && (ev.key === "Enter" || ev.key === " ")) { ev.preventDefault(); openHead(); return; }
       const j = ev.target.closest("[data-jump]");
       if (!j || ev.key === "Tab" || ev.key === "Escape") return;
@@ -1685,9 +1655,8 @@
     box.onchange = (ev) => {
       const j = ev.target.closest("[data-jump]");
       if (j) { jumpTo(j.value); return; }
-      if (ev.target.matches("[data-big]")) { calState.big = ev.target.checked; drawTable(); return; }
       const p = ev.target.closest("[data-period]");
-      if (p && setPeriod(calState, p, "data-period")) { stopChartEntry(); chartEntryPending = !calState.table; if (calState.table) drawTable(); lineChart(); } };
+      if (p && setPeriod(calState, p, "data-period")) { stopChartEntry(); chartEntryPending = true; lineChart(); } };
     // 날짜로 가기: 장이 열린 날이면 그날, 아니면 그 전 거래일 (기록 첫날보다 앞이면 첫날)
     function jumpTo(v) {
       if (!/^\d{4}-\d{2}-\d{2}$/.test(v || "") || v === calState.sel) return;
@@ -1700,15 +1669,19 @@
     renderQuote();
     if (recResize) window.removeEventListener("resize", recResize);
     let rz = null;
-    recResize = () => { clearTimeout(rz); rz = setTimeout(() => { if ($("#rec-chart")) { lineChart(); if (calState.table) drawTable(); } }, 200); };
+    recResize = () => { clearTimeout(rz); rz = setTimeout(() => { if ($("#rec-chart")) lineChart(); }, 200); };
     window.addEventListener("resize", recResize);
-    // 새 소식·새로 나온 1시간 뒤 값을 화면을 다시 열지 않아도 (받은 판이 그대로면 저장해 둔 것을 돌려줌)
-    const refreshNews = async () => {
+    const redrawToday = () => {      // 1일 탭에서 최근 거래일을 보고 있으면 새로 (구간 원인 입력 중이면 그대로)
+      const host = calState.range === "1d" ? "#rec-chart" : "#rec-daychart";
+      if (calState.sel !== latest || !$(host) || $(`${host} [data-range-form]:not([hidden])`)) return;
+      dayChart(true);
+    };
+    const refreshNews = async () => {      // 새 소식을 화면을 다시 열지 않아도
       if (!CLOUD || document.hidden) return;
       const [next, ev] = await Promise.all([getNews(), api("/api/events").catch(() => null)]);
-      if (!$("#rec-news")) return;
-      [arts, discs, hours] = next; if (ev) events = ev.events || [];
-      sortNews(); drawNews();
+      if (!$("#rec-chart")) return;
+      [arts, discs] = next; if (ev) events = ev.events || [];
+      sortNews(); fillToday(daily, arts, discs, events, onNews, calState.sel);
     };
     // 오늘 줄(고가·저가·종가·거래량·수급)을 새 시세로, 열어 둔 사이 새 거래일이 시작됐으면 화면을 오늘로 다시 엶
     const syncToday = async () => {
@@ -1717,13 +1690,8 @@
       if (row.date > latest) { if ($("[data-range-form]:not([hidden])", box)) return; if (calState.sel === latest) calState.sel = null; route(); return; }
       Object.assign(today, today.live ? { live: false } : {}, row);      // 장 마감 뒤에는 확정된 일봉·수급으로
       if (JSON.stringify(today) === old && quoteSig() === displayedQuoteSig) return;
-      if (calState.sel === latest) drawHeadSide(); else if (calState.table) drawTable();
+      if (calState.sel === latest) drawHeadSide();
       if (was !== today.close && calState.range !== "1d") { if (!$(".rc-svg:hover", box)) lineChart(); const h = $(".rec-day-head", box); if (h) h.innerHTML = dayHead(); }
-    };
-    const redrawToday = () => {      // 1일 탭에서 최근 거래일을 보고 있으면 새로 (구간 원인 입력 중이면 그대로)
-      const host = calState.range === "1d" ? "#rec-chart" : "#rec-daychart";
-      if (calState.sel !== latest || !$(host) || $(`${host} [data-range-form]:not([hidden])`)) return;
-      dayChart(true);
     };
     timers.push(setInterval(() => refreshNews().then(syncToday).then(redrawToday), 30000));
     onRelay = () => syncToday().then(redrawToday);   // 실시간 값이 오면 큰 가격·주요 숫자·1분 차트를 바로
@@ -1910,6 +1878,9 @@
     // 하루 전체 등락 (전일 종가 대비)를 맨 위 한 칸으로. 하루 기록(급등·급락)이 있으면 이 칸이 곧 그 기록이고,
     // 같은 방향의 장중 조각(09:00 -4%, 09:55 -3% 등)은 이 안에 포함되므로 따로 나열하지 않음.
     const dailyEv = d.events.filter(isDaily).slice(-1)[0] || null;
+    const rest = d.events
+      .filter((e) => !isDaily(e))      // 장중 급등·급락 순간은 그때 기록 그대로 모두 남김
+      .sort((x, y) => (x.start_ts < y.start_ts ? -1 : 1));          // 시간 순
     let dayTotal = `<div class="day-total"><div class="day-total-main"><span class="day-total-label">${dayLabel(d.date)}</span></div></div>`;
     if (d.prev_close && d.bars.length) {
       const lastBar = d.bars[d.bars.length - 1];
@@ -1935,14 +1906,43 @@
           ? `<button type="button" class="day-total is-event" data-day-open title="이날 하루 자세히">${inner}</button>`
           : `<div class="day-total">${inner}</div>`;
     }
+    const row = (e) => `
+        <li><button class="tl-row" type="button" data-id="${e.id}">
+          <span class="tl-time num">${hhmm(e.start_ts)}<small class="tl-to">~${hhmm(e.peak_ts)}</small></span>
+          <span><span class="chip ${e.direction}">${kindOf(e)}</span></span>
+          <span class="tl-rule">${esc(compareLine(e))}</span>
+          <span class="tl-val num ${sgnCls(e.peak_return_5m)}">${pct(e.peak_return_5m)}<small>${moveBasis(e)}</small></span>
+        </button>${e.tier === "요청" ? `<div class="tl-actions editable"><button type="button" class="btn-link" data-ev-del="${e.id}">이 기록 삭제</button><span class="form-msg"></span></div>` : ""}</li>`;
     const chart = d.bars.length
       ? `<div class="day-chart"></div><div class="range-panel"></div>`
       : `<p class="muted day-nochart">이날 1분봉 기록이 없습니다.</p>`;
+    const list = rest.length
+      ? `<ul class="timeline">${rest.map(row).join("")}</ul>`
+      : "";
     const artsHtml = dayArts.length ? `<div class="day-arts"><h3>이날 기사${dayArts.length > 3 ? ` <span class="muted">${dayArts.length}건 중 3건</span>` : ""}</h3>
       <ul class="mini-arts">${dayArts.slice(0, 3).map((a) => `<li><a href="#/pr/${esc(a.id)}">
         <span class="al-meta">${a.manual ? '<span class="tier watch">직접 등록</span>' : ""}${catTag(a.category)}${toneTag(a.tone)}<span class="muted">${hhmm(a.ts)}</span>${measureList(a.effect && a.effect.measure)}</span>
         <span class="t">${esc(a.title)}</span></a></li>`).join("")}</ul></div>` : "";
-    return dayTotal + chart + artsHtml;
+    return dayTotal + chart + list + artsHtml;
+  }
+
+  function compareLine(e) {
+    if (e.kosdaq_change == null) return `구간 안 ${pct(e.own_change)} · KOSDAQ 데이터 없음`;
+    const alone = Math.abs(e.kosdaq_change) < 0.003 && Math.abs(e.own_change || 0) >= 0.01;
+    return alone
+      ? `구간 안 ${pct(e.own_change)} · KOSDAQ은 거의 그대로(${pct(e.kosdaq_change)})`
+      : `구간 안 ${pct(e.own_change)} · KOSDAQ ${pct(e.kosdaq_change)}`;
+  }
+
+  function renderRules() {
+    if (!STATUS) return;
+    const r = STATUS.rules || {};
+    $("#rules").innerHTML = `
+      <li><span>하루: 종가가 전일보다</span><b>±${r.move_pct}% 이상</b></li>
+      <li><span>장중: ${r.window_min}분 안에</span><b>±${r.move_pct}% 이상</b></li>
+      <li><span>장중은 그 가격이 유지된 시간</span><b>${r.hold_min}분 이상</b></li>
+      <li><span>한 번 더 알림</span><b>±${r.big_pct}% 이상</b></li>
+      ${r.watch_pct != null ? `<li><span>기록만 하고 알림 없음</span><b>±${r.watch_pct}% 이상</b></li>` : ""}`;
   }
 
   // 직접 기록한 구간 지우기 (두 번 눌러야 지워짐). 붙인 원인도 함께 지워짐
@@ -2341,11 +2341,11 @@
     return lines.length;
   }
   // list: 지금 목록에 보이는 기사·공시의 반응 행. onPick(id): 그래프의 선을 누르면 그 기사 열기
-  function reactionOverview(host, list, { title = "공개 뒤 주가", onPick = null } = {}) {
+  function reactionOverview(host, list, { title = "공개 뒤 주가", onPick = null, onH = null } = {}) {
     list = list.filter(reactionComparable);
     host.innerHTML = `<section class="rx-ov" aria-label="여러 기사 겹쳐 보기">
       <p class="obs-eyebrow">지금 목록의 기사 겹쳐 보기</p><h3>${esc(title)} <small class="muted" id="rx-n"></small></h3>
-      <p class="obs-muted">목록 조건과 같은 기사만 비교합니다.</p>
+      <p class="obs-muted">목록 조건과 같은 기사만 비교합니다. 기사를 고르면 그 기사 그래프에 다른 기사와 중앙값이 겹쳐 나옵니다.</p>
       <div class="rx-ov-tools"><span class="rx-leg"><span><i class="rx-l-one"></i>기사 하나</span><span><i class="rx-l-avg"></i>중앙값</span><span>┈ 관측 누락 (계산 제외)</span></span><span class="spacer"></span>
         <span class="seg" role="group" aria-label="비교 시작 뒤 얼마까지">${REACT_H.map(([v, t]) => `<button type="button" data-h="${v}" aria-pressed="${reactState.h === v}">${t}</button>`).join("")}</span>
 </div>
@@ -2359,7 +2359,7 @@
       if (g) { g.classList.add("is-hot"); g.parentNode.appendChild(g); }
       $("#rx-hover").textContent = g ? g.dataset.t : "";
     };
-    host.querySelector(".rx-ov-tools").onclick = (ev) => { const b = ev.target.closest("button[data-h]"); if (!b) return; reactState.h = b.dataset.h; host.querySelectorAll("button[data-h]").forEach((x) => x.setAttribute("aria-pressed", String(x.dataset.h === reactState.h))); draw(); };
+    host.querySelector(".rx-ov-tools").onclick = (ev) => { const b = ev.target.closest("button[data-h]"); if (!b) return; reactState.h = b.dataset.h; host.querySelectorAll("button[data-h]").forEach((x) => x.setAttribute("aria-pressed", String(x.dataset.h === reactState.h))); draw(); if (onH) onH(); };
     const plotEl = $("#rx-plot");
     plotEl.onclick = (ev) => { const gap = ev.target.closest("[data-gap]"); if (gap) { $("#rx-hover").textContent = gap.dataset.gap; $("#rx-gap-note").textContent = gap.dataset.gap; return; } const g = ev.target.closest("g[data-id]"); if (g && onPick) onPick(g.dataset.id); };
     plotEl.onmouseover = (ev) => { const gap = ev.target.closest("[data-gap]"); const g = ev.target.closest("g[data-id]"); $("#rx-hover").textContent = gap ? gap.dataset.gap : g ? g.dataset.t : ""; };
@@ -2682,7 +2682,6 @@
       </form>
       <div class="disc-types" id="disc-types" role="group" aria-label="공시 종류" hidden></div>
       <div class="art-bulk editable" id="art-bulk" hidden></div>
-      <p class="al-note"><span><b>위 숫자</b>공개 1시간 뒤 이 종목의 변화</span><span><b>KOSDAQ</b>같은 시간 동안 시장 전체의 변화</span><span title="앞선 30거래일에 비슷한 시각에 같은 길이로 잰 변화 크기의 중앙값"><b>평소</b>비슷한 시각, 같은 시간 동안 보통 움직인 폭</span></p>
       <div class="pr-layout art-layout">
         <ul class="art-list" id="art-list"><li class="loading">불러오는 중…</li></ul>
         <section id="pr-detail" class="art-detail"></section>
@@ -2790,16 +2789,13 @@
         return a && onDay(a.ts) && hit(a.title, a.office, a.category, a.reporter, ...rel);
       })));
     const rxOf = (x) => rxById.get(x.lead || x.id);
-    const hourOf = (x) => (rxOf(x) || {}).hour;
-    const rxVal = (x) => { const h = hourOf(x); return h ? h.own : null; };
+    const rxVal = (x) => { const r = rxOf(x); return r ? stepV(r, reactState.h) : null; };
     function sortList(cat, list) {
       if (artState.sort === "time") return list;
       const key = artState.sort === "up" ? (v) => -v : (v) => v;
       return [...list].sort((p, q) => { const a = rxVal(p), b = rxVal(q); if (a == null) return b == null ? 0 : 1; if (b == null) return -1; return key(a) - key(b); });
     }
-    // 오른쪽 숫자: 공개 1시간 뒤 이 종목 · 같은 시간 KOSDAQ · 평소 폭 (판단은 보는 사람이)
-    const rxCell = (x) => { const h = hourOf(x), has = h && h.own != null;
-      return `<span class="al-rx">${hourHtml(h, x)}${has ? `<small>${h.usual == null ? "평소 자료 부족" : `평소 ±${(h.usual * 100).toFixed(2)}%`}</small>` : ""}</span>`; };
+    const rxCell = (x) => { const v = rxVal(x); return `<span class="al-rx ${sgnCls(v)}" title="공개 뒤 +${reactState.h}분${reactState.vsKq ? " (KOSDAQ 대비)" : ""}">${v == null ? "-" : reactState.vsKq ? points(v) : pct(v)}<small>+${reactState.h}분</small></span>`; };
     const currentRows = () => { const list = shown(artState.cat); return list.map(rxOf).filter(Boolean); };
     // 조건 버튼
     const topicsAll = [...new Set([...items.map((a) => a.topic), ...[...rxById.values()].map((r) => r.topic)].filter(Boolean))].sort();
@@ -2890,7 +2886,8 @@
       if (act) act.innerHTML = "";
       const rows = currentRows();
       if (!shown(artState.cat).length) { box.innerHTML = `<div class="empty"><strong>${artState.q ? "검색에 맞는 항목이 없습니다." : artState.cat === "disc" ? "보여줄 공시가 없습니다." : "보여줄 기사가 없습니다."}</strong>위 조건을 넓혀 보세요.</div>`; return; }
-      reactionOverview(box, rows, { title: `공개 뒤 주가 · ${LABEL[artState.cat]}`, onPick: (id) => openInPlace(id) });
+      // +30/+60분을 바꾸면 목록 줄의 숫자·정렬도 같은 기준으로
+      reactionOverview(box, rows, { title: `공개 뒤 주가 · ${LABEL[artState.cat]}`, onPick: (id) => openInPlace(id), onH: () => renderList() });
       enter(box);
       const back = lastSeen && (byId.get(lastSeen) || discById.get(lastSeen));
       if (back) {
@@ -2988,7 +2985,7 @@
     };
     drawBulk();
     // 뉴스 기본 주소로 들어올 때만 최신 보도자료를 선택. 전체 보기와 자동 갱신은 선택 상태를 유지.
-    if (!selId && selectLatest && !matchMedia("(max-width: 900px)").matches) {      // 폰은 목록부터
+    if (!selId && selectLatest) {
       const latest = shown("pr").reduce((best, e) => !best || byId.get(e.lead).ts > byId.get(best.lead).ts ? e : best, null);
       if (latest) {
         selId = latest.lead;
@@ -3020,9 +3017,6 @@
         const inList = shown(artState.cat).some((x) => (x.ids || [x.id]).includes(r.id));
         if (inList) openInPlace(r.id); else location.hash = `#/pr/${r.id}`; },
       close: closeDetail,
-      hour: (id) => (rxById.get(id) || {}).hour || {},
-      near: (a) => [...items.filter((x) => !x.hidden && x.category !== "단순 언급"), ...discs.filter((x) => MAIN_DISC.has(x.pblntf || ""))]
-        .filter((x) => x.id !== a.id && x.ts && !x.untimed && Math.abs(Date.parse(x.ts) - Date.parse(a.ts)) < 36e5).sort((p, q) => (p.ts < q.ts ? -1 : 1)),
     };
     if (selId && discById.has(selId)) {
       artState.cat = "disc";
@@ -3146,11 +3140,9 @@
     let d;
     const isDisc = /^dK?\d+$/.test(id);
     try { d = await api(isDisc ? `/api/disclosures/${id}` : `/api/articles/${id}`); }
-    catch (e) { box.innerHTML = `<div class="empty"><strong>불러오지 못했습니다.</strong>${esc(e.message)}</div>`; return; }
-    const a = d.article, e = d.effect, m = e.minute, dl = e.daily, rc = d.reaction_chart;
-    // 공개 전 1시간: 상세 자료에는 30분 전부터만 있어 그날 1분봉에서
-    const day1 = rc && rc.kind === "session" && rc.interval === 1 ? await api(`/api/intraday?date=${rc.start.slice(0, 10)}`).catch(() => null) : null;
+    catch (e) { if (wait.isConnected) box.innerHTML = `<div class="empty"><strong>불러오지 못했습니다.</strong>${esc(e.message)}</div>`; return; }
     if (!wait.isConnected) return;      // 그사이 다른 기사를 고름
+    const a = d.article, e = d.effect, m = e.minute, dl = e.daily;
     if (!a.kind) a.kind = a.manual ? "pr" : a.category === "회사 발표" ? "company" : "ext";
     const noun = isDisc ? "공시" : "기사";
     const entries = articleEntries(a);
@@ -3262,27 +3254,19 @@
       outPop.addEventListener("click", (ev) => { if (ev.target === outPop || ev.target.closest("[data-pop-close]")) outPop.close(); });
     }
     // 발표 직후 그래프: 이 종목·KOSDAQ를 공개 시각 기준 % 변화로 한 축에 (선 위 화살표 = 공개 시각)
-    const rxEl = $(".rx-chart", box);
+    const rc = d.reaction_chart, rxEl = $(".rx-chart", box);
     if (rxEl) {
       const stepsD = d.observation?.intraday?.steps || {};
-      const h = prHooks.hour(a.id), card = (label, v) => `<div><small>${label}</small><strong class="${sgnCls(v)}">${v == null ? "자료 없음" : pct(v)}</strong></div>`;
+      const card = (label, v, unit = pct) => `<div><small>${label}</small><strong class="${sgnCls(v)}">${v == null ? "미집계" : unit(v)}</strong></div>`;
       const emptyBox = $("#rx-empty", box), legend = $(".rx-legend", box);
       if (rc && rc.base_own) {
-        const t0 = toTime(rc.start), hour = (bs) => (bs || []).filter((x) => { const t = toTime(x.t); return t >= t0 - 3600 && t <= t0 + 3600; });     // 앞뒤 1시간
-        indexedChart(rxEl, legend, hour(day1 ? day1.bars : rc.own), hour(day1 && day1.kosdaq && day1.kosdaq.length ? day1.kosdaq : rc.kq), rc.base_own, rc.base_kq, rc.start, rc.kind === "open" || rc.kind === "late" ? "장 시작" : basisReason === "publication" ? "공개" : "분석 기준", false, null);
+        const t0 = toTime(rc.start), hour = (bs) => (bs || []).filter((x) => { const t = toTime(x.t); return t >= t0 - 300 && t <= t0 + 3600; });     // 공개 5분 전(표시가 안 잘리게)부터 1시간 뒤까지
+        indexedChart(rxEl, legend, hour(rc.own), hour(rc.kq), rc.base_own, rc.base_kq, rc.start, rc.kind === "open" || rc.kind === "late" ? "장 시작" : basisReason === "publication" ? "공개" : "분석 기준", false, null);
       } else {
         rxEl.hidden = true; emptyBox.hidden = false;
         emptyBox.innerHTML = `<strong>이 구간에는 관측 시세가 없습니다.</strong><span>${esc(d.observation?.missing_reason ? `${d.observation.missing_reason}.` : "공개 시각 뒤 1시간의 분봉 시세가 없습니다.")} 없는 값은 만들지 않고 비워 둡니다.</span>`;
       }
-      $("#pr-cards", box).innerHTML = card(`${UNTIL[h.until] || "1시간 뒤"} 이 종목`, h.own) + card(h.until ? "같은 시간 KOSDAQ" : "같은 1시간 KOSDAQ", h.kq)
-        + card(h.until === "open" || h.until === "late" ? "9시 30분까지 이 종목" : "30분 뒤 이 종목", stepsD["30"]?.own);
-      const at = (bs, m) => ((bs || []).find((x) => toTime(x.t) === toTime(rc.start) + m * 60) || {}).c;
-      const before = (base, bs) => { const c = at(bs, -60); return base && c ? base / c - 1 : null; };
-      const pre = day1 && before(rc.base_own, day1.bars), preKq = day1 && before(rc.base_kq, day1.kosdaq), near = a.untimed ? [] : prHooks.near(a);
-      $("#pr-cards", box).insertAdjacentHTML("afterend", `<dl class="fact">${rc && rc.kind === "session" ? `<div><dt>공개 전 1시간</dt><dd>${pre != null ? `${pct(pre)}${preKq == null ? "" : `<small>KOSDAQ ${pct(preKq)}</small>`}`
-          : rc.start.slice(11, 16) < "10:00" ? "장 시작 뒤 1시간이 안 되어 비교할 수 없음" : "자료 없음"}</dd></div>` : ""}
-        <div><dt>앞뒤 1시간 소식</dt><dd>${near.map((x) => `<a href="#/pr/${esc(x.id)}">${hhmm(x.ts)} ${esc(x.title)}</a>`).join("") || "없음"}</dd></div></dl>
-        <p class="note">기사 때문에 움직였는지는 이 숫자로 알 수 없습니다.</p>`);
+      $("#pr-cards", box).innerHTML = card("+30분", stepsD["30"]?.own) + card("+60분", stepsD["60"]?.own) + card("시장 대비 +60분", stepsD["60"]?.diff, points);
       enter(rxEl, "mv-reveal");      // 선이 왼쪽에서 오른쪽으로 그려지듯 나타남
     }
     box.querySelectorAll("[data-ev]").forEach((x) => x.addEventListener("click", (ev2) => { ev2.preventDefault(); openEvent(+x.dataset.ev); }));
@@ -3742,11 +3726,10 @@
     const parts = h.split("/").filter(Boolean);
     // 바로 가기 주소: #/day/2026-09-08 → 그날 1일 차트, #/period/시작/끝 → 그 기간 차트 (검색에서 씀). 주소는 #/로 바꿔 둠
     const ymd = /^\d{4}-\d{2}-\d{2}$/;
-    if (parts[0] === "day" && ymd.test(parts[1] || "")) { calState.range = "1d"; calState.table = false; calState.sel = parts[1]; }
+    if (parts[0] === "day" && ymd.test(parts[1] || "")) { calState.range = "1d"; calState.sel = parts[1]; }
     else if (parts[0] === "period" && ymd.test(parts[1] || "") && ymd.test(parts[2] || "")) { calState.range = "custom"; [calState.from, calState.to] = [parts[1], parts[2]].sort(); calState.sel = calState.to; }
     if (["day", "period"].includes(parts[0])) { history.replaceState(null, "", "#/"); return route(); }
     const page = parts[0] || "dash";
-    document.body.classList.remove("find");
     if (page !== lastRoutePage) { lastRoutePage = page; enter(main, "mv-page"); }      // 화면이 바뀔 때만 부드럽게 (같은 화면 갱신은 그대로)
     if (page !== "pr") artState.day = null;
     document.querySelectorAll(".tabs a").forEach((a) => {
@@ -3754,6 +3737,7 @@
       if (on) a.setAttribute("aria-current", "page"); else a.removeAttribute("aria-current");
     });
     const dashView = { dash: "recent", calendar: "recent", events: "recent", days: "days" }[page];
+    $("#hero").hidden = !dashView;
     window.scrollTo(0, 0);
     if (page === "events") { document.title = "주가 모니터"; await pageDashboard(); if (parts[1]) openEvent(+parts[1]); }   // 예전 주소(알림 링크)
     else if (page === "calendar") { document.title = "주가 모니터"; await pageDashboard(); }
@@ -3770,7 +3754,6 @@
 
   window.addEventListener("hashchange", route);
   $("#engine").addEventListener("click", () => { location.hash = "#/status"; });
-  $("#find-btn").addEventListener("click", () => { if (document.body.classList.toggle("find")) $("#gsearch-q").focus(); });
   $("#gsearch").addEventListener("submit", (ev) => {
     ev.preventDefault();
     const q = $("#gsearch-q").value.trim();
