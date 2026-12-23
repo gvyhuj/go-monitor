@@ -1196,17 +1196,18 @@
       const COLS = { close: ["종가", (x) => won(x.close), "b"], change: ["등락", cell], kosdaq: ["KOSDAQ", (x) => { const v = kosdaqOf(x); return v == null ? "-" : pct(v); }, "q"],
         open: ["시가", (x) => won(x.open), "q"], high: ["고가", (x) => won(x.high), "q"], low: ["저가", (x) => won(x.low), "q"], volume: ["거래량", (x) => int(x.volume)],
         foreign: ["외국인", (x) => net(x.foreign)], organ: ["기관", (x) => net(x.organ)], individual: ["개인", (x) => net(x.individual)] };
-      const cols = wide ? Object.keys(COLS) : calState.flow ? ["change", "foreign", "organ", "individual"] : ["close", "change", "volume"], marks = wide || !calState.flow;
+      const cols = wide ? Object.keys(COLS) : calState.flow ? ["change", "foreign", "organ", "individual"] : ["close", "change", "volume"];
+      const cls = (k) => `${COLS[k][2] || ""}${wide && (k === "open" || k === "volume") ? " g" : ""}`;      // 넓은 표의 묶음 첫 칸: 시가·고가·저가 | 거래량·외국인·기관·개인
       let rows = inRange().map(day).reverse();
       if (wide && calState.big) rows = rows.filter((x) => Math.abs(chgOf(x)) >= 0.02);
       if (calState.sort !== "date") { const by = calState.sort === "change" ? (x) => Math.abs(chgOf(x)) : (x) => x.volume; rows.sort((a, b) => by(b) - by(a)); }      // 등락은 오르내림과 상관없이 크게 움직인 날부터
       const all = rows.length;
       if (!wide) rows = rows.slice(0, Math.max(calState.n, rows.findIndex((x) => x.date === calState.sel) + 1));      // 고른 날은 늘 보이게
       const th = (k, t) => { const on = calState.sort === k;
-        return `<th scope="col" ${on ? `aria-sort="${k === "change" ? "other" : "descending"}"` : ""}>${["date", "change", "volume"].includes(k) ? `<button type="button" data-tsort="${k}" title="${{ date: "최근 날부터", change: "크게 움직인 날부터", volume: "거래량이 많은 날부터" }[k]}">${t}<i aria-hidden="true">${on ? "▾" : "↕"}</i></button>` : t}</th>`; };
+        return `<th scope="col"${COLS[k] ? ` class="${cls(k)}"` : ""} ${on ? `aria-sort="${k === "change" ? "other" : "descending"}"` : ""}>${["date", "change", "volume"].includes(k) ? `<button type="button" data-tsort="${k}" title="${{ date: "최근 날부터", change: "크게 움직인 날부터", volume: "거래량이 많은 날부터" }[k]}">${t}<i aria-hidden="true">${on ? "▾" : "↕"}</i></button>` : t}</th>`; };
       const html = `<a class="dt-all" href="#/days">자세히 보기</a>` + (!all ? `<p class="muted day-nochart">${calState.big && wide ? "조건에 맞는 날이 없습니다." : "고른 기간에 거래일이 없습니다."}</p>`
-        : `<table><caption>${wide || calState.flow ? "외국인·기관·개인은 순매수(주)" : ""}</caption><thead><tr>${th("date", "날짜")}${marks ? '<th scope="col" aria-label="소식"></th>' : ""}${cols.map((k) => th(k, COLS[k][0])).join("")}</tr></thead>
-          <tbody>${rows.map((x) => { const on = x.date === calState.sel; return `<tr data-pick="${x.date}"${on ? ' class="on"' : ""}><th scope="row"><button type="button" ${on ? 'aria-current="date"' : ""}>${dayName(x.date)}</button></th>${marks ? `<td>${marksOf(x.date, "dt-k")}</td>` : ""}${cols.map((k) => `<td class="${COLS[k][2] || ""}">${COLS[k][1](x)}</td>`).join("")}</tr>`; }).join("")}</tbody></table>
+        : `<table><caption>${wide || calState.flow ? "외국인·기관·개인은 순매수(주)" : ""}</caption><thead><tr>${th("date", "날짜")}${cols.map((k) => th(k, COLS[k][0])).join("")}</tr></thead>
+          <tbody>${rows.map((x) => { const on = x.date === calState.sel; return `<tr data-pick="${x.date}"${on ? ' class="on"' : ""}><th scope="row"><button type="button" ${on ? 'aria-current="date"' : ""}>${dayName(x.date)}</button></th>${cols.map((k) => `<td class="${cls(k)}">${COLS[k][1](x)}</td>`).join("")}</tr>`; }).join("")}</tbody></table>
           ${rows.length < all ? `<button type="button" class="dt-more" data-tmore>더 보기 <small>${all}일 중 ${rows.length}일</small></button>` : ""}`);
       if (el._html === html) return;
       const f = el.contains(document.activeElement) && document.activeElement, key = f && (f.dataset.tsort ? `[data-tsort="${f.dataset.tsort}"]` : f.closest("[data-pick]") ? `[data-pick="${f.closest("[data-pick]").dataset.pick}"] button` : f.matches("a") ? ".dt-all" : "[data-tmore]");

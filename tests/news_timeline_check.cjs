@@ -104,13 +104,14 @@ async function main() {
       await page.locator('[data-mode="table"]').click();
       assert.deepEqual([await page.locator("#rec-chart").isVisible(), await page.locator("#rec-days").isVisible(), await page.locator('[data-range="1d"]').isVisible()], [false, false, false]);
       assert.equal(await page.locator('[data-range][aria-pressed="true"]').getAttribute("data-range"), "1m");
-      assert.deepEqual(await heads(), wide ? ["날짜", "", "종가", "등락", "KOSDAQ", "시가", "고가", "저가", "거래량", "외국인", "기관", "개인"] : ["날짜", "", "종가", "등락", "거래량"]);
+      assert.deepEqual(await heads(), wide ? ["날짜", "종가", "등락", "KOSDAQ", "시가", "고가", "저가", "거래량", "외국인", "기관", "개인"] : ["날짜", "종가", "등락", "거래량"]);
+      assert.deepEqual(await table.locator("thead .g").allInnerTexts().then((xs) => xs.map((x) => x.replace(/[▾↕\s]/g, ""))), wide ? ["시가", "거래량"] : [], "묶음 구분선");
       assert.equal(await table.locator('[aria-current="date"]').innerText(), "10/22 목");
       await trs.first().locator("td").nth(1).click();
       await page.locator('#rec-news [data-news="2901"]').waitFor();
       await page.waitForFunction(() => { const r = document.querySelector("#rec-news h3, #rec-news .tml-h").getBoundingClientRect(); return r.top >= 0 && r.top < innerHeight * 2 / 3; });
       const nums = (k) => trs.locator(`td:nth-child(${k})`).evaluateAll((xs) => xs.map((x) => Math.abs(parseFloat(x.textContent.replace(/[,+−%]/g, "")) || 0)));
-      for (const [key, col] of [["change", 4], ["volume", wide ? 9 : 5]]) {
+      for (const [key, col] of [["change", 3], ["volume", wide ? 8 : 4]]) {
         await table.locator(`[data-tsort="${key}"]`).click();
         const v = await nums(col);
         assert.deepEqual(v, [...v].sort((a, b) => b - a), key);
@@ -119,7 +120,7 @@ async function main() {
       await table.locator('[data-tsort="date"]').click();
       if (wide) {
         await page.locator("[data-big]").check();
-        assert.ok((await nums(4)).every((v) => v >= 2));
+        assert.ok((await nums(3)).every((v) => v >= 2));
         await page.locator("[data-big]").uncheck();
       } else {
         await page.locator('[data-flow="1"]').click();
