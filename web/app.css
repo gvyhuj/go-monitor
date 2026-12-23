@@ -1583,7 +1583,6 @@ dialog[open].disc-pop::backdrop { animation: mv-fade var(--dur) var(--ease); }
 .band :focus-visible { outline-color: var(--brand-blue); }
 .topbar { border: 0; }
 @media (min-width: 721px) { .topbar { height: 58px; } .topbar .tabs a::after { bottom: -10px !important; } }
-.brand-mark { box-sizing: content-box; height: 22px; padding: 6px 10px; border-radius: var(--r-sm); background: #002060; }      /* 로고 글자가 흰색이라 남색 바탕 */
 .brand-text { color: var(--ink); font-weight: 700; }
 .tabs a { color: var(--ink-2); }
 .tabs a:hover { color: var(--ink); background: var(--canvas); }
@@ -1604,8 +1603,7 @@ dialog[open].disc-pop::backdrop { animation: mv-fade var(--dur) var(--ease); }
 
 /* ============================================================ 넓은 화면: 스크롤 없이 한눈에 (차트·주요 숫자 | 소식·테마) */
 @media (min-width: 1240px) {
-  .wrap, .band-inner { max-width: none; padding: 0 24px; }
-  .wrap.narrow { max-width: 880px; }
+  body:has(.bento) :is(.wrap, .band-inner) { max-width: none; padding: 0 24px; }      /* 홈만 넓게. 뉴스·일별 표는 원래 너비 */
   main:has(.bento) { padding: 12px 0; }
   body:has(.bento) .foot { display: none; }
   main > .wrap:has(.bento) { position: relative; }
