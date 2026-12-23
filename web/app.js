@@ -10,8 +10,6 @@
   // 장중 이상변동 숫자의 기준: 장 시작부터 이어진 움직임만 전일 종가 대비, 나머지는 움직임 시작 가격 대비 (감지 규칙 글에 적힌 시작점)
   const moveBasis = (e) => (e.event_type === "daily" || /\(전일 종가 /.test(e.rule || "") ? "전일 대비" : "구간 움직임");
   const scopeTag = (e) => `<span class="scope">${e.scope === "하루" || e.event_type === "daily" ? "하루" : "장중"}</span>`;
-  const tierTag = (e) => (e.tier === "대형" ? `<span class="tier">대형</span>`
-    : e.tier === "관찰" ? `<span class="tier watch" title="±5~10% 움직임: 기록만 하고 알림은 보내지 않습니다">관찰</span>` : "");
   const isDaily = (e) => e.scope === "하루" || e.event_type === "daily";
   const WEEK = ["일", "월", "화", "수", "목", "금", "토"];
 
@@ -1340,7 +1338,7 @@
         <button type="button" class="rh-arw" data-step="1" ${di >= last ? "disabled" : ""} aria-label="다음 거래일">›</button>
         <button type="button" class="rh-today" data-today ${di >= last ? "disabled" : ""} title="오늘(휴장일이면 가장 최근 거래일)로">오늘</button></span>`;
       return `<div role="button" tabindex="0" class="rh-box is-click" data-head title="${ev ? "이날 급등·급락 기록 자세히" : done ? "이날 하루 분석" : "지금까지 하루 움직임 분석"}">
-        <span class="rh-l"><span class="rh-d">${nav}${tag}${ev ? `<span class="chip ${ev.direction}">${kindOf(ev)}</span>${tierTag(ev)}` : ""}</span>
+        <span class="rh-l"><span class="rh-d">${nav}${tag}${ev ? `<span class="chip ${ev.direction}">${kindOf(ev)}</span>` : ""}</span>
           <span class="rh-s">${base ? `기준가 ${won(base)}원 → ` : ""}${live && live.pending ? "최근 조회가 " : done ? ext ? "시간외 포함 최종가 " : "종가 " : ""}${won(close)}원 · 장중 최고 <span class="${sgnCls(hi && base ? hi - base : 0)}">${hi ? `${won(hi)}원 ` : ""}(${r(hi)})</span> / 최저 <span class="${sgnCls(lo && base ? lo - base : 0)}">${lo ? `${won(lo)}원 ` : ""}(${r(lo)})</span></span></span>
         <span class="rh-r"><span class="rh-nm"><b>${esc(STATUS.name || "")}</b>${esc(STATUS.symbol || "")}</span>
           <span class="rh-p"><span ${shownPrice == null ? "" : `data-count="${shownPrice}" data-key="rh-price"`}>${won(shownPrice)}</span><small>원</small><b class="${sgnCls(shownChg)}" ${shownChg == null ? "" : `data-count="${shownChg}" data-fmt="pct" data-key="rh-chg"`}>${shownChg == null ? "-" : pct(shownChg)}</b></span>${afterHtml(ds, close, after)}</span>
@@ -1935,7 +1933,7 @@
       const highR = Math.max(...d.bars.map((b) => b.h ?? b.c)) / d.prev_close - 1;
       const wonT = (v) => `${Math.round(v).toLocaleString("ko-KR")}원`;
       const head = dailyEv
-        ? `<span class="day-total-tags"><span class="chip ${dailyEv.direction}">${kindOf(dailyEv)}</span>${tierTag(dailyEv)}</span>`
+        ? `<span class="day-total-tags"><span class="chip ${dailyEv.direction}">${kindOf(dailyEv)}</span></span>`
         : "";
       const inner = `
         <div class="day-total-main">
@@ -1952,7 +1950,7 @@
     const row = (e) => `
         <li><button class="tl-row" type="button" data-id="${e.id}">
           <span class="tl-time num">${hhmm(e.start_ts)}<small class="tl-to">~${hhmm(e.peak_ts)}</small></span>
-          <span><span class="chip ${e.direction}">${kindOf(e)}</span>${tierTag(e)}</span>
+          <span><span class="chip ${e.direction}">${kindOf(e)}</span></span>
           <span class="tl-rule">${esc(compareLine(e))}</span>
           <span class="tl-val num ${sgnCls(e.peak_return_5m)}">${pct(e.peak_return_5m)}<small>${moveBasis(e)}</small></span>
         </button>${e.tier === "요청" ? `<div class="tl-actions editable"><button type="button" class="btn-link" data-ev-del="${e.id}">이 기록 삭제</button><span class="form-msg"></span></div>` : ""}</li>`;
@@ -1984,8 +1982,8 @@
       <li><span>하루: 종가가 전일보다</span><b>±${r.move_pct}% 이상</b></li>
       <li><span>장중: ${r.window_min}분 안에</span><b>±${r.move_pct}% 이상</b></li>
       <li><span>장중은 그 가격이 유지된 시간</span><b>${r.hold_min}분 이상</b></li>
-      <li><span>'대형' 표시</span><b>±${r.big_pct}% 이상</b></li>
-      ${r.watch_pct != null ? `<li><span>'관찰' (기록만, 알림 없음)</span><b>±${r.watch_pct}% 이상</b></li>` : ""}`;
+      <li><span>한 번 더 알림</span><b>±${r.big_pct}% 이상</b></li>
+      ${r.watch_pct != null ? `<li><span>기록만 하고 알림 없음</span><b>±${r.watch_pct}% 이상</b></li>` : ""}`;
   }
 
   // 직접 기록한 구간 지우기 (두 번 눌러야 지워짐). 붙인 원인도 함께 지워짐
@@ -2234,7 +2232,7 @@
     const held = !daily && e.peak_ts && e.last_ts && e.last_ts > e.peak_ts ? ` · ${hhmm(e.last_ts)}까지 유지` : "";
     const basis = moveBasis(e);
     $("#drawer-body").innerHTML = `
-      <span class="chip ${e.direction}">${kindOf(e)}</span>${scopeTag(e)}${tierTag(e)}
+      <span class="chip ${e.direction}">${kindOf(e)}</span>${scopeTag(e)}
       <h2 class="d-title" id="drawer-title">${dayLabel(e.start_ts)}${daily ? "" : ` ${hhmm(e.start_ts)}~${hhmm(e.peak_ts)}`} <span class="${sgnCls(mv)}">${pct(mv)}</span></h2>
       ${daily ? "" : `
       <p class="d-sub">${running

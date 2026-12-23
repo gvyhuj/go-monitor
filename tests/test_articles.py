@@ -417,3 +417,21 @@ def test_merged_same_outlet_article_keeps_naver_link(tmpdb):
     assert len(rows) == 1 and not rows[0]["related_titles"]
     assert rows[0]["ts"] == "2026-11-16T10:39"
     assert rows[0]["url"] == "https://n.news.naver.com/mnews/article/081/0003699678?sid=101"
+
+
+def test_own_press_1223_merges_two_and_leaves_other_outlet(tmpdb):
+    import cloud_job
+    def add(aid, ts, office, title):
+        with db.connect() as conn:
+            _art(conn, aid, ts, title)
+            conn.execute("UPDATE articles SET office=? WHERE id=?", (office, aid))
+    add("e", "2026-12-23T09:02", "이데일리", f"{NAME}, 보안 기준 충족")
+    add("m", "2026-12-23T08:00", "다른방송", f"내일장 {NAME} 예감")
+    add("old", "2026-12-10T09:02", "이데일리", f"{NAME}, 수출탑 받음")
+    assert cloud_job.own_press_1223("X") == 0          # 한 매체만 모였으면 기다림
+    add("f", "2026-12-23T09:00", "파이낸셜뉴스", f"{NAME}, 공급망 등록 지위 확보")
+    assert cloud_job.own_press_1223("X") == 2
+    rows = {r["id"]: r for r in articles.article_rows("X")}
+    assert set(rows) == {"f", "m", "old"}
+    assert rows["f"]["kind"] == "pr" and [r["id"] for r in rows["f"]["related_titles"]] == ["e"]
+    assert not rows["m"]["kind_override"] and not rows["old"]["kind_override"]
