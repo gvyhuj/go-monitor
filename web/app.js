@@ -2694,7 +2694,6 @@
         </div>
         <div class="form-msg" id="pr-msg" role="status"></div>
       </form>
-      <div class="art-topics" id="art-topics" role="group" aria-label="주제별 쌓인 기사"></div>
       <div class="disc-types" id="disc-types" role="group" aria-label="공시 종류" hidden></div>
       <div class="art-bulk editable" id="art-bulk" hidden></div>
       <div class="pr-layout art-layout">
@@ -2795,10 +2794,8 @@
       if (r === "custom") return (!artState.from || dd0 >= artState.from) && (!artState.to || dd0 <= artState.to);
       return dd0 >= isoDate(new Date(Date.now() - +r * 864e5)); };
     const condOk = (id, ts, topic) => { const r = rxById.get(id);
-      return inRange(ts) && (artState.mode === "all" || (r && r.mode === artState.mode)) && (!artState.topic || (topic || (r && r.topic) || "기타") === artState.topic); };
-    // 주제: 공시는 주제가 따로 없으면 같은 내용 기사의 주제를 따라감
-    const topicOf = (x) => (x.lead ? byId.get(x.lead) : rxById.get(x.id) || {}).topic || ((x.links || []).map((id) => (byId.get(id) || {}).topic).find(Boolean)) || "기타";
-    const discHits = (list) => list.filter((x) => onDay(x.ts) && condOk(x.id, x.ts, topicOf(x)) && hit(x.title, x.filer, x.kind));
+      return inRange(ts) && (artState.mode === "all" || (r && r.mode === artState.mode)) && (!artState.topic || (topic || (r && r.topic)) === artState.topic); };
+    const discHits = (list) => list.filter((x) => onDay(x.ts) && condOk(x.id, x.ts) && hit(x.title, x.filer, x.kind));
     const tsOf = (x) => (x.lead ? byId.get(x.lead) : x).ts || "";
     const shown = (cat) => cat === "all" ? sortList(cat, [...shown("pr"), ...shown("ext"), ...discHits(discs)].sort((p, q) => tsOf(q).localeCompare(tsOf(p))))
       : sortList(cat, cat === "disc" ? discHits(groups.disc)
@@ -2924,21 +2921,8 @@
     discs.forEach((x) => (x.links || []).forEach((id) => discsOf.set(id, (discsOf.get(id) || 0) + 1)));
     const mark = (k, n = 1) => `<i class="mk ${k}"></i>`.repeat(n);
     const stackCell = (x) => { const k = kindOf(x), n = countOf(x), dn = discsOf.get(x.lead) || 0;
-      return `<span class="al-kind">${KIND_NAME[k]} · ${esc(topicOf(x))}</span><span class="al-stack" title="같은 내용: ${KIND_NAME[k]} ${n}건${dn ? `, 공시 ${dn}건` : ""}"><span>${mark("disc", dn)}${mark(k, Math.min(n, 12))}</span><b>${n + dn}건</b></span>`; };
+      return `<span class="al-kind">${KIND_NAME[k]}</span><span class="al-stack" title="같은 내용: ${KIND_NAME[k]} ${n}건${dn ? `, 공시 ${dn}건` : ""}"><span>${mark("disc", dn)}${mark(k, Math.min(n, 12))}</span><b>${n + dn}건</b></span>`; };
     const listHead = () => '<li class="al-head" aria-hidden="true"><span>제목</span><span>같은 내용으로 쌓인 기사</span><span>' + `+${reactState.h}분` + '</span></li>';
-    // 주제별로 얼마나 쌓였는지: 지금 조건(기간·검색·구분)의 기사·공시를 한 건씩 셈. 누르면 그 주제만
-    function renderTopics() {
-      const pick = artState.topic; artState.topic = "";
-      const by = new Map();
-      shown(artState.cat).forEach((x) => { const t = topicOf(x), o = by.get(t) || { pr: 0, ext: 0, disc: 0, n: 0 }; o[kindOf(x)] += countOf(x); o.n += countOf(x); by.set(t, o); });
-      artState.topic = pick;
-      const rows = [...by].sort((p, q) => (p[0] === "기타") - (q[0] === "기타") || q[1].n - p[1].n), max = Math.max(1, ...rows.map(([, o]) => o.n));
-      $("#art-topics").innerHTML = rows.map(([t, o]) => `<button type="button" data-t="${esc(t)}" aria-pressed="${t === pick}">
-        <span class="tp-name">${esc(t)}<b>${o.n}건</b></span><span class="tp-bar">${["pr", "ext", "disc"].map((k) => `<i class="${k}" style="width:${o[k] / max * 100}%"></i>`).join("")}</span>
-        <span class="tp-by">${["pr", "ext", "disc"].filter((k) => o[k]).map((k) => `<span title="${KIND_NAME[k]}">${mark(k)}${o[k]}</span>`).join("")}</span></button>`).join("");
-    }
-    $("#art-topics").onclick = (ev) => { const b = ev.target.closest("button"); if (!b) return;
-      artState.topic = artState.topic === b.dataset.t ? "" : b.dataset.t; drawCond(); renderList(); followTab(); };
     const discRow = (x) => {
       const ef = x.effect || {};
       return `<li data-k="disc"><button type="button" data-id="${esc(x.id)}" aria-current="${x.id === current}">
@@ -2965,7 +2949,6 @@
       typeBox.hidden = artState.cat !== "disc";
       if (artState.cat === "disc") renderTypes();
       renderScore();
-      renderTopics();
       const ul = $("#art-list");
       if (artState.cat === "disc") {
         const list = shown("disc");

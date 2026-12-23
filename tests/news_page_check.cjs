@@ -75,19 +75,6 @@ async function main() {
         [["전체", "true"], ["자사 보도자료", "false"], ["외부 기사", "false"], ["공시", "false"]]);
       assert.deepEqual([...new Set(await page.locator("#art-list li[data-k]").evaluateAll((xs) => xs.map((x) => x.dataset.k)))].sort(), ["disc", "ext", "pr"]);
       assert.equal(await list.count(), await page.locator("#art-cat button:not([data-v=all]) small").evaluateAll((xs) => xs.reduce((n, x) => n + +x.textContent, 0)));
-      if (width >= 1240) {       // 주제별 쌓인 건수: 합계 = 목록 줄의 기사·공시 수, 누르면 그 주제만
-        const tops = await page.locator("#art-topics button").evaluateAll((xs) => xs.map((x) => [x.dataset.t, parseInt(x.querySelector("b").textContent), [...x.querySelectorAll(".tp-by span")].reduce((n, s) => n + +s.textContent, 0)]));
-        assert.ok(tops.length > 0 && tops.every(([, n, by]) => n === by), JSON.stringify(tops));
-        const all = await list.count();
-        await page.locator("#art-topics button").first().click();
-        const some = await page.locator("#art-list .al-kind").allTextContents();
-        assert.ok(some.length > 0 && some.length <= all && some.every((t) => t.endsWith(` · ${tops[0][0]}`)), some.join("|"));
-        assert.equal(await page.locator("#art-cat button:not([data-v=all]) small").evaluateAll((xs) => xs.reduce((n, x) => n + +x.textContent, 0)), some.length);      // 탭 숫자도 그 주제만
-        await page.locator("#art-topics button").first().click();
-        assert.equal(await list.count(), all);
-        await page.evaluate(() => { location.hash = "#/pr/2001"; });
-        await page.locator("#pr-close").waitFor();
-      }
       await page.locator('#art-cat button[data-v="pr"]').click();
       await page.locator("#pr-close").click();
       assert.equal(await page.evaluate(() => location.hash), "#/pr");
