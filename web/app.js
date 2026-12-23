@@ -2912,12 +2912,22 @@
       }
     }
 
+    // 넓은 화면의 목록 줄: 작은 1시간 그래프(공개 15분 전~1시간 뒤)와 +30분·+60분·시장 대비
+    const sparkCells = (x) => {
+      const r = rxOf(x), st = (r && r.steps) || {}, pts = ((r && r.path && r.path.own) || []).filter(([m, v]) => m >= -15 && m <= 60 && v != null);
+      const diff = st["60"] && st["60"].diff, max = Math.max(0.02, ...pts.map(([, v]) => Math.abs(v)));      // 작은 움직임이 커 보이지 않게 위아래 최소 2%
+      const X = (m) => ((m + 15) * 2).toFixed(1), Y = (v) => (18 - v / max * 16).toFixed(1);
+      const line = pts.map(([m, v]) => `${X(m)},${Y(v)}`).join(" ");
+      const cell = (v, f) => `<span class="al-n ${sgnCls(v)}">${v == null ? "-" : f(v)}</span>`;
+      return `<span class="al-spark ${sgnCls(st["60"] && st["60"].own)}">${pts.length > 1 ? `<svg viewBox="0 0 150 36" preserveAspectRatio="none" aria-hidden="true"><path class="z" d="M0 18H150M30 0V36"/><polygon points="${X(pts[0][0])},18 ${line} ${X(pts[pts.length - 1][0])},18"/><polyline points="${line}"/></svg>` : ""}</span>${cell(st["30"] && st["30"].own, pct)}${cell(st["60"] && st["60"].own, pct)}${cell(diff, points)}`;
+    };
+    const listHead = '<li class="al-head" aria-hidden="true"><span>제목</span><span>공개 뒤 1시간</span><span>+30분</span><span>+60분</span><span>시장 대비</span></li>';
     const discRow = (x) => {
       const ef = x.effect || {};
       return `<li data-k="disc"><button type="button" data-id="${esc(x.id)}" aria-current="${x.id === current}">
       <span class="al-meta"><span class="ktag k-disc">공시</span>${catTag(x.kind || "공시")}<span class="muted">${dayLabel(x.ts)} ${x.untimed ? "시각 미상" : hhmm(x.ts)}</span>${artFlags(ef)}</span>
       <span class="t">${esc(x.title)}</span>
-      <span class="al-foot">${verdictTag(ef)}<span class="muted">${esc(x.filer || "")}</span>${(x.links || []).length ? `<span class="muted">같은 내용 기사 ${x.links.length}건</span>` : ""}</span>${rxCell(x)}</button></li>`;
+      <span class="al-foot">${verdictTag(ef)}<span class="muted">${esc(x.filer || "")}</span>${(x.links || []).length ? `<span class="muted">같은 내용 기사 ${x.links.length}건</span>` : ""}</span>${rxCell(x)}${sparkCells(x)}</button></li>`;
     };
     const artRow = (e) => {
       const a = byId.get(e.lead), ef = a.effect || {};
@@ -2926,7 +2936,7 @@
       return `<li data-k="${e.kind === "ext" ? "ext" : "pr"}"><button type="button" data-id="${esc(a.id)}" aria-current="${a.id === current}"${multi.on ? ` aria-pressed="${multi.ids.has(a.id)}"${a.manual ? ' data-nopick="1" title="직접 등록한 기사는 하나씩 삭제합니다"' : ""}` : ""}>
         ${multi.on ? `<span class="pick-box${pickable ? "" : " off"}" aria-hidden="true"></span>` : ""}<span class="al-meta"><span class="ktag k-office">${esc(a.office || "-")}</span>${toneTag(a.tone)}<span class="muted">${dayLabel(a.ts)} ${hhmm(a.ts)}</span>${artFlags(ef, a, e)}</span>
         <span class="t">${esc(a.title)}</span>
-        ${verdictTag(ef) || articleCount > 1 ? `<span class="al-foot">${verdictTag(ef)}${articleCount > 1 ? `<span class="muted">같은 내용 기사 ${articleCount}개</span>` : ""}</span>` : ""}${rxCell(e)}</button></li>`;
+        ${verdictTag(ef) || articleCount > 1 ? `<span class="al-foot">${verdictTag(ef)}${articleCount > 1 ? `<span class="muted">같은 내용 기사 ${articleCount}개</span>` : ""}</span>` : ""}${rxCell(e)}${sparkCells(e)}</button></li>`;
     };
     function renderList() {
       $("#art-list").classList.toggle("is-multi", multi.on && canMulti());
@@ -2948,7 +2958,7 @@
             : `<li class="empty"><strong>${discs.length ? "선택한 종류의 공시가 없습니다." : "아직 모인 공시가 없습니다."}</strong>${discs.length ? "위 종류 버튼을 눌러 다른 공시도 볼 수 있습니다." : "자동 수집이 돌면 DART에서 이 회사 공시를 모읍니다."}</li>`;
           return;
         }
-        ul.innerHTML = list.map(discRow).join("");
+        ul.innerHTML = listHead + list.map(discRow).join("");
         ul.onclick = (ev) => { const b = ev.target.closest("button[data-id]"); if (b) openInPlace(b.dataset.id); };
         return;
       }
@@ -2957,7 +2967,7 @@
         ul.innerHTML = `<li class="empty"><strong>${artState.q ? "검색에 맞는 기사가 없습니다." : artState.day ? "이날 이 구분의 기사가 없습니다." : "해당 기사가 없습니다."}</strong>${artState.day ? "위 날짜 표시의 ✕를 누르면 전체가 보입니다." : ""}</li>`;
         return;
       }
-      ul.innerHTML = list.map((x) => (x.lead ? artRow(x) : discRow(x))).join("");
+      ul.innerHTML = listHead + list.map((x) => (x.lead ? artRow(x) : discRow(x))).join("");
       ul.onclick = (ev) => {
         const b = ev.target.closest("button[data-id]"); if (!b) return;
         if (!multi.on) { openInPlace(b.dataset.id); return; }

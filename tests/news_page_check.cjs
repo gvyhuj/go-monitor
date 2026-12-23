@@ -73,7 +73,7 @@ async function main() {
       // 처음엔 '전체': 보도자료·외부 기사·공시가 시간순으로 섞여 있음
       assert.deepEqual(await page.locator("#art-cat button").evaluateAll((xs) => xs.map((x) => [x.firstChild.textContent.trim(), x.getAttribute("aria-pressed")])),
         [["전체", "true"], ["자사 보도자료", "false"], ["외부 기사", "false"], ["공시", "false"]]);
-      assert.deepEqual([...new Set(await page.locator("#art-list li").evaluateAll((xs) => xs.map((x) => x.dataset.k)))].sort(), ["disc", "ext", "pr"]);
+      assert.deepEqual([...new Set(await page.locator("#art-list li[data-k]").evaluateAll((xs) => xs.map((x) => x.dataset.k)))].sort(), ["disc", "ext", "pr"]);
       assert.equal(await list.count(), await page.locator("#art-cat button:not([data-v=all]) small").evaluateAll((xs) => xs.reduce((n, x) => n + +x.textContent, 0)));
       await page.locator('#art-cat button[data-v="pr"]').click();
       await page.locator("#pr-close").click();
@@ -234,8 +234,10 @@ async function main() {
         const c = await page.evaluate(() => { const r = (q) => document.querySelector(q).getBoundingClientRect(), ch = r("#pr-detail .rx-chart");
           return { side: document.documentElement.scrollWidth - innerWidth, gap: r("#pr-detail").left - r(".art-list").right, list: r(".art-list").bottom - innerHeight,
             chartW: ch.width / innerWidth, chartLow: ch.bottom - innerHeight, seg: r(".page-head .seg").left - r(".art-more").right,
+            rows: [...document.querySelectorAll("#art-list li[data-k] button")].map((b) => { const t = b.querySelector(".t").getBoundingClientRect(), g = b.querySelector(".al-spark").getBoundingClientRect(), n = [...b.querySelectorAll(".al-n")].map((e) => e.getBoundingClientRect());      // 줄마다: 제목 | 작은 그래프 | 숫자 셋
+              return t.width > 200 && t.right <= g.left && g.width > 100 && n.length === 3 && n[0].left >= g.right && n[1].left >= n[0].right && n[2].right <= b.getBoundingClientRect().right; }),
             steps: [...document.querySelectorAll(".rx-step")].map((e) => { const b = e.getBoundingClientRect(); return !e.hidden && b.left >= ch.left && b.right <= ch.right && b.top >= ch.top && b.bottom <= ch.bottom; }) }; });
-        assert.ok(c.side <= 0 && c.gap > 0 && c.list <= 0 && c.chartW > 0.5 && c.chartLow < 0 && c.seg > 0, `${w}×${h}: ${JSON.stringify(c)}`);
+        assert.ok(c.side <= 0 && c.gap > 0 && c.list <= 0 && c.chartW > 0.4 && c.rows.every(Boolean) && c.chartLow < 0 && c.seg > 0, `${w}×${h}: ${JSON.stringify(c)}`);
         assert.deepEqual(c.steps, [true, true], `${w}×${h} +30분·+60분 표시`);
       }
       await page.setViewportSize({ width, height });
