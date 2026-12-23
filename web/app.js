@@ -947,7 +947,7 @@
     // 보도자료·공시·외부 기사를 섞어 최신부터 (시각을 모르는 것은 맨 뒤)
     const lines = [...pr.map((a) => ({ k: "pr", a })), ...dcList.map((a) => ({ k: "disc", a })), ...extL.map((a) => ({ k: "ext", a }))]
       .sort((x, y) => (x.a.untimed ? 1 : 0) - (y.a.untimed ? 1 : 0) || String(y.a.ts).localeCompare(String(x.a.ts)));
-    const MAXL = 4;
+    const MAXL = matchMedia("(min-width: 1240px)").matches ? 30 : 4;      // 넓은 화면은 오른쪽 긴 칸에 모두 (app.css와 같은 기준)
     // 줄이 넘치면 종류(보도자료·공시·외부 기사)마다 첫 줄은 남기고 나머지를 앞에서부터 채움 (매체가 많아도 공시가 밀려나지 않게)
     const firsts = new Set(["pr", "disc", "ext"].map((k) => lines.findIndex((x) => x.k === k)).filter((i) => i >= 0));
     const shown = lines.length <= MAXL ? lines
