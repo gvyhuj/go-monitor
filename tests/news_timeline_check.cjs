@@ -93,6 +93,8 @@ async function main() {
       // 넓은 화면: 테마 등락표와 52주·PER이 한 줄에 나란히, 겹치거나 넘치지 않음
       if (width > 980) for (const w of [1000, 1240, 1280, 1420, 1440, 1920]) {
         await page.setViewportSize({ width: w, height });
+        const x = await page.evaluate(() => [".brand-mark", "#rec-head", ".b-seg"].map((q) => document.querySelector(q).getBoundingClientRect().left));
+        assert.ok(x.every((v) => Math.abs(v - x[0]) < 1), `${w}: 머리와 본문의 왼쪽 선 ${x}`);
         const b = await page.evaluate(() => { const [g, s] = [".b-seg", "#rec-side"].map((q) => document.querySelector(q).getBoundingClientRect()); return { gap: s.left - g.right, top: s.top - g.top, spill: [...document.querySelectorAll("#rec-side *, .th-t *")].filter((e) => e.getClientRects().length && !e.closest(".tip-box") && e.getBoundingClientRect().right > (s.left <= e.getBoundingClientRect().left ? s.right : g.right) + 1).map((e) => e.className + e.textContent.slice(0, 20)) }; });
         assert.ok(Math.abs(b.gap) < 1 && Math.abs(b.top) < 1 && !b.spill.length, `${w}: ${JSON.stringify(b)}`);
       }
