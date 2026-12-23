@@ -1610,7 +1610,7 @@ button.seg-chip:hover { text-decoration: underline; text-underline-offset: 4px; 
 .dt-sub button { height: 44px; padding: 0 2px; border: 0; border-bottom: 2px solid transparent; background: none; font: inherit; font-size: 15px; font-weight: 600; color: var(--muted); cursor: pointer; }
 .dt-sub [aria-pressed="true"] { border-color: var(--ink); color: var(--ink); }
 #rec-kq { margin-right: auto; }
-.bento:not(.tbl) :is(.dt-sub, .dt-big, #rec-table), .tbl :is([data-range="1d"], #rec-kq, #rec-chart), .tbl > :is(#rec-days, #rec-day, .rec-more, .rec-side, .b-seg) { display: none !important; }
+.bento:not(.tbl) :is(.dt-sub, .dt-big, #rec-table), .tbl :is([data-range="1d"], #rec-kq, #rec-chart), .tbl > :is(#rec-days, #rec-day, .rec-side, .b-seg) { display: none !important; }
 /* 차트 자리의 일별 표 */
 #rec-table table { width: 100%; border-collapse: collapse; font-size: 14px; font-variant-numeric: tabular-nums; white-space: nowrap; }
 #rec-table caption { padding: 0 10px 2px; text-align: right; font-size: 12.5px; color: var(--muted); }
@@ -1634,10 +1634,6 @@ button.seg-chip:hover { text-decoration: underline; text-underline-offset: 4px; 
 .dt-all:hover, .days-back:hover { text-decoration: underline; text-underline-offset: 3px; }
 .days-back { min-height: 44px; }
 .dt-more { width: 100%; height: 44px; border: 0; background: none; font: inherit; font-size: 14px; font-weight: 600; color: var(--link); cursor: pointer; }
-.bento:not(.more) > :is(.rec-side, .b-seg) { display: none !important; }
-.rec-more { padding: 12px 0; border: 0; border-top: 1px solid var(--line); background: none; text-align: left; font-size: 14px; font-weight: 600; color: var(--ink-2); cursor: pointer; }
-.rec-more::after { content: "펼치기"; float: right; font-weight: 500; color: var(--link); }
-.more > .rec-more::after { content: "접기"; }
 .rc-halo[cx="-20"], .rc-dot[cx="-10"] { display: none; }
 #rec-day:empty { display: none; }
 .rec-legend { gap: 2px 14px; }
@@ -1723,8 +1719,7 @@ button.seg-chip:hover { text-decoration: underline; text-underline-offset: 4px; 
   .bento .rec-main { grid-row: 4; min-width: 0; margin-top: 8px; margin-bottom: 16px; }
   #rec-days { grid-row: 5; margin-bottom: 16px; }
   .bento > #rec-day { grid-row: 6; margin-bottom: 16px; }
-  .bento > .rec-more { grid-row: 7; }
-  .bento > .rec-side { grid-area: 8 / 1; display: grid; grid-template-columns: 1.2fr 1.2fr .6fr; gap: 18px 28px; align-items: start; padding: 8px 0 16px; }
+  .bento > .rec-side { grid-area: 8 / 1; display: grid; grid-template-columns: 1.2fr 1.2fr .6fr; gap: 18px 28px; align-items: start; padding: 16px 0; border-top: 1px solid var(--line); }
   .bento > .b-seg.tcard { grid-area: 9 / 1; align-self: start; padding: 14px 0 20px; border: 0; border-top: 1px solid var(--line); border-radius: 0; }
   .bento > .b-seg .seg-chips { flex-wrap: wrap; }
   .bento .seg-chip { margin-right: 16px; }
@@ -1789,12 +1784,11 @@ button.seg-chip:hover { text-decoration: underline; text-underline-offset: 4px; 
   main:has(.bento) { padding-top: 0; }
   .bento { gap: 0; margin: 0 -16px; }
   .bento > * { grid-column: 1 / -1; }
-  .bento > #rec-day:not(:empty), .bento > .rec-more { border-top: 8px solid var(--canvas); }
+  .bento > #rec-day:not(:empty), .bento > .rec-side { border-top: 8px solid var(--canvas); }
   .bento > .rec-card { display: flex; flex-direction: column; margin: 0; }
   #rec-head { order: -1; }
   .rec-top { margin: 4px 0; }
   #rec-days { padding: 0 16px 14px; }
-  .rec-more { min-height: 56px; padding: 8px 16px; }
   .tml { padding: 16px 8px 8px; border-top: 8px solid var(--canvas); }
   .tml-h, .tml p { padding: 0 8px; }
   .bento > .b-seg.tcard { order: 9; grid-row: auto; padding: 14px 16px; border: 0; border-top: 8px solid var(--canvas); border-radius: 0; }

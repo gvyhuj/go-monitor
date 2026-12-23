@@ -61,11 +61,9 @@ async function main() {
       assert.match(await rows.nth(0).innerText(), /10:05[\s\S]*광학미러 공급 계약 체결[\s\S]*검증일보 외 7건[\s\S]*1시간 뒤 −2\.\d\d%\s*KOSDAQ \+0\.\d\d%/);
       assert.match(await rows.nth(1).innerText(), /10:20[\s\S]*급락 구간 ~10:50[\s\S]*−2\.10%/);
       assert.doesNotMatch(await page.locator("#rec-news").innerText(), /같은 시간 KOSDAQ/);
-      // 처음에는 숫자·테마를 접어 두고, 누르면 펼침
-      assert.equal(await page.locator("#rec-side").isVisible(), false);
-      await page.locator("[data-more]").click();
+      // 숫자·테마는 접지 않고 늘 보임
       assert.equal(await page.locator("#rec-side").isVisible() && await page.locator("#rec-bento .b-seg").isVisible(), true);
-      await page.locator("[data-more]").click();
+      assert.equal(await page.locator("[data-more]").count(), 0);
       assert.doesNotMatch(await page.locator("#rec-news").innerText(), /평소|영향/, "평소 폭은 뉴스 목록에만");
       assert.equal(await rows.nth(0).locator("a.tt").getAttribute("target"), "_blank", "제목은 원문을 새 창으로");
       // 주가 기록이 없던 때의 소식을 '다음 장 뒤 나옴'으로 쓰지 않음
