@@ -39,29 +39,20 @@ async function main() {
       await page.locator("#rec-chart .ev-tag").nth(2).waitFor();
       const tg = await page.locator("#rec-chart .ev-tag").evaluateAll((els) => els.map((el) => { const r = el.getBoundingClientRect(); return { l: r.left, r: r.right, t: r.top, b: r.bottom }; }));
       tg.forEach((p, i) => tg.slice(i + 1).forEach((q) => assert.ok(p.r <= q.l || q.r <= p.l || p.b <= q.t || q.b <= p.t, `차트 글자 겹침 ${JSON.stringify([p, q])}`)));
-      // 날짜별 등락: 폰은 없고(소식은 맨 아래), 넓은 화면은 왼쪽. 표시마다 뜻이 화면에 적혀 있음
-      const days = page.locator("#rec-days"), day = (d) => days.locator(`[data-pick="${d}"]`);
-      const at = await page.evaluate(() => Object.fromEntries(["#rec-chart", ".rec-left .rec-legend", "#rec-days", "#rec-news", "#rec-day", "#rec-side", ".b-seg"].map((q) => { const r = document.querySelector(q).getBoundingClientRect(); return [q, { x: r.x, y: r.y }]; })));
-      if (width <= 720) assert.ok(await days.isHidden() && at["#rec-chart"].y < at[".rec-left .rec-legend"].y && ["#rec-day", "#rec-side", ".b-seg"].every((q) => at[q].y <= at["#rec-news"].y), JSON.stringify(at));
-      else assert.ok(at["#rec-days"].x < at["#rec-chart"].x && at["#rec-chart"].x < at["#rec-news"].x, JSON.stringify(at));
+      // 폰은 소식이 맨 아래, 넓은 화면은 오른쪽. 표시마다 뜻이 화면에 적혀 있음
+      const at = await page.evaluate(() => Object.fromEntries(["#rec-chart", ".rec-left .rec-legend", "#rec-news", "#rec-day", "#rec-side", ".b-seg"].map((q) => { const r = document.querySelector(q).getBoundingClientRect(); return [q, { x: r.x, y: r.y }]; })));
+      if (width <= 720) assert.ok(at["#rec-chart"].y < at[".rec-left .rec-legend"].y && ["#rec-day", "#rec-side", ".b-seg"].every((q) => at[q].y <= at["#rec-news"].y), JSON.stringify(at));
+      else assert.ok(at["#rec-chart"].x < at["#rec-news"].x, JSON.stringify(at));
       assert.match(await page.locator(".rec-left .rec-legend").innerText(), /자사 보도자료[\s\S]*주요 공시[\s\S]*외부 기사/);
-      assert.equal(await days.locator("[aria-current]").getAttribute("data-pick"), "2026-10-29");
-      assert.equal(await days.locator("[data-pick]").count(), 22, "날짜별 등락은 최근 한 달(거래일 22일)만");
       const jump = (d) => page.locator("[data-jump]").evaluate((el, v) => { el.value = v; el.dispatchEvent(new Event("change", { bubbles: true })); }, d);
       const old = await page.locator("[data-jump]").getAttribute("min");      // 한 달보다 오래된 날을 골라도 그대로 열림
       await jump(old);
-      await page.waitForFunction(() => !document.querySelector("#rec-days [aria-current]"));
-      assert.equal(await days.locator('[data-pick]:not([tabindex="-1"])').count(), 1);
+      await page.waitForFunction((d) => document.querySelector(".th-t .on")?.dataset.pick === d, old);
       await jump("2026-10-29");
-      await page.waitForFunction(() => document.querySelector("#rec-days [aria-current]"));
-      assert.equal(await day("2026-10-29").locator(".dy-k").getAttribute("aria-label"), "자사 보도자료 2건");
-      // 누르거나 화살표로 날짜를 옮기고, 소식 없는 날은 가까운 소식으로 이어 줌
-      if (width <= 720) for (const _ of [1, 2]) await page.locator('#rec-head [data-step="-1"]').click();
-      else {
-        await day("2026-10-28").click();
-        await page.keyboard.press("ArrowDown");
-        await page.waitForFunction(() => document.activeElement?.dataset.pick === "2026-10-27" && document.activeElement.getAttribute("aria-current"));
-      }
+      await page.waitForFunction(() => document.querySelector(".th-t .on")?.dataset.pick === "2026-10-29");
+      // 화살표나 테마 표의 줄로 날짜를 옮기고, 소식 없는 날은 가까운 소식으로 이어 줌
+      await page.locator('#rec-head [data-step="-1"]').click();
+      await page.locator('.th-t [data-pick="2026-10-27"]').locator("td").first().click();
       assert.match(await page.locator("#rec-news").innerText(), /10\/27 소식 없음[\s\S]*가까운 날 소식/);
       await page.locator("#rec-news .near [data-pick]").first().click();
       await page.locator("#rec-news [data-news]").first().waitFor();
@@ -99,10 +90,17 @@ async function main() {
         assert.ok(box.kq <= box.card + 1 && box.more <= box.card + 1 && box.gap < 6, `폰 ${w}: ${JSON.stringify(box)}`);
       }
       await page.setViewportSize({ width, height });
+      // 넓은 화면: 테마 등락표와 52주·PER이 한 줄에 나란히, 겹치거나 넘치지 않음
+      if (width > 980) for (const w of [1000, 1240, 1280, 1420, 1440, 1920]) {
+        await page.setViewportSize({ width: w, height });
+        const b = await page.evaluate(() => { const [g, s] = [".b-seg", "#rec-side"].map((q) => document.querySelector(q).getBoundingClientRect()); return { gap: s.left - g.right, top: s.top - g.top, spill: [...document.querySelectorAll("#rec-side *, .th-t *")].filter((e) => e.getClientRects().length && !e.closest(".tip-box") && e.getBoundingClientRect().right > (s.left <= e.getBoundingClientRect().left ? s.right : g.right) + 1).map((e) => e.className + e.textContent.slice(0, 20)) }; });
+        assert.ok(Math.abs(b.gap) < 1 && Math.abs(b.top) < 1 && !b.spill.length, `${w}: ${JSON.stringify(b)}`);
+      }
+      await page.setViewportSize({ width, height });
       // 차트 ↔ 표: 같은 자리에서 바꾸고, 줄을 누르면 그날 소식. 좁은 화면은 시세·수급으로 나눔
       const wide = width >= 1240, table = page.locator("#rec-table"), trs = table.locator("tbody tr"), heads = () => table.locator("thead th").evaluateAll((xs) => xs.map((x) => x.textContent.replace(/[▾↕]/g, "")));
       await page.locator('[data-mode="table"]').click();
-      assert.deepEqual([await page.locator("#rec-chart").isVisible(), await page.locator("#rec-days").isVisible(), await page.locator('[data-range="1d"]').isVisible()], [false, false, false]);
+      assert.deepEqual([await page.locator("#rec-chart").isVisible(), await page.locator('[data-range="1d"]').isVisible()], [false, false]);
       assert.equal(await page.locator('[data-range][aria-pressed="true"]').getAttribute("data-range"), "1m");
       assert.deepEqual(await heads(), wide ? ["날짜", "종가", "등락", "KOSDAQ", "시가", "고가", "저가", "거래량", "외국인", "기관", "개인"] : ["날짜", "종가", "등락", "거래량"]);
       assert.deepEqual(await table.locator("thead .g").allInnerTexts().then((xs) => xs.map((x) => x.replace(/[▾↕\s]/g, ""))), wide ? ["시가", "거래량"] : [], "묶음 구분선");
@@ -116,8 +114,8 @@ async function main() {
         const v = await nums(col);
         assert.deepEqual(v, [...v].sort((a, b) => b - a), key);
       }
-      // 오르면 빨강, 내리면 파랑 글자
-      const odd = await table.locator("tbody td").evaluateAll((xs) => xs.filter((x) => /^[+−](?!0\.00%)/.test(x.textContent)).map((x) => [x.textContent, getComputedStyle(x.firstElementChild).color]).filter(([t, c]) => { const [r, , b] = c.match(/[\d.]+/g).map(Number); return (t[0] === "+") !== (r > b); }));
+      // 오르면 빨강, 내리면 파랑: 조금 움직인 날도. 등락 칸은 배경도
+      const odd = await table.locator("tbody td").evaluateAll((xs) => xs.filter((x) => /^[+−](?!0\.00%)/.test(x.textContent)).flatMap((x) => { const e = x.firstElementChild, c = getComputedStyle(e); return [c.color, ...(e.matches(".tint") ? [c.backgroundColor] : [])].map((k) => [x.textContent, k]); }).filter(([t, c]) => { const [r, , b] = c.match(/[\d.]+/g).map(Number); return (t[0] === "+") !== (r > b); }));
       assert.deepEqual(odd, [], "부호와 글자색");
       assert.equal(await page.evaluate(() => document.activeElement.dataset.tsort), "volume", "정렬한 뒤에도 초점이 남음");
       await table.locator('[data-tsort="date"]').click();

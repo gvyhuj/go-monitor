@@ -1095,7 +1095,7 @@
   // 주가 기록 (로빈후드·토스 종목 화면 참고): 기간 탭이 있는 큰 차트가 주인공, 선 위에 그날 소식 점,
   // 아래 고른 날 요약 + 그날 1분 차트(구간 골라 원인 묻기). 날마다 등락은 [일별 표]
   const NARROW = matchMedia("(max-width: 720px)");      // 폰 화면 (app.css와 같은 기준)
-  const WIDE = matchMedia("(min-width: 1240px)");       // 표가 모든 열을 담는 너비 (app.css의 세 칸 화면과 같은 기준)
+  const WIDE = matchMedia("(min-width: 1240px)");       // 표가 모든 열을 담는 너비 (app.css와 같은 기준)
   const calState = { range: "1d", sel: null, from: "", to: "", table: false, sort: "date", big: false, flow: false, n: 8 };   // table 이하: 차트 자리의 일별 표
   const daysState = { range: "all", dir: "", th: 5, from: "", to: "" };   // 일별 표: 기간, 등락 고르기
   const MAIN_DISC = new Set(["A", "B", "C", "I", "K"]);       // 정기(실적)·주요사항·발행·거래소 공시·거래소 조치
@@ -1170,7 +1170,7 @@
     sortNews();
     const latest = daily[daily.length - 1].date;
     if (!calState.sel || !price[calState.sel]) calState.sel = latest;
-    const fillDay = () => { PAST_DAY = calState.sel === latest ? null : calState.sel; drawNews(); $(".b-seg", box).innerHTML = segHtml(); drawHeadSide(); };
+    const fillDay = () => { PAST_DAY = calState.sel === latest ? null : calState.sel; drawNews(); drawHeadSide(); };
     api("/api/events").then((d) => { events = d.events || []; if ($("#view")) fillDay(); }).catch(() => {});
     const isPr = (a) => a.kind === "pr" || a.kind === "company";
     const news = (ds) => {
@@ -1185,7 +1185,6 @@
     const tint = (v) => (v == null ? "" : `${v < 0 ? "dn" : "up"}${v ? Math.min(4, Math.floor(Math.abs(v) * 50) + 1) : 0}`);
     const chgOf = (x) => { const lv = x.date === latest ? liveFor(latest) : null; return lv ? lv.chg : x.change; };
     const cell = (x) => { const v = chgOf(x); return `<b class="tint ${tint(v)}">${v == null ? "-" : pct(v)}</b>`; };
-    const marksOf = (ds, cls) => { const n = news(ds), ks = MARKS.filter(([k]) => n[k]); return `<span class="${cls}" ${ks.length ? `role="img" aria-label="${ks.map(([k, t]) => `${t} ${n[k]}건`).join(", ")}"` : ""}>${ks.map(([k]) => `<i class="mk ${k}"></i>`).join("")}</span>`; };
     const dayName = (ds) => `${mdOf(ds)} <small>${"일월화수목금토"[new Date(ds).getUTCDay()]}</small>`;
     // KOSDAQ도 가격과 같은 실시간 시세(중계 15초·정기 갱신)에서. 그날 시세가 없으면 일봉 값
     const kosdaqOf = (x) => { const k = x.date === latest && liveFor(latest) && STATUS.kosdaq; return k && k.change_pct != null && k.traded_at?.slice(0, 10) === x.date ? k.change_pct / 100 : x.kosdaq; };
@@ -1222,26 +1221,6 @@
       box.querySelectorAll("[data-mode]").forEach((b) => b.setAttribute("aria-pressed", String((b.dataset.mode === "table") === t)));
       box.querySelectorAll("[data-flow]").forEach((b) => b.setAttribute("aria-pressed", String((b.dataset.flow === "1") === calState.flow)));
       box.querySelectorAll("[data-range]").forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.range === rangeOf())));
-    }
-    function drawDays() {
-      if (calState.table) { drawTable(); return; }
-      const month = daily.slice(-22).reverse(), old = calState.sel < month[month.length - 1].date;      // 최근 한 달만
-      const el = $("#rec-days ol"), html = month.map((x, i) => {
-        const on = x.date === calState.sel;
-        return `<li><button type="button" data-pick="${x.date}" ${on ? 'aria-current="date"' : old && !i ? "" : 'tabindex="-1"'}><span>${dayName(x.date)}</span>
-          ${marksOf(x.date, "dy-k")}${cell(x)}</button></li>`;
-      }).join("");
-      if (el._html === html) return;
-      const focus = el.contains(document.activeElement), moved = el._sel !== calState.sel;
-      el._html = html; el._sel = calState.sel; el.innerHTML = html;
-      const on = $("[aria-current]", el);
-      if (!on) return;
-      if (focus) on.focus({ preventScroll: true });
-      if (moved) {      // 고른 날이 목록 안에 보이게 (페이지는 움직이지 않음)
-        const a = el.getBoundingClientRect(), b = on.getBoundingClientRect();
-        if (b.top < a.top || b.bottom > a.bottom) el.scrollTop += b.top - a.top - a.height / 3;
-        if (b.left < a.left || b.right > a.right) el.scrollLeft += b.left - a.left - a.width / 3;
-      }
     }
     // 소식 없는 날: 가까운 거래일의 소식 세 건으로 바로 가기
     function nearNews(ds) {
@@ -1309,8 +1288,8 @@
           <div class="rec-main"><div class="rec-left"><div id="rec-chart"></div><div id="rec-table"></div>
             <div class="rec-legend">${markKey}</div></div>
           </div>
-        </section><section id="rec-days" aria-label="날짜별 등락"><h3>날짜별 등락</h3><ol></ol></section>
-        <section id="rec-day"></section><section class="tml" id="rec-news" aria-label="그날 소식"></section><aside class="rec-side" id="rec-side"></aside><div class="tcard b-seg">${segHtml()}</div></div>`;
+        </section>
+        <section id="rec-day"></section><section class="tml" id="rec-news" aria-label="그날 소식"></section><aside class="rec-side" id="rec-side"></aside><div class="tcard b-seg"></div></div>`;
       const news = $("#rec-news", box);
       news.onmouseover = (ev) => { if (!NARROW.matches) pointNews(ev.target.closest("[data-news]"), true); };
       news.onmouseout = (ev) => { if (!NARROW.matches) pointNews(ev.target.closest("[data-news]"), false); };
@@ -1425,10 +1404,11 @@
     }
     function drawHeadSide() {
       displayedQuoteSig = quoteSig();
-      const h = $("#rec-head"), s = $("#rec-side");
+      const h = $("#rec-head"), s = $("#rec-side"), g = $(".b-seg", box), seg = segHtml();
+      if (g && g._html !== seg) { g.innerHTML = seg; g._html = seg; }
       if (h) { h.innerHTML = headHtml(); countUp(h); }      // 날짜를 바꾸면 가격·등락·KOSDAQ 숫자가 이전 값에서 새 값으로
       if (s) s.innerHTML = sideHtml();
-      drawDays();
+      if (calState.table) drawTable();
       // 가장 최근 거래일이 +10% 이상: 하루에 한 번 축하 종이 조각
       if (calState.sel === latest && price[latest]) { const lv = liveFor(latest); confettiOnce(latest, lv ? lv.chg : price[latest].change); }
     }
@@ -1453,12 +1433,14 @@
     const themeUrl = (k) => naverThemeUrl(THEME_NOS[k]) || null;
     // 기록 전 날: 다른 분류(WICS)로 채우지 않고 '-' + 이유 (칸 이름 옆 '기록 전', 마우스를 올리면 설명)
     const noThemeTip = () => `네이버는 테마 등락률의 지난 기록을 주지 않아${themeFrom() ? ` ${mdOf(themeFrom())}부터` : ""} 직접 기록합니다. 그 전 날은 비어 있습니다.`;
+    // 이 종목과 테마의 등락률을 날짜별로 나란히: 고른 날부터 거슬러 5거래일. 폰 폭에 여섯 칸이 들어가게 소수 한 자리
     function segHtml() {
-      const x = daily[selRow()], th = x.themes || {}, names = themeNames(), none = !Object.keys(th).length;
-      return `<span class="tl">${mdOf(x.date)} 테마 등락 <small class="muted">네이버 테마${none && names.length ? ` · <span title="${esc(noThemeTip())}">기록 전 ⓘ</span>` : ""}</small></span>
-          <span class="seg-chips">${names.length ? names.map((k) =>
-            `<button type="button" class="seg-chip" data-theme="${esc(k)}" title="${esc(none ? noThemeTip() : `${k} · 누르면 이 테마의 그날 오른·내린 종목`)}">${esc(themeLabel(k))} <b class="${th[k] == null ? "" : sgnCls(th[k])}">${th[k] == null ? "-" : pct(th[k])}</b></button>`).join("")
-            : `<span class="muted">테마 기록이 아직 없습니다</span>`}</span>`;
+      const at = selRow(), names = themeNames(), days = daily.slice(Math.max(0, at - 4), at + 1).reverse(), none = days.some((d) => !Object.keys(d.themes || {}).length);
+      if (!names.length) return '<h3 class="th-h">이 종목과 테마 등락</h3><p class="muted">테마 기록이 아직 없습니다</p>';
+      const td = (v, c = "") => { const t = v == null ? "-" : pct(v, 1); return `<td class="${c} ${/[1-9]/.test(t) ? sgnCls(v) : ""}"${v == null ? "" : ` title="${pct(v)}"`}>${t}</td>`; };
+      return `<h3 class="th-h">이 종목과 테마 등락 <small>네이버 테마 · 최근 ${days.length}거래일${none ? ` · <span title="${esc(noThemeTip())}">기록 전 ⓘ</span>` : ""}</small></h3>
+        <table class="th-t"><thead><tr><th scope="col">날짜</th><th scope="col" class="me">이 종목</th>${names.map((k) => `<th scope="col"><button type="button" data-theme="${esc(k)}" title="${esc(k)} · 누르면 이 테마의 그날 오른·내린 종목">${esc(themeLabel(k).split("/")[0])}</button></th>`).join("")}</tr></thead>
+        <tbody>${days.map((d) => `<tr data-pick="${d.date}"${d.date === calState.sel ? ' class="on"' : ""}><th scope="row">${dayName(d.date)}</th>${td(chgOf(d), "me")}${names.map((k) => td((d.themes || {})[k])).join("")}</tr>`).join("")}</tbody></table>`;
     }
     // 테마 칸을 누르면: 그날 등락률, 오른·내린 종목 수, 많이 오른·내린 종목 5개씩, 네이버 테마 화면 링크
     function openTheme(k) {
@@ -1656,7 +1638,7 @@
         stopChartEntry();
         calState.table = !calState.table; calState.n = 8;
         $("#rec-kq").replaceChildren();
-        drawMode(); drawDays(); lineChart(); dayPanel(); dayChart();
+        drawMode(); if (calState.table) drawTable(); lineChart(); dayPanel(); dayChart();
         return;
       }
       if (flow) { calState.flow = flow.dataset.flow === "1"; drawMode(); drawTable(); return; }
@@ -1693,13 +1675,7 @@
       if (e && e.closest(".day-card") && !e.closest(".range-panel")) { openEvent(+e.dataset.id); return; }
     };
     box.onkeydown = (ev) => {
-      const dy = ev.target.closest("#rec-days [data-pick]"), mv = { ArrowDown: 1, ArrowRight: 1, ArrowUp: -1, ArrowLeft: -1 }[ev.key];
-      if (dy && mv) {      // 날짜 목록은 화살표로 옮김 (Tab은 고른 날 하나에만 섬)
-        ev.preventDefault();
-        const x = daily[daily.findIndex((y) => y.date === dy.dataset.pick) - mv];
-        if (x) pick(x.date);
-        return;
-      }     // 숫자 입력 막기: Enter·스페이스·↓는 달력 열기, Tab·Esc는 그대로
+      // 숫자 입력 막기: Enter·스페이스·↓는 달력 열기, Tab·Esc는 그대로
       if (ev.target.matches("[data-head].is-click") && (ev.key === "Enter" || ev.key === " ")) { ev.preventDefault(); openHead(); return; }
       const j = ev.target.closest("[data-jump]");
       if (!j || ev.key === "Tab" || ev.key === "Escape") return;
@@ -1724,7 +1700,7 @@
     renderQuote();
     if (recResize) window.removeEventListener("resize", recResize);
     let rz = null;
-    recResize = () => { clearTimeout(rz); rz = setTimeout(() => { if ($("#rec-chart")) { lineChart(); drawDays(); } }, 200); };
+    recResize = () => { clearTimeout(rz); rz = setTimeout(() => { if ($("#rec-chart")) { lineChart(); if (calState.table) drawTable(); } }, 200); };
     window.addEventListener("resize", recResize);
     // 새 소식·새로 나온 1시간 뒤 값을 화면을 다시 열지 않아도 (받은 판이 그대로면 저장해 둔 것을 돌려줌)
     const refreshNews = async () => {
@@ -1732,7 +1708,7 @@
       const [next, ev] = await Promise.all([getNews(), api("/api/events").catch(() => null)]);
       if (!$("#rec-news")) return;
       [arts, discs, hours] = next; if (ev) events = ev.events || [];
-      sortNews(); drawNews(); drawDays();
+      sortNews(); drawNews();
     };
     // 오늘 줄(고가·저가·종가·거래량·수급)을 새 시세로, 열어 둔 사이 새 거래일이 시작됐으면 화면을 오늘로 다시 엶
     const syncToday = async () => {
@@ -1741,7 +1717,7 @@
       if (row.date > latest) { if ($("[data-range-form]:not([hidden])", box)) return; if (calState.sel === latest) calState.sel = null; route(); return; }
       Object.assign(today, today.live ? { live: false } : {}, row);      // 장 마감 뒤에는 확정된 일봉·수급으로
       if (JSON.stringify(today) === old && quoteSig() === displayedQuoteSig) return;
-      if (calState.sel === latest) drawHeadSide(); else drawDays();
+      if (calState.sel === latest) drawHeadSide(); else if (calState.table) drawTable();
       if (was !== today.close && calState.range !== "1d") { if (!$(".rc-svg:hover", box)) lineChart(); const h = $(".rec-day-head", box); if (h) h.innerHTML = dayHead(); }
     };
     const redrawToday = () => {      // 1일 탭에서 최근 거래일을 보고 있으면 새로 (구간 원인 입력 중이면 그대로)

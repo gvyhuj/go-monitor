@@ -385,8 +385,8 @@ async function main() {
       await page.getByPlaceholder("비밀번호", { exact: true }).fill(PASSWORD);
       await page.getByRole("button", { name: "들어가기", exact: true }).click();
       const seg = page.locator("#rec-bento .b-seg");
-      await seg.locator(".seg-chip").first().waitFor();
-      assert.match(await seg.innerText(), /10\/28 테마 등락\s*네이버 테마[\s\S]*방위산업\/전쟁 및 테러\s*\+0\.80%[\s\S]*우주항공산업\s*−2\.40%/);
+      await seg.locator("[data-theme]").first().waitFor();
+      assert.match(await seg.innerText(), /이 종목과 테마 등락\s*네이버 테마[\s\S]*이 종목\s*방위산업\s*우주항공산업\s*10\/28 \S\s*\S+\s*\+0\.8%\s*−2\.4%/);
       assert.doesNotMatch(await seg.innerText(), /WICS|반도체/);
       await seg.getByRole("button", { name: /우주항공산업/ }).click();
       const pop = page.locator("#ind-modal");
@@ -408,8 +408,8 @@ async function main() {
       await page.locator('.rec-tabs button[data-range="1d"]').click();
       await page.locator('[data-step="-1"]').first().click();
       await page.locator('[data-step="-1"]').first().click();
-      await page.waitForFunction(() => /10\/26 테마 등락/.test(document.querySelector("#rec-bento .b-seg").innerText));
-      assert.match(await seg.innerText(), /기록 전[\s\S]*방위산업\/전쟁 및 테러\s*-[\s\S]*우주항공산업\s*-/);
+      await page.waitForFunction(() => /10\/26/.test(document.querySelector("#rec-bento .b-seg .on").innerText));
+      assert.match(await seg.innerText(), /기록 전[\s\S]*방위산업\s*우주항공산업\s*10\/26 \S\s*\S+\s*-\s*-/);
       assert.match(await seg.locator("[title*='10/27부터']").first().getAttribute("title"), /지난 기록을 주지 않아 10\/27부터/);
       await seg.getByRole("button", { name: /우주항공산업/ }).click();
       assert.match(await pop.innerText(), /이 날은 테마 기록이 없습니다[\s\S]*네이버에서 보기/);
@@ -512,7 +512,7 @@ async function main() {
       await page.getByPlaceholder("비밀번호", { exact: true }).fill(PASSWORD);
       await page.getByRole("button", { name: "들어가기", exact: true }).click();
       const seg = page.locator("#rec-bento .b-seg");
-      await seg.locator(".seg-chip").first().waitFor();
+      await seg.locator("[data-theme]").first().waitFor();
       await seg.getByRole("button", { name: /우주항공산업/ }).click();
       const pop = page.locator("#ind-modal");
       await pop.locator("#ind-body .ind-rate").waitFor();
