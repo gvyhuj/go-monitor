@@ -1695,7 +1695,8 @@ svg:has(.dl-ax) { overflow: visible; }
 @media (min-width: 981px) {
   /* 관제실: 가운데 차트, 오른쪽 소식. 날짜는 차트 아래 띠, 넓은 화면에서는 왼쪽 목록 */
   main:has(.bento) { padding: 0; }
-  .wrap:has(> #view .bento) { max-width: none; padding: 0; }
+  .band-inner, main > .wrap { max-width: none; padding: 0 24px; }      /* 머리와 본문의 왼쪽 선을 모든 화면에서 같게 */
+  main > .wrap:has(> #view .bento) { padding: 0; }
   .bento { --l: 57%; grid-template: repeat(8, auto) 1fr / minmax(0, 1fr) 372px; gap: 0; min-height: calc(100vh - 59px); }
   .bento > .rec-card { display: contents; }
   .bento > *, .bento > .rec-card > * { grid-column: 1; margin: 0 24px; }
