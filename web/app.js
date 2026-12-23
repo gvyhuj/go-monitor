@@ -1336,7 +1336,7 @@
             <div class="rec-bar"><span id="rec-kq"></span>
               <span class="dt-sub" role="group" aria-label="표에 볼 것"><button type="button" data-flow="0">시세</button><button type="button" data-flow="1">수급</button></span>
               <label class="dt-big"><input type="checkbox" data-big ${calState.big ? "checked" : ""}>2% 이상 움직인 날만</label>
-              <span class="dt-mode" role="group" aria-label="보는 방법"><button type="button" data-mode="chart"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 17l6-6 4 4 8-9"/></svg>차트</button><button type="button" data-mode="table"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="5" width="16" height="14" rx="1"/><path d="M4 10h16M10 10v9"/></svg>표</button></span></div></div>
+              <span class="dt-mode" role="group" aria-label="보는 방법"><button type="button" data-mode="chart"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 17l6-6 4 4 8-9"/></svg>차트</button><button type="button" data-mode="table"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="5" width="16" height="14" rx="1"/><path d="M4 10h16M10 10v9"/></svg>일별 표</button></span></div></div>
           ${periodHtml(daily, calState, "data-period")}
           <div id="rec-head"></div>
           <div class="rec-main"><div class="rec-left"><div id="rec-chart"></div><div id="rec-table"></div>
