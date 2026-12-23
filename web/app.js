@@ -290,7 +290,7 @@
   }
   async function cloudApi(path) {
     const u = new URL(path, location.origin), p = u.pathname, q = Object.fromEntries(u.searchParams);
-    const L = await cloudLive();
+    const L = await cloudLive().catch((e) => { if (LIVE && p !== "/api/status") return LIVE; throw e; });      // 잠깐 끊기면 받아 둔 판으로 (끊김 표시는 상태 확인에서)
     if (p === "/api/status") return { ...L.status, viewer: "cloud", published_at: L.published_at };
     if (p === "/api/intraday") {
       const date = q.date || L.intraday.date;
@@ -692,7 +692,6 @@
       STATUS = await api("/api/status");
       applyRelay();
     } catch (e) {
-      STATUS = null;
       setEngine("stopped", "화면 서버 연결 끊김");
       showAlert(`<strong>화면 서버에 연결할 수 없습니다.</strong> 01_프로그램_실행.bat을 다시 실행해 주세요.`);
       return;
@@ -1163,11 +1162,11 @@
       const lv = await api("/api/intraday"), lb = (lv && lv.bars) || [], last = daily[daily.length - 1];
       if (lv && lv.date > last.date && lb.length) {
         // 현재가·등락·KOSDAQ은 첫 화면 큰 가격과 같은 값 (1분봉은 1분마다 받아 15초마다 받는 현재가보다 늦음)
-        const now = liveFor(lv.date), k = now && STATUS.kosdaq, kq = k && k.change_pct != null && k.traded_at?.slice(0, 10) === lv.date ? k.change_pct / 100 : null;
-        const close = now ? now.price : lb[lb.length - 1].c, kc = lv.kosdaq && lv.kosdaq.length ? lv.kosdaq[lv.kosdaq.length - 1].c : null;
-        const base = lv.prev_close || last.close;
-        daily.push({ date: lv.date, close, open: lb[0].o, high: Math.max(close, ...lb.map((b) => b.h)), low: Math.min(close, ...lb.map((b) => b.l)),
-          volume: lb.reduce((s, b) => s + (b.v || 0), 0), change: now ? now.chg : base ? close / base - 1 : null,
+        const now = liveFor(lv.date), rq = now && now.open && STATUS.quote.relay ? STATUS.quote : {}, k = now && STATUS.kosdaq, kq = k && k.change_pct != null && k.traded_at?.slice(0, 10) === lv.date ? k.change_pct / 100 : null;
+        const close = now ? now.price : lb[lb.length - 1].c, kc = kq != null && k.price ? k.price : lv.kosdaq && lv.kosdaq.length ? lv.kosdaq[lv.kosdaq.length - 1].c : null;
+        const base = lv.prev_close || last.close, hl = now && now.ext ? [] : [close];      // 고가·저가는 정규장만: 장외 가격은 섞지 않음
+        daily.push({ date: lv.date, close, open: lb[0].o, high: Math.max(...hl, rq.high || 0, ...lb.map((b) => b.h)), low: Math.min(...hl, rq.low || Infinity, ...lb.map((b) => b.l)),
+          volume: rq.volume || lb.reduce((s, b) => s + (b.v || 0), 0), change: now ? now.chg : base ? close / base - 1 : null,
           kosdaq: kq != null ? kq : kc && last.kosdaq_close ? kc / last.kosdaq_close - 1 : null, kosdaq_close: kc,
           foreign: null, organ: null, individual: null, foreign_ratio: null, themes: lv.themes || null, theme_info: lv.theme_info || null,
           foreign_est: lv.foreign_est || null, traders: lv.traders_live || null, live: true });
@@ -1182,10 +1181,10 @@
     const box = $("#view");
     box.innerHTML = `<p class="loading">불러오는 중…</p>`;
     let daily, arts, discs, hours, events = [];
-    const getNews = () => Promise.all([
-      api("/api/articles").then((d) => d.items || []).catch(() => []),
-      api("/api/disclosures").then((d) => d.items || []).catch(() => []),
-      api("/api/hours").catch(() => ({})),
+    const getNews = () => Promise.all([      // 못 받으면 보던 것을 그대로
+      api("/api/articles").then((d) => d.items || []).catch(() => arts || []),
+      api("/api/disclosures").then((d) => d.items || []).catch(() => discs || []),
+      api("/api/hours").catch(() => hours || {}),
     ]);
     try {
       [daily, [arts, discs, hours]] = await Promise.all([
@@ -1227,8 +1226,7 @@
     // 차트 자리의 일별 표. 줄을 누르면 그날 소식. 좁은 화면은 시세·수급으로 나누고 여덟 줄부터
     function drawTable() {
       const el = $("#rec-table"), wide = WIDE.matches, net = (v) => (v == null ? "-" : `${v > 0 ? "+" : v < 0 ? "−" : ""}${int(Math.abs(v))}`);
-      const live = liveFor(latest), q = (STATUS && STATUS.quote) || {}, now = live && live.open && q.relay ? { high: q.high, low: q.low, volume: q.volume } : {};
-      const day = (x) => (x.date === latest && live ? { ...x, ...now, close: live.price } : x);
+      const live = liveFor(latest), day = (x) => (x.date === latest && live ? { ...x, close: live.price } : x);
       const COLS = { close: ["종가", (x) => won(x.close), "b"], change: ["등락", cell], kosdaq: ["KOSDAQ", (x) => { const v = kosdaqOf(x); return v == null ? "-" : pct(v); }, "q"],
         open: ["시가", (x) => won(x.open), "q"], high: ["고가", (x) => won(x.high), "q"], low: ["저가", (x) => won(x.low), "q"], volume: ["거래량", (x) => int(x.volume)],
         foreign: ["외국인", (x) => net(x.foreign)], organ: ["기관", (x) => net(x.organ)], individual: ["개인", (x) => net(x.individual)] };
@@ -1605,6 +1603,7 @@
       let d = null;
       try { d = await api(`/api/intraday?date=${ds}`); } catch (_) { d = null; }   // 날짜로 받음 (장중엔 일봉 마지막 날 ≠ 실시간 분봉 날)
       if (d && d.date !== ds) d = null;
+      if (silent && !d) return;      // 못 받으면 보던 차트를 그대로
       let coarseIv = null;
       if (!d || !d.bars || !d.bars.length) {
         try {
@@ -1658,13 +1657,14 @@
       revealRecordChart($(".day-chart", art));
     }
 
+    function dayHead() {
+      const px = price[calState.sel];
+      return `<h3>${dayLabel(px.date)} <small class="muted">1분 차트</small></h3>
+          <b class="num ${sgnCls(px.change)}">${px.change == null ? "-" : pct(px.change)}</b><span class="muted">KOSDAQ ${px.kosdaq == null ? "-" : pct(px.kosdaq)}</span>`;
+    }
     function dayPanel() {
-      const ds = calState.sel, px = price[ds], ar = artDay[ds] || [], dc = discDay[ds] || [];
-      const li = (href, meta, title) => `<li><span class="muted">${meta}</span> <a href="${href}">${esc(title)}</a></li>`;
       $("#rec-day").innerHTML = calState.table || calState.range === "1d" ? "" : `<section class="panel rec-daycard">
-        <div class="rec-day-head"><h3>${dayLabel(ds)} <small class="muted">1분 차트</small></h3>
-          ${px ? `<b class="num ${sgnCls(px.change)}">${px.change == null ? "-" : pct(px.change)}</b><span class="muted">KOSDAQ ${px.kosdaq == null ? "-" : pct(px.kosdaq)}</span>` : ""}
-</div>
+        <div class="rec-day-head">${dayHead()}</div>
         <div id="rec-daychart" class="rec-daychart"></div>
 </section>`;
     }
@@ -1765,13 +1765,23 @@
       [arts, discs, hours] = next; if (ev) events = ev.events || [];
       sortNews(); drawNews(); drawDays();
     };
+    // 오늘 줄(고가·저가·종가·거래량·수급)을 새 시세로, 열어 둔 사이 새 거래일이 시작됐으면 화면을 오늘로 다시 엶
+    const syncToday = async () => {
+      const rows = await api("/api/daily").then(keepDaily).then(withLiveDay).catch(() => []), row = rows.pop(), today = price[latest], was = today.close, old = JSON.stringify(today);
+      if (!row || !$("#rec-chart")) return;
+      if (row.date > latest) { if ($("[data-range-form]:not([hidden])", box)) return; if (calState.sel === latest) calState.sel = null; route(); return; }
+      Object.assign(today, today.live ? { live: false } : {}, row);      // 장 마감 뒤에는 확정된 일봉·수급으로
+      if (JSON.stringify(today) === old && quoteSig() === displayedQuoteSig) return;
+      if (calState.sel === latest) drawHeadSide(); else drawDays();
+      if (was !== today.close && calState.range !== "1d") { if (!$(".rc-svg:hover", box)) lineChart(); const h = $(".rec-day-head", box); if (h) h.innerHTML = dayHead(); }
+    };
     const redrawToday = () => {      // 1일 탭에서 최근 거래일을 보고 있으면 새로 (구간 원인 입력 중이면 그대로)
       const host = calState.range === "1d" ? "#rec-chart" : "#rec-daychart";
       if (calState.sel !== latest || !$(host) || $(`${host} [data-range-form]:not([hidden])`)) return;
       dayChart(true);
     };
-    timers.push(setInterval(() => refreshNews().then(redrawToday), 30000));
-    onRelay = () => { if (calState.sel === latest) drawHeadSide(); redrawToday(); };   // 실시간 값이 오면 큰 가격·주요 숫자·1분 차트를 바로
+    timers.push(setInterval(() => refreshNews().then(syncToday).then(redrawToday), 30000));
+    onRelay = () => syncToday().then(redrawToday);   // 실시간 값이 오면 큰 가격·주요 숫자·1분 차트를 바로
     onStatusQuote = () => {
       if (calState.sel === latest && quoteSig() !== displayedQuoteSig) drawHeadSide();
     };
