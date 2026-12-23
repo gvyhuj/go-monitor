@@ -87,6 +87,26 @@ def _unzip(raw: bytes) -> bytes:
     return gzip.decompress(raw) if raw[:2] == b'\x1f\x8b' else raw
 
 
+def own_press_1223(code: str) -> int:
+    """1회용 (사용자 요청): 12/23 09시대 초에 두 매체가 실은 같은 보도자료를 한 묶음·자사로. 두 매체가 다 모였을 때만, 바꾼 기사 수."""
+    with connect() as conn:
+        rows = conn.execute("SELECT id, office FROM articles WHERE symbol=? AND office IN ('이데일리', '파이낸셜뉴스') "
+                            "AND ts >= '2026-12-23T09:00' AND ts < '2026-12-23T09:15' ORDER BY ts, id", (code,)).fetchall()
+        if len({r["office"] for r in rows}) < 2:
+            return 0
+        ids = [r["id"] for r in rows]
+        conn.executemany("INSERT OR IGNORE INTO article_links(a, b) VALUES (?, ?)", [(x, ids[0]) for x in ids[1:]])
+        conn.executemany("UPDATE articles SET kind_override='pr' WHERE id=?", [(x,) for x in ids])
+    from core.articles import group_stories
+    group_stories(code)
+    return len(ids)
+
+
+def split_1223(log):
+    """1회용 (사용자 요청): 12/23 다른 내용인데 같은 묶음에 합쳐진 외부 기사 하나를 묶음에서 뺌 (대표라서 묶음 전체가 외부로 보였음)."""
+    apply_inbox({"type": "article_merge", "id": "gb539a9386e03b2d9b5", "into": None}, log)
+
+
 def apply_inbox(item: dict, log):
     """사이트에서 보낸 요청 하나를 기록에 반영."""
     t = item.get("type")
@@ -585,6 +605,19 @@ def main(argv) -> int:
         group_stories(code)
         set_state("articles:links_seed_v1", now.isoformat(timespec="minutes"))
         annotate("notice", f"합친 기사 쌍 {len(pairs)}개를 다시 쌓고 묶음을 다시 계산")
+
+    if not get_state("articles:own_press_1223"):
+        n_own = own_press_1223(code)
+        if n_own:
+            set_state("articles:own_press_1223", now.isoformat(timespec="minutes"))
+            annotate("notice", f"사용자 요청: 같은 보도자료 기사 {n_own}건을 한 묶음·자사로 바꿈")
+
+    if not get_state("articles:split_1223"):
+        split_1223(log)
+        set_state("articles:split_1223", now.isoformat(timespec="minutes"))
+        with connect() as conn:
+            left = conn.execute("SELECT COUNT(*) FROM article_links WHERE 'gb539a9386e03b2d9b5' IN (a, b)").fetchone()[0]
+        annotate("notice", f"사용자 요청: 잘못 합쳐진 외부 기사 1건을 묶음에서 뺌 (남은 연결 {left}건)")
 
     if not get_state("articles:reporter_retry_v4"):
         with connect() as conn:
