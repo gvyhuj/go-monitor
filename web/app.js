@@ -2820,7 +2820,7 @@
     seg.innerHTML = Object.keys(LABEL).map((v) => `<button type="button" data-v="${v}" aria-pressed="${artState.cat === v}">${LABEL[v]} <small></small></button>`).join("");
     seg.onclick = (ev) => {
       const b = ev.target.closest("button"); if (!b) return;
-      artState.cat = b.dataset.v;
+      artState.cat = b.dataset.v; overview = false;
       if (multi.on) { multi.ids.clear(); multi.cat = artState.cat; if (artState.cat === "disc") multi.on = false; }
       drawBulk(); renderList(); followTab();
     };
@@ -2847,16 +2847,19 @@
       renderList();
       followTab();
     };
-    // 탭·검색·조건을 바꾸면: 보던 기사가 목록에 있으면 그대로(겹치는 다른 기사만 새 목록으로), 없으면 오른쪽은 겹쳐 보기
+    // 탭·검색·조건을 바꾸면: 보던 기사가 목록에 있으면 그대로(겹치는 다른 기사만 새 목록으로), 없으면 목록 맨 위 기사.
+    // 겹쳐 보기는 [← 전체 기사 보기]를 눌렀을 때만 (그동안 조건을 바꿔도 겹쳐 보기 그대로, 탭을 바꾸면 다시 맨 위 기사)
+    let overview = false;
+    const topId = (cat) => { const x = shown(cat)[0]; return x ? x.lead || x.id : null; };
     function followTab() {
       const list = shown(artState.cat);
       const flat = artState.cat === "disc";
       const ids = flat ? list.map((x) => x.id) : list.flatMap((e) => e.ids);
       if (current && ids.includes(current)) { loadPR(current); return; }
-      current = null;
-      history.replaceState(null, "", "#/pr");
+      current = overview ? null : topId(artState.cat);
+      history.replaceState(null, "", current ? `#/pr/${current}` : "#/pr");
       renderList();
-      showOverview();
+      if (current) loadPR(current); else showOverview();
     }
     // 아무것도 고르지 않았을 때 오른쪽: 지금 목록의 기사 겹쳐 보기 (뉴스 반응 그래프)
     const listEl = $("#art-list");
@@ -2966,27 +2969,24 @@
       } catch (err) { msg.className = "form-msg err"; msg.textContent = err.message; }
     };
     drawBulk();
-    // 뉴스 기본 주소로 들어올 때만 최신 보도자료를 선택. 전체 보기와 자동 갱신은 선택 상태를 유지.
+    // 뉴스 기본 주소로 들어오면 맨 위 기사를 선택 (날짜를 골라 왔으면 누른 구분에서, 아니면 보도자료에서). 전체 보기와 자동 갱신은 선택 상태를 유지.
     if (!selId && selectLatest) {
-      const latest = shown("pr").reduce((best, e) => !best || byId.get(e.lead).ts > byId.get(best.lead).ts ? e : best, null);
-      if (latest) {
-        selId = latest.lead;
-        artState.cat = "pr";
-        history.replaceState(null, "", `#/pr/${selId}`);
-      }
-    }
+      const cat = artState.day ? artState.cat : "pr";
+      selId = topId(cat);
+      if (selId) { artState.cat = cat; history.replaceState(null, "", `#/pr/${selId}`); }
+    } else overview = !selId;
     let current = selId;
     // 목록에서 기사·공시를 누르면: 페이지를 다시 그리지 않고(스크롤 그대로) 오른쪽 상세만 바꿈. 주소는 바꿔 두어 뒤로 가기·공유 가능
     const openInPlace = (id) => {
       if (id === current) return;
-      current = id;
+      current = id; overview = false;
       history.pushState(null, "", `#/pr/${id}`);
       $("#art-list").querySelectorAll("button[data-id]").forEach((x) => x.setAttribute("aria-current", String(x.dataset.id === id)));
       loadPR(id);
       if (window.matchMedia && window.matchMedia("(max-width: 900px)").matches) $("#pr-detail").scrollIntoView({ block: "start", behavior: "smooth" });
     };
     const closeDetail = () => {
-      const was = current; current = null; lastSeen = was;
+      const was = current; current = null; lastSeen = was; overview = true;
       history.pushState(null, "", "#/pr");
       $("#art-list").querySelectorAll("button[data-id]").forEach((x) => x.setAttribute("aria-current", "false"));
       showOverview();
