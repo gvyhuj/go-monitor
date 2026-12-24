@@ -88,8 +88,33 @@ async function main() {
         assert.equal(await page.locator('#art-list button[data-id="2001"]').count(), 1);
       });
     }
+    // 날짜를 골라 뉴스로 오면 늘 기사 그래프부터 (겹쳐 보기는 [← 전체 기사 보기]를 눌렀을 때만)
+    for (const [d, go, id] of [["2026-10-21", "ext", "2004"], ["2026-10-15", "disc", "d20261015000901"], ["2026-10-15", "pr", "2003"]]) {
+      await check(`${d} ${go}를 누르면 그 구분의 기사 그래프`, async () => {
+        await page.evaluate(() => { location.hash = "#/"; });
+        await page.locator("#rec-head [data-jump]").waitFor();
+        await goDay(d);
+        await page.locator(`#q-news [data-go="${go}"]`).click();
+        await page.locator("#pr-close").waitFor({ timeout: 3000 });
+        assert.equal(await page.locator('#art-list button[aria-current="true"]').getAttribute("data-id"), id);
+        assert.equal(await page.locator(`#art-cat button[data-v="${go}"]`).getAttribute("aria-pressed"), "true");
+      });
+    }
+    await check("탭을 바꾸면 맨 위 기사, 전체 기사 보기를 누르면 겹쳐 보기 (조건을 바꿔도 그대로)", async () => {
+      await page.locator("#art-day button").click({ timeout: 3000 });
+      await page.locator('#art-cat button[data-v="ext"]').click();
+      await page.locator("#pr-close").waitFor({ timeout: 3000 });
+      assert.equal(await page.locator("#art-list button").first().getAttribute("aria-current"), "true");
+      await page.locator("#pr-close").click();
+      await page.locator("#pr-detail .rx-ov").waitFor();
+      await page.locator("#art-q").fill("충북");
+      assert.equal(await page.locator("#pr-close").count(), 0);
+      await page.locator("#art-q").fill("");
+      await page.locator('#art-cat button[data-v="pr"]').click();
+      await page.locator("#pr-close").waitFor({ timeout: 3000 });
+    });
   } finally { await browser.close(); server.close(); await fs.rm(dir, { recursive: true, force: true }); }
-  if (failed.length) throw new Error(`${failed.length}곳이 서로 다름`);
+  if (failed.length) throw new Error(`${failed.length}곳이 어긋남`);
   console.log("같은 값 검증 통과: 가격·등락·KOSDAQ·최고·최저·소식 건수가 화면마다 같음");
 }
 main().catch((e) => { console.error(e.message); process.exit(1); });
