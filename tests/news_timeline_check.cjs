@@ -47,14 +47,14 @@ async function main() {
       assert.equal(await page.locator(".moves > .mv").count(), 4);
       assert.equal(await more.innerText(), "3건 더");
       await more.click();
-      assert.equal(await page.locator(".mv-pop .mv:visible").count(), 7);
+      assert.equal(await page.locator(".mv-list .mv:visible").count(), 7);
       assert.deepEqual(await spot(), before);
       await page.mouse.click(5, 400);
-      assert.equal(await page.locator(".mv-pop .mv:visible").count(), 0);
+      assert.equal(await page.locator(".mv-list .mv:visible").count(), 0);
       await more.click();
-      await page.locator(".mv-pop .mv").nth(1).click();
+      await page.locator(".mv-list .mv").nth(1).click();
       await page.locator("#drawer.open").waitFor();
-      assert.equal(await page.locator(".mv-pop .mv:visible").count(), 0);
+      assert.equal(await page.locator(".mv-list .mv:visible").count(), 0);
       await page.keyboard.press("Escape");
       await page.mouse.move(5, 400);
       await page.waitForFunction((id) => document.querySelector(".tn-roll").firstElementChild.dataset.open !== id, first[0]);
@@ -64,6 +64,12 @@ async function main() {
       const held = await seen();
       await page.waitForTimeout(4500);
       assert.deepEqual(await seen(), held);
+      // 날짜를 옮겨 소식 건수가 바뀌어도(숫자가 커졌다 돌아오는 효과) 숫자는 제자리·제 모양
+      await page.locator('[data-step="-1"]').click();
+      await page.locator("#q-news b.mv-pop").first().waitFor();
+      await page.waitForTimeout(500);
+      const nums = await page.locator("#q-news b").evaluateAll((xs) => xs.map((x) => [getComputedStyle(x).position, x.getBoundingClientRect().width < 60]));
+      assert.deepEqual(nums, nums.map(() => ["static", true]));
       await page.close();
     }
     await Promise.all([[1280, 900], [390, 844]].map(async ([width, height]) => {

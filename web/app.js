@@ -1580,7 +1580,7 @@
       const top = [...moves].sort((x, y) => Math.abs(y.peak_return_5m) - Math.abs(x.peak_return_5m)).slice(0, 4);
       const mv = (e) => `<button type="button" class="mv" data-id="${e.id}" title="눌러서 자세히"><i class="${sgnCls(e.peak_return_5m)}"></i><span>${kindOf(e)}</span><span class="muted">${hhmm(e.peak_ts || e.start_ts)}</span><b class="${sgnCls(e.peak_return_5m)}">${pct(e.peak_return_5m, 1)}</b></button>`;
       if (moves.length) bar.innerHTML = `<div class="moves">${moves.filter((e) => top.includes(e)).map(mv).join("")}${moves.length > 4
-        ? `<details class="mv-more"${moreOpen ? " open" : ""}><summary>${moves.length - 4}건 더</summary><div class="mv-pop"><small class="muted">급등·급락 ${moves.length}건</small>${moves.map(mv).join("")}</div></details>` : ""}</div>`;
+        ? `<details class="mv-more"${moreOpen ? " open" : ""}><summary>${moves.length - 4}건 더</summary><div class="mv-list"><small class="muted">급등·급락 ${moves.length}건</small>${moves.map(mv).join("")}</div></details>` : ""}</div>`;
       // 차트 오른쪽 위 'KOSDAQ 겹쳐 보기' 스위치 (KOSDAQ 분봉·전일 종가가 있을 때만)
       if (d.kosdaq && d.kosdaq.length && d.kosdaq_prev_close && d.prev_close) {
         bar.insertAdjacentHTML("beforeend", `<button type="button" class="kq-switch" role="switch" aria-checked="${kqOn()}" title="KOSDAQ의 전일 대비 등락률을 이 종목 가격으로 바꿔 점선으로 겹쳐 봄 (전일 종가선에서 같은 높이 = 같은 등락률)"><span class="kq-dash" aria-hidden="true"></span>KOSDAQ 겹쳐 보기<span class="kq-track" aria-hidden="true"><span class="kq-knob"></span></span></button>`);
