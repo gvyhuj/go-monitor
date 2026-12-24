@@ -382,6 +382,10 @@ async function main() {
       await page.getByRole("button", { name: "들어가기", exact: true }).click();
       const seg = page.locator("#rec-bento .b-seg");
       await seg.locator(".seg-chip").first().waitFor();
+      // 테마 등락은 오른쪽 '주요 숫자' 안에 (PER·PBR 자리). 아래 따로 있던 줄은 없음
+      assert.equal(await page.locator("#rec-side .b-seg").count(), 1);
+      assert.equal(await seg.count(), 1);
+      assert.doesNotMatch(await page.locator("#rec-side").innerText(), /PER|PBR/);
       assert.match(await seg.innerText(), /10\/28 테마 등락\s*네이버 테마[\s\S]*방위산업\/전쟁 및 테러\s*\+0\.80%[\s\S]*우주항공산업\s*−2\.40%/);
       assert.doesNotMatch(await seg.innerText(), /WICS|반도체/);
       await seg.getByRole("button", { name: /우주항공산업/ }).click();
