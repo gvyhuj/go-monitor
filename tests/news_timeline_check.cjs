@@ -19,9 +19,9 @@ async function main() {
   await new Promise((done) => server.listen(0, "127.0.0.1", done));
   const browser = await chromium.launch();
   try {
-    // 기사가 많은 날(14건)도 '외 N건'으로 줄이지 않고 모두, 노트북 화면에서 소식이 화면 아래로 넘치지 않음
+    // 기사가 많은 날(14건): 4건 + '외 10건', 한 줄씩 넘어가고 마우스를 올리면 멈춤. 차트 높이는 그대로
     {
-      const page = await browser.newPage({ viewport: { width: 1440, height: 850 }, reducedMotion: "reduce" });
+      const page = await browser.newPage({ viewport: { width: 1440, height: 850 } });
       page.setDefaultTimeout(8000);
       await page.clock.setFixedTime(new Date("2026-10-29T09:31:00+09:00"));
       await page.addInitScript(() => { const parse = JSON.parse; JSON.parse = (...x) => {
@@ -33,10 +33,19 @@ async function main() {
       await page.getByRole("button", { name: "들어가기", exact: true }).click();
       await page.locator("#rec-chart .day-chart canvas").first().waitFor();
       await page.locator('#q-news-list [data-open="x0"]').waitFor();
-      await page.waitForTimeout(500);
-      const m = await page.evaluate(() => { const l = document.querySelector("#q-news-list");
-        return { n: l.querySelectorAll(".tn-item").length, cut: l.scrollHeight - l.clientHeight, bottom: scrollY + document.querySelector("#q-news-card").getBoundingClientRect().bottom }; });
-      assert.ok(m.n === 14 && m.cut <= 0 && m.bottom <= 850, JSON.stringify(m));
+      const seen = () => page.evaluate(() => { const r = document.querySelector(".tn-roll"), b = r.getBoundingClientRect();
+        return [...r.children].filter((x) => { const y = x.getBoundingClientRect(); return y.top >= b.top - 1 && y.bottom <= b.bottom + 1; }).map((x) => x.dataset.open); });
+      const first = await seen();
+      assert.equal(first.length, 4);
+      assert.equal(await page.locator("#q-news-list .tn-more").innerText(), "외 10건 →");
+      assert.ok(await page.locator("#rec-chart .day-chart").evaluate((x) => x.offsetHeight) >= 300);
+      await page.waitForFunction((id) => document.querySelector(".tn-roll").firstElementChild.dataset.open !== id, first[0]);
+      assert.deepEqual((await seen()).slice(0, 3), first.slice(1));
+      await page.locator(".tn-roll").hover();
+      await page.waitForTimeout(800);
+      const held = await seen();
+      await page.waitForTimeout(4500);
+      assert.deepEqual(await seen(), held);
       await page.close();
     }
     await Promise.all([[1280, 900], [390, 844]].map(async ([width, height]) => {

@@ -337,6 +337,16 @@
     throw new Error("이 사이트에서는 쓸 수 없는 기능입니다.");
   }
 
+  /** 소식이 5건부터: 4초마다 한 줄씩 위로 넘김. 마우스를 올리거나 키보드로 고른 동안은 멈춤. 움직임 줄이기 설정이면 미끄러짐 없이 줄만 바꿈 */
+  function rollNews() {
+    const roll = $("#q-news-list .tn-roll");
+    if (!roll || roll.children.length <= 4 || document.hidden || roll.closest("button").matches(":hover, :focus-visible")) return;
+    const still = matchMedia("(prefers-reduced-motion: reduce)").matches;
+    roll.scrollTo({ top: roll.children[1].offsetTop - roll.children[0].offsetTop, behavior: still ? "auto" : "smooth" });
+    setTimeout(() => { roll.append(roll.firstElementChild); roll.scrollTop = 0; }, still ? 0 : 700);
+  }
+  setInterval(rollNews, 4000);
+
   const TODAY_CARDS = ["q-price-card", "q-news-card", "q-events-card", "q-kosdaq-card", "q-volume-card"];
   function restoreHero() {
     const strip = $("#hero .today-strip");
@@ -943,13 +953,14 @@
     // 보도자료·공시·외부 기사를 섞어 최신부터 (시각을 모르는 것은 맨 뒤)
     const lines = [...pr.map((a) => ({ k: "pr", a })), ...dcList.map((a) => ({ k: "disc", a })), ...extL.map((a) => ({ k: "ext", a }))]
       .sort((x, y) => (x.a.untimed ? 1 : 0) - (y.a.untimed ? 1 : 0) || String(y.a.ts).localeCompare(String(x.a.ts)));
-    $("#q-news-list").innerHTML = lines.map(({ k, a }) => `<span class="tn-item" data-open="${esc(a.id)}"${a.url ? ` data-url="${esc(a.url)}"` : ""} title="${esc(a.title)}"><i class="mk ${k}"></i><span class="muted">${a.untimed ? "--:--" : hhmm(a.ts)}</span>${k !== "disc" && a.office ? `<span class="tn-o">${esc(a.office)}</span>` : ""}<span class="tn-t">${esc(a.title)}</span></span>`).join("");
+    // 4건까지 보이고 나머지는 '외 N건'. 5건부터는 한 줄씩 위로 넘어가며 모두 돌아가며 나옴 (rollNews)
+    const MAXL = 4, more = lines.slice(MAXL);
+    const html = `<span class="tn-roll">${lines.map(({ k, a }) => `<span class="tn-item" data-open="${esc(a.id)}"${a.url ? ` data-url="${esc(a.url)}"` : ""} title="${esc(a.title)}"><i class="mk ${k}"></i><span class="muted">${a.untimed ? "--:--" : hhmm(a.ts)}</span>${k !== "disc" && a.office ? `<span class="tn-o">${esc(a.office)}</span>` : ""}<span class="tn-t">${esc(a.title)}</span></span>`).join("")}</span>`
+      + (more.length ? `<span class="tn-more" data-go="${more[0].k}">외 ${more.length}건 →</span>` : "");
+    const box = $("#q-news-list");
+    if (box.dataset.html !== html) { box.dataset.html = html; box.innerHTML = lines.length ? html : ""; }      // 그대로면 돌아가던 자리를 지킴
     $("#q-news-sub").textContent = "";      // 매체별로 한 줄씩 보이므로 '몇 개 매체에 실림' 안내는 따로 두지 않음
     const card = $("#q-news-card");
-    if (card) {       // 많은 날(5건부터): '외 N건'으로 줄이지 않고 모두, 두 칸으로 나눠 (CSS). 줄 수만큼 차트를 조금 낮춰 화면 안에
-      card.classList.toggle("tn-many", lines.length > 4);
-      document.documentElement.style.setProperty("--tn-rows", Math.ceil(lines.length / 2));
-    }
     // 소식 건수가 바뀌면 숫자가 살짝 커졌다 돌아옴
     const sig = $("#q-news").textContent; if (card && card.dataset.sig && card.dataset.sig !== sig) $("#q-news").querySelectorAll("b").forEach((b) => enter(b, "mv-pop")); if (card) card.dataset.sig = sig;
     if (card) card.onclick = (ev) => {
@@ -1260,14 +1271,13 @@
       place(); wide.onchange = place;
       $("#hero").hidden = true;
       const side = $("#rec-side", grid);
-      if (window.ResizeObserver) {         // 오른쪽 숫자 칸이나 소식 칸 높이가 바뀌면 종가 선 차트 높이를 다시 맞춤
-        let t = 0, lastH = "";
-        const ro = new ResizeObserver(() => {
-          const h = Math.round(side.getBoundingClientRect().height) + "/" + Math.round(nc.getBoundingClientRect().height);
+      if (window.ResizeObserver) {         // 오른쪽 숫자 칸 높이가 바뀌면 종가 선 차트 높이를 다시 맞춤
+        let t = 0, lastH = 0;
+        new ResizeObserver(() => {
+          const h = Math.round(side.getBoundingClientRect().height);
           if (h === lastH) return; lastH = h;
           clearTimeout(t); t = setTimeout(() => { if (!grid.isConnected) return; if (calState.range !== "1d") lineChart(); else fitDayChart(); }, 150);
-        });
-        ro.observe(side); ro.observe(nc);
+        }).observe(side);
       }
     }
 
@@ -1510,9 +1520,7 @@
       if (!c || !left || !side) return;
       c.style.height = "";                                   // 기본 높이(CSS)로 되돌린 뒤 다시 잼
       if (getComputedStyle(left.parentElement).gridTemplateColumns.split(" ").length !== 2) return;   // 좁은 화면(한 줄)은 그대로
-      let spare = side.getBoundingClientRect().bottom - left.lastElementChild.getBoundingClientRect().bottom;
-      const many = $(".tn-many", left);                      // 기사가 많은 날은 소식이 화면 아래로 밀리지 않을 만큼만 늘림
-      if (many) spare = Math.min(spare, innerHeight - 8 - (many.getBoundingClientRect().bottom + scrollY));
+      const spare = side.getBoundingClientRect().bottom - left.lastElementChild.getBoundingClientRect().bottom;
       if (spare > 8) c.style.height = `${Math.min(600, c.offsetHeight + spare)}px`;
     }
 

@@ -270,17 +270,12 @@ button.tcard:hover::after { border-color: var(--brand-blue); opacity: 1; transfo
 /* 넓은 화면: 소식은 차트 카드 안, 차트 바로 아래 (따로 카드 모양 없이 줄로만 나눔) */
 @media (min-width: 981px) {
   .rec-left > .t-news { width: 100%; margin: 4px 0 12px; padding: 14px 10px; border: 1px solid transparent; border-radius: var(--r-md); background: none; box-shadow: 0 -1px var(--line), 0 1px var(--line); }
-  /* 기사가 많은 날(5건부터): 건수는 한 줄로 올리고 제목은 두 칸으로 모두. 줄 수만큼 차트를 낮추고(210px까지),
-     그래도 화면 높이를 넘는 만큼만 이 목록 안에서 스크롤 (404px = 차트·목록을 뺀 나머지 높이) */
-  .bento .rec-left > .t-news.tn-many { grid-template-columns: auto 1fr; grid-template-rows: auto; grid-template-areas: "label counts" "list list"; row-gap: 8px; align-items: center; }
-  .rec-left > .tn-many > .t-news-row { margin: 0; }
-  .bento .rec-left > .tn-many > .ts { display: none; }
-  .bento .rec-left > .tn-many > .tn-list { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 2px 28px; align-content: start; padding: 0 6px; border: 0;
-    max-height: max(114px, calc(100vh - 614px)); overflow-y: auto; overscroll-behavior: contain; }
-  .rec-left:has(> .tn-many) .rc-day .day-chart { height: clamp(210px, calc(100vh - 404px - var(--tn-rows) * 29px), 300px); }
 }
 /* 소식 칸 안의 그날 기사·공시 제목 (누르면 뉴스 탭의 그 기사) */
 .tn-list { display: flex; flex-direction: column; gap: 2px; margin: 8px 0 2px; min-width: 0; }
+/* 네 줄만 보이는 창. 넘치는 기사는 한 줄씩 위로 넘어가며 나옴 */
+.tn-roll { display: flex; flex-direction: column; gap: 2px; max-height: 114px; overflow: hidden; margin: 0 -6px; padding: 0 6px; }
+.tn-roll .tn-item { flex: none; height: 27px; box-sizing: border-box; }
 .tn-item { display: flex; align-items: center; gap: 6px; font-size: 13.5px; padding: 3px 6px; margin: 0 -6px; border-radius: 6px; cursor: pointer; min-width: 0; }
 .tn-item:hover { background: var(--canvas); }
 .tn-item .tn-t { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
@@ -288,6 +283,7 @@ button.tcard:hover::after { border-color: var(--brand-blue); opacity: 1; transfo
 .tn-item:hover .tn-t { text-decoration: underline; text-underline-offset: 3px; }
 .tn-item .muted { flex: none; font-variant-numeric: tabular-nums; font-size: 12.5px; }
 .tn-item .mk { flex: none; }
+.tn-more { font-size: 12.5px; color: var(--brand-blue); cursor: pointer; }
 .t-go { cursor: pointer; border-radius: 6px; padding: 1px 4px; margin: -1px -4px; transition: background-color .15s; }
 .t-go:hover { background: var(--canvas); text-decoration: underline; text-underline-offset: 3px; }
 /* '주요 숫자' 아래 네이버 테마 등락: 한 줄에 하나 */
