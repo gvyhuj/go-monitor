@@ -933,12 +933,8 @@
       $("#q-kosdaq-sub").textContent = "";
       $("#q-volume").innerHTML = `${int(px.volume)}<small>주</small>`;
     } else renderQuote();
-    const ar = arts.filter((a) => !a.hidden && a.category !== "단순 언급" && on(a.ts));
-    const isPr = (a) => a.kind === "pr" || a.kind === "company";
     // 같은 내용 묶음도 매체별 기사 하나하나로 (그날 실린 것만, 같은 주소는 한 번). 건수 = 기사 수
-    const each = (list) => list.flatMap((a) => articleEntries(a).filter((r) => r.lead || on(r.ts)).map((r) => ({ ...r, untimed: r.lead ? a.untimed : r.untimed })))
-      .sort((x, y) => (x.untimed ? 1 : 0) - (y.untimed ? 1 : 0) || String(x.ts).localeCompare(String(y.ts)));
-    const pr = each(ar.filter(isPr)), extL = each(ar.filter((a) => !isPr(a))), ext = extL.length;
+    const ar = articlesByDay(arts)[latest] || [], pr = ar.filter((a) => a.k === "pr"), extL = ar.filter((a) => a.k === "ext"), ext = extL.length;
     const dc = discs.filter((x) => on(x.ts) && MAIN_DISC.has(x.pblntf || "")).length;
     $("#q-news-label").textContent = `${when} 소식`;
     $("#q-news").innerHTML = `<span class="t-go" data-go="pr" title="뉴스 탭에서 이날 보도자료 보기"><i class="mk pr"></i>보도자료 <b>${pr.length}</b></span>`
@@ -1011,11 +1007,10 @@
     api("/api/events").then((d) => { dayEvents = d.events || []; fillToday(daily, arts, discs, dayEvents); if ($("#days-body")) draw(); })
       .catch(() => fillToday(daily, arts, discs, []));
     const count = (list, dayOf) => { const m = {}; list.forEach((x) => { const d = dayOf(x); if (d) m[d] = (m[d] || 0) + 1; }); return m; };
-    const shown = (a) => !a.hidden && a.category !== "단순 언급" && a.ts;
-    // 보도자료·외부 기사는 묶음 수가 아니라 기사 수 (같은 내용 묶음 속 매체별 기사도 각자 나온 날에 1건씩, 오늘 소식 칸과 같게)
-    const each = (list) => list.flatMap((a) => articleEntries(a));
-    const prN = count(each(arts.filter((a) => shown(a) && (a.kind === "pr" || a.kind === "company"))), (r) => (r.ts || "").slice(0, 10));
-    const extN = count(each(arts.filter((a) => shown(a) && a.kind !== "pr" && a.kind !== "company")), (r) => (r.ts || "").slice(0, 10));
+    // 보도자료·외부 기사는 묶음 수가 아니라 기사 수 (같은 내용 묶음 속 매체별 기사도 각자 나온 날에 1건씩, 소식 칸과 같게)
+    const each = Object.values(articlesByDay(arts)).flat();
+    const prN = count(each.filter((r) => r.k === "pr"), (r) => r.ts.slice(0, 10));
+    const extN = count(each.filter((r) => r.k === "ext"), (r) => r.ts.slice(0, 10));
     const discN = count(discs.filter((x) => x.ts && MAIN_DISC.has(x.pblntf)), (x) => x.ts.slice(0, 10));
     const won = (v) => (v == null ? "-" : Math.round(v).toLocaleString("ko-KR"));
     const net = (v) => (v == null ? "-" : `<span class="${sgnCls(v)}">${v > 0 ? "+" : ""}${Math.round(v).toLocaleString("ko-KR")}</span>`);
@@ -1185,7 +1180,7 @@
         const now = liveFor(lv.date), rq = now && now.open && STATUS.quote.relay ? STATUS.quote : {}, k = now && STATUS.kosdaq, kq = k && k.change_pct != null && k.traded_at?.slice(0, 10) === lv.date ? k.change_pct / 100 : null;
         const close = now ? now.price : lb[lb.length - 1].c, kc = kq != null && k.price ? k.price : lv.kosdaq && lv.kosdaq.length ? lv.kosdaq[lv.kosdaq.length - 1].c : null;
         const base = lv.prev_close || last.close, hl = now && now.ext ? [] : [close];      // 고가·저가는 정규장만: 장외 가격은 섞지 않음
-        daily.push({ date: lv.date, close, open: lb[0].o, high: Math.max(...hl, rq.high || 0, ...lb.map((b) => b.h)), low: Math.min(...hl, rq.low || Infinity, ...lb.map((b) => b.l)),
+        daily.push({ date: lv.date, close, base: now && STATUS.quote.change != null ? now.price - STATUS.quote.change : base, open: lb[0].o, high: Math.max(...hl, rq.high || 0, ...lb.map((b) => b.h)), low: Math.min(...hl, rq.low || Infinity, ...lb.map((b) => b.l)),
           volume: rq.volume || lb.reduce((s, b) => s + (b.v || 0), 0), change: now ? now.chg : base ? close / base - 1 : null,
           kosdaq: kq != null ? kq : kc && last.kosdaq_close ? kc / last.kosdaq_close - 1 : null, kosdaq_close: kc,
           foreign: null, organ: null, individual: null, foreign_ratio: null, themes: lv.themes || null, theme_info: lv.theme_info || null,
@@ -1216,7 +1211,7 @@
     const price = Object.fromEntries(daily.map((x) => [x.date, x]));
     let artDay, discDay;
     const sortNews = () => {
-      artDay = byDay(arts.filter((a) => !a.hidden && a.category !== "단순 언급" && a.ts), (a) => a.ts.slice(0, 10));
+      artDay = articlesByDay(arts);
       discDay = byDay(discs.filter((x) => x.ts && MAIN_DISC.has(x.pblntf || "")), (x) => x.ts.slice(0, 10));
     };
     sortNews();
@@ -1226,10 +1221,9 @@
     let events = [];
     const fillDay = () => { fillToday(daily, arts, discs, events, onNews, calState.sel); drawHeadSide(); };
     api("/api/events").then((d) => { events = d.events || []; if ($("#view")) fillDay(); }).catch(() => {});
-    const isPr = (a) => a.kind === "pr" || a.kind === "company";
     const news = (ds) => {
       const ar = artDay[ds] || [];
-      return { pr: ar.filter(isPr).length, ext: ar.filter((a) => !isPr(a)).length, disc: (discDay[ds] || []).length };
+      return { pr: ar.filter((a) => a.k === "pr").length, ext: ar.filter((a) => a.k === "ext").length, disc: (discDay[ds] || []).length };
     };
     const inRange = () => spanRows(daily, calState);
 
@@ -1555,8 +1549,7 @@
       chart = priceVolumeChart($(".day-chart", art), null, d.bars, {
         events: d.events.filter((e) => !isDaily(e)), prevClose: d.prev_close, interactive: false, onEvent: (id) => openEvent(id),
         // 같은 내용 묶음도 매체별 기사마다 그 기사가 나온 시각에 표시 (그날 나온 것만)
-        news: [...(artDay[ds] || []).filter((a) => !a.untimed).flatMap((a) => articleEntries(a).filter((r) => r.lead || (r.ts && !r.untimed && r.ts.slice(0, 10) === ds))
-          .map((r) => ({ ts: r.ts, k: isPr(a) ? "pr" : "ext", title: r.office ? `${r.office} · ${r.title}` : r.title, id: r.id }))),
+        news: [...(artDay[ds] || []).filter((r) => !r.untimed).map((r) => ({ ts: r.ts, k: r.k, title: r.office ? `${r.office} · ${r.title}` : r.title, id: r.id })),
           ...(discDay[ds] || []).filter((x) => !x.untimed).map((x) => ({ ts: x.ts, k: "disc", title: x.title, id: x.id }))],
         onNews: (id) => { artState.day = ds; location.hash = `#/pr/${id}`; },
         extendTo: closed || coarseIv ? null : `${d.date}T15:30`, barMinutes: coarseIv || 1,
@@ -1673,13 +1666,13 @@
     };
     // 오늘 줄(고가·저가·종가·거래량·수급)을 새 시세로, 열어 둔 사이 새 거래일이 시작됐으면 화면을 오늘로 다시 엶
     const syncToday = async () => {
-      const rows = await api("/api/daily").then(keepDaily).then(withLiveDay).catch(() => []), row = rows.pop(), today = price[latest], was = today.close, old = JSON.stringify(today);
+      const rows = await api("/api/daily").then(keepDaily).then(withLiveDay).catch(() => []), row = rows.pop(), today = price[latest], old = JSON.stringify(today);
       if (!row || !$("#rec-chart")) return;
       if (row.date > latest) { if ($("[data-range-form]:not([hidden])", box)) return; if (calState.sel === latest) calState.sel = null; route(); return; }
       Object.assign(today, today.live ? { live: false } : {}, row);      // 장 마감 뒤에는 확정된 일봉·수급으로
       if (JSON.stringify(today) === old && quoteSig() === displayedQuoteSig) return;
       if (calState.sel === latest) drawHeadSide();
-      if (was !== today.close && calState.range !== "1d") { if (!$(".rc-svg:hover", box)) lineChart(); const h = $(".rec-day-head", box); if (h) h.innerHTML = dayHead(); }
+      if (calState.range !== "1d") { if (!$(".rc-svg:hover", box)) { lineChart(); const c = $(".rc-svg", box); if (c) c.style.animation = "none"; } const h = $(".rec-day-head", box); if (h) h.innerHTML = dayHead(); }
     };
     timers.push(setInterval(() => refreshNews().then(syncToday).then(redrawToday), 30000));
     onRelay = () => syncToday().then(redrawToday);   // 실시간 값이 오면 큰 가격·주요 숫자·1분 차트를 바로
@@ -1839,18 +1832,19 @@
       fillDayEvidence($("#drawer-body"), d.date, ch, { rel: true, flow: true });
       return;
     }
+    const base = (px && px.base) || d.prev_close;                                  // 첫 화면과 같은 기준가
     const live = liveFor(d.date), now = live && live.open;                        // now: 장중 (지금까지의 하루)
     const fin = live ? live.price : d.close;                                        // 네이버 종가·현재가 (넥스트레이드 포함)
-    if (fin) { r.endPx = fin; r.fromPrev = fin / d.prev_close - 1; }
+    if (fin) { r.endPx = fin; r.fromPrev = fin / base - 1; }
     if (live) r.endLabel = `${live.at} ${live.ext ? "시간외 포함 최종가" : now ? "현재가" : "정규장 종가"}`;
     if (px && px.kosdaq != null) r.kq = px.kosdaq;                                  // KOSDAQ도 전일 대비
     if (now && STATUS.quote.volume != null) r.vol = STATUS.quote.volume;          // 장중: 네이버 현재가의 누적 거래량
     else if (px && px.volume != null) r.vol = px.volume;                           // 거래량도 일봉(거래소 집계)과 같게
-    if (px && d.prev_close) for (const k of ["high", "low"]) if (px[k] != null) r[k].fromPrev = px[k] / d.prev_close - 1;      // 장중 최고·최저도 주요 숫자와 같은 값
+    if (px && base) for (const k of ["high", "low"]) if (px[k] != null) r[k].fromPrev = px[k] / base - 1;      // 장중 최고·최저도 주요 숫자와 같은 값
     const vol = r.vol;
     openDrawer(`
       <h2 class="d-title" id="drawer-title">${dayLabel(d.date)} ${now ? `${live.at} 현재` : "하루"} <span class="${sgnCls(r.fromPrev)}">${pct(r.fromPrev)}</span></h2>
-      <p class="d-sub">기준가 ${won(d.prev_close)}원 → ${r.endLabel || "일봉 종가"} ${won(r.endPx)}원${live && live.ext ? "." : ""}${live && live.ext ? " KOSDAQ은 정규장 기준입니다." : ""}</p>
+      <p class="d-sub">기준가 ${won(base)}원 → ${r.endLabel || "일봉 종가"} ${won(r.endPx)}원${live && live.ext ? "." : ""}${live && live.ext ? " KOSDAQ은 정규장 기준입니다." : ""}</p>
       <dl class="facts four">
         <div><dt>${now ? "지금 등락" : live && live.ext ? "시간외 포함 등락" : "종가 등락"}</dt><dd class="num ${sgnCls(r.fromPrev)}">${pct(r.fromPrev)}</dd></div>
         <div><dt>KOSDAQ</dt><dd class="num ${sgnCls(r.kq)}">${r.kq == null ? "-" : pct(r.kq)}</dd></div>
@@ -2774,7 +2768,7 @@
         const a = byId.get(id);
         // 같은 내용으로 묶인 다른 매체(related)의 매체·제목·기자도 찾음 (대표 기사가 다른 매체여도 '블로터'로 걸리게)
         const rel = (a && a.related || []).flatMap((r) => [r.office, r.title, r.reporter]);
-        return a && onDay(a.ts) && hit(a.title, a.office, a.category, a.reporter, ...rel);
+        return a && articleEntries(a).some((r) => onDay(r.ts)) && hit(a.title, a.office, a.category, a.reporter, ...rel);
       })));
     const rxOf = (x) => rxById.get(x.lead || x.id);
     const rxVal = (x) => { const r = rxOf(x); return r ? stepV(r, reactState.h) : null; };
@@ -3064,6 +3058,16 @@
       seen.add(url);
       return true;
     });
+  }
+  // 날짜별 기사 {날짜: [기사]}: 같은 내용 묶음도 매체별 기사마다 각자 나온 날에 1건. 소식 칸·차트·일별 표가 모두 이것으로 셈
+  function articlesByDay(arts) {
+    const m = {};
+    for (const a of arts) {
+      if (a.hidden || a.category === "단순 언급") continue;
+      const k = a.kind === "pr" || a.kind === "company" ? "pr" : "ext";
+      for (const r of articleEntries(a)) if (r.ts) (m[r.ts.slice(0, 10)] ||= []).push({ ...r, k });
+    }
+    return m;
   }
   const kindTag = (a) => `<span class="ktag ${a.kind === "pr" ? "k-pr" : a.kind === "disc" ? "k-disc" : "k-ext"}">${a.kind === "pr" ? "확인된 자체 보도자료" : a.kind === "company" ? "회사 관련 보도" : a.kind === "disc" ? "공시" : "외부 기사"}</span>${a.vol_rank != null && a.vol_rank <= 0.05 ? '<span class="tier watch" title="반응일 거래량이 직전 60거래일 중 상위 5% 안">거래량 급증</span>' : ""}`;
   const artFlags = (ef, row = null, event = null) => `${row && row.time_quality === "check_time" || event && event.time_check ? '<span class="tier watch" title="구글 뉴스 게시 시각이 반복되는 시간대입니다. 오류가 확정된 것은 아니며, 원문 시각 확인이 필요합니다">공개 시각 확인 필요</span>' : ""}${event && event.followup_of ? '<span class="tier watch">기존 정보 재보도</span>' : ""}${event && event.followup_candidate_of ? '<span class="tier watch">후속 보도 검토</span>' : ""}`;
@@ -3432,16 +3436,19 @@
     for (const a of arts) {
       if (a.hidden || a.category === "단순 언급") continue;
       const k = isPrA(a) ? "pr" : "ext";
-      for (const r of [a, ...(a.related_titles || [])])
+      for (const r of articleEntries(a))
         if (r.id === curId ? r.ts && !r.untimed && r.ts.slice(0, 10) <= ds : on(r)) news.push({ ts: r.ts, k, title: r.title, id: r.id, cur: r.id === curId });
     }
     for (const x of discs)
       if (x.id === curId ? x.ts && !x.untimed && x.ts.slice(0, 10) <= ds : on(x) && MAIN_DISC.has(x.pblntf || "")) news.push({ ts: x.ts, k: "disc", title: x.title, id: x.id, cur: x.id === curId });
     if (cur && cur.ts && cur.ts.slice(0, 10) <= ds && !news.some((x) => x.cur)) news.push({ ...cur, id: curId, cur: true });   // 목록에 따로 없는 묶음 속 기사
-    const bars = d.bars, last = bars[bars.length - 1].c, base = d.prev_close;
-    const hi = Math.max(...bars.map((b) => b.h || b.c)), lo = Math.min(...bars.map((b) => b.l || b.c));
+    // 숫자는 주가 기록 첫 화면과 같은 값 (마지막 1분봉은 현재가·종가와 다를 수 있음). 일봉이 없는 날만 분봉에서
+    const bars = d.bars, px = (await api("/api/daily").then(keepDaily).then(withLiveDay).catch(() => [])).find((x) => x.date === ds) || {};
+    if ($("#day-modal").hidden) return;
+    const last = px.close || bars[bars.length - 1].c, base = px.base || d.prev_close;
+    const hi = px.high || Math.max(...bars.map((b) => b.h || b.c)), lo = px.low || Math.min(...bars.map((b) => b.l || b.c));
     const r = (v) => (base ? pct(v / base - 1) : "-");
-    body.innerHTML = `<p class="dm-sub">${base ? `기준가 ${won(base)}원 → ` : ""}${won(last)}원 <b class="${base ? sgnCls(last - base) : ""}">${r(last)}</b> · 장중 최고 <span class="${base ? sgnCls(hi - base) : ""}">${r(hi)}</span> / 최저 <span class="${base ? sgnCls(lo - base) : ""}">${r(lo)}</span>${iv > 1 ? ` ${coarseTip(iv)}` : ""}</p>
+    body.innerHTML = `<p class="dm-sub">${base ? `기준가 ${won(base)}원 → ` : ""}${won(last)}원 <b class="${sgnCls(px.change ?? last - base)}">${px.change != null ? pct(px.change) : r(last)}</b> · 장중 최고 <span class="${base ? sgnCls(hi - base) : ""}">${r(hi)}</span> / 최저 <span class="${base ? sgnCls(lo - base) : ""}">${r(lo)}</span>${iv > 1 ? ` ${coarseTip(iv)}` : ""}</p>
       <div class="day-legend"></div><div class="dm-chart"></div>
       <div class="rec-legend"><span><i class="mk pr"></i>자사 보도자료</span><span><i class="mk disc"></i>주요 공시</span><span><i class="mk ext"></i>외부 기사</span></div>`;
     const closed = bars[bars.length - 1].t.slice(11) >= "15:30";
