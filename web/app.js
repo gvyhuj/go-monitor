@@ -1566,12 +1566,18 @@
         extendTo: closed || coarseIv ? null : `${d.date}T15:30`, barMinutes: coarseIv || 1,
         kosdaq: d.kosdaq, kosdaqPrev: d.kosdaq_prev_close,
       });
+      // 차트 바로 위 줄: 왼쪽에 장중 급등·급락(시각 순, 누르면 자세히). 많은 날은 크게 움직인 4건 + '외 N건'(누르면 모두)
+      const bar = document.createElement("div");
+      bar.className = "chart-tools";
+      const moves = d.events.filter((e) => !isDaily(e)).sort((x, y) => (x.start_ts < y.start_ts ? -1 : 1));
+      const top = new Set([...moves].sort((x, y) => Math.abs(y.peak_return_5m) - Math.abs(x.peak_return_5m)).slice(0, 4));
+      if (moves.length) bar.innerHTML = `<div class="moves">${moves.map((e) => `<button type="button" class="mv ${sgnCls(e.peak_return_5m)}" data-id="${e.id}" title="눌러서 자세히"${top.has(e) ? "" : " hidden"}><i></i><span>${kindOf(e)}</span><span class="muted">${hhmm(e.peak_ts || e.start_ts)}</span><b>${pct(e.peak_return_5m, 1)}</b></button>`).join("")}${
+        moves.length > 4 ? `<button type="button" class="btn-link mv-more">외 ${moves.length - 4}건</button>` : ""}</div>`;
+      const mvMore = $(".mv-more", bar);
+      if (mvMore) mvMore.onclick = () => { bar.querySelectorAll(".mv").forEach((b) => { b.hidden = false; }); mvMore.remove(); fitDayChart(); };
       // 차트 오른쪽 위 'KOSDAQ 겹쳐 보기' 스위치 (KOSDAQ 분봉·전일 종가가 있을 때만)
       if (d.kosdaq && d.kosdaq.length && d.kosdaq_prev_close && d.prev_close) {
-        const bar = document.createElement("div");
-        bar.className = "chart-tools";
-        bar.innerHTML = `<button type="button" class="kq-switch" role="switch" aria-checked="${kqOn()}" title="KOSDAQ의 전일 대비 등락률을 이 종목 가격으로 바꿔 점선으로 겹쳐 봄 (전일 종가선에서 같은 높이 = 같은 등락률)"><span class="kq-dash" aria-hidden="true"></span>KOSDAQ 겹쳐 보기<span class="kq-track" aria-hidden="true"><span class="kq-knob"></span></span></button>`;
-        $(".day-chart", art).before(bar);
+        bar.insertAdjacentHTML("beforeend", `<button type="button" class="kq-switch" role="switch" aria-checked="${kqOn()}" title="KOSDAQ의 전일 대비 등락률을 이 종목 가격으로 바꿔 점선으로 겹쳐 봄 (전일 종가선에서 같은 높이 = 같은 등락률)"><span class="kq-dash" aria-hidden="true"></span>KOSDAQ 겹쳐 보기<span class="kq-track" aria-hidden="true"><span class="kq-knob"></span></span></button>`);
         const sw = $(".kq-switch", bar);
         sw.onclick = () => {
           const on = !kqOn();
@@ -1580,6 +1586,7 @@
           if (chart && chart.setKosdaq) chart.setKosdaq(on);
         };
       }
+      if (bar.children.length) $(".day-chart", art).before(bar);
       st.range = null;
       if (!coarseIv) attachRange(art, chart, d, st);
       const dayOpen = $("[data-day-open]", art);

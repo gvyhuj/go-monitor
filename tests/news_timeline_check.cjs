@@ -72,6 +72,17 @@ async function main() {
       await page.locator("#rec-chart .ev-tag").first().click();
       await page.locator("#drawer.open .d-title").waitFor();
       await page.keyboard.press("Escape");
+      // 차트 바로 위 줄의 급등·급락 = 차트 위 동그라미, 시각 순, 누르면 자세히
+      const nums = async (q) => (await page.locator(q).allInnerTexts()).sort();
+      assert.deepEqual(await nums("#rec-chart .mv b"), await nums("#rec-chart .ev-tag"));
+      const at = await page.locator("#rec-chart .mv .muted").allInnerTexts();
+      assert.deepEqual(at, [...at].sort());
+      const over = await page.evaluate(() => { const b = document.querySelector(".rec-left").getBoundingClientRect().right;
+        return [...document.querySelectorAll(".mv, .kq-switch")].filter((x) => x.getBoundingClientRect().right > b + 1).length; });
+      assert.equal(over, 0);
+      await page.locator("#rec-chart .mv").first().click();
+      await page.locator("#drawer.open .d-title").waitFor();
+      await page.keyboard.press("Escape");
       // 삭제한 기능이 돌아오지 않음
       assert.equal(await page.getByText(/AI에게|엑셀/).count(), 0);
       await page.evaluate(() => { location.hash = "#/days"; });
