@@ -247,12 +247,11 @@ button.tcard:hover::after { border-color: var(--brand-blue); opacity: 1; transfo
 .tip:hover .tip-box, .tip:focus .tip-box, .tip:focus-within .tip-box { display: block; animation: fade-in .15s ease-out; }
 .rec-side .tip-box { left: auto; right: -8px; }       /* 오른쪽 끝 칸이라 왼쪽으로 펼침 */
 @media (max-width: 980px) { .rec-side .tip-box { left: -8px; right: auto; width: min(280px, calc(100vw - 48px)); } }
-.rs-now-h { display: block; font-size: 12px; color: var(--muted); margin-bottom: 6px; }
 /* 1일 탭: 머리 칸이 위로 올라갔으므로 1분 차트 안의 하루 칸은 숨김, 차트는 조금 높게 */
 .rec-card .rc-day > .day-total { display: none; }
 .rec-card .rc-day .day-chart { height: 300px; }
 /* 아래: 왼쪽 소식(제목 목록, 두 줄 높이) · 오른쪽에 순매수와 누적을 위아래로 */
-.bento > .t-news { grid-column: 1 / -1; grid-row: 3; justify-content: flex-start; }
+.bento > .t-news { grid-column: 1 / -1; grid-row: 2; justify-content: flex-start; }
 /* 넓은 소식 칸: 왼쪽에 날짜·건수·안내, 오른쪽에 제목 목록 (한 줄 전체를 쓰되 빈 곳 없이) */
 @media (min-width: 721px) {
   .bento > .t-news { display: grid; grid-template-columns: minmax(260px, 1fr) 2fr; grid-template-rows: auto auto 1fr;
@@ -280,10 +279,10 @@ button.tcard:hover::after { border-color: var(--brand-blue); opacity: 1; transfo
 .tn-more { font-size: 12.5px; color: var(--brand-blue); cursor: pointer; }
 .t-go { cursor: pointer; border-radius: 6px; padding: 1px 4px; margin: -1px -4px; transition: background-color .15s; }
 .t-go:hover { background: var(--canvas); text-decoration: underline; text-underline-offset: 3px; }
-.bento > .b-seg.tcard { grid-column: 1 / -1; grid-row: 2; display: flex; flex-direction: row; align-items: center; justify-content: flex-start; gap: 14px; }   /* 차트 아래 한 줄: 업종 */
-.bento > .b-seg .tl { flex: none; white-space: nowrap; }
-.bento > .b-seg .seg-chips { flex-wrap: nowrap; margin-top: 0; overflow-x: auto; scrollbar-width: none; min-width: 0; }
-.bento > .b-seg .seg-chip { flex: none; white-space: nowrap; }
+/* '주요 숫자' 아래 네이버 테마 등락: 한 줄에 하나 */
+.rec-side .b-seg .tl { color: var(--muted); }
+.rec-side .b-seg .seg-chips { display: grid; gap: 6px; }
+.rec-side .b-seg .seg-chip { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-width: 0; padding: 5px 12px; text-align: left; }
 /* 사업 분야 칸: 분야 이름을 작은 칩으로 */
 .seg-chips { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; }
 .seg-chip { padding: 3px 10px; border-radius: 999px; background: var(--canvas); border: 1px solid var(--line); font-size: 13px; font-weight: 600; color: var(--ink-2); }
@@ -308,7 +307,7 @@ button.seg-chip:hover, button.seg-chip:focus-visible { border-color: var(--brand
   /* 좁은 화면: 가격·차트·소식·사업 분야는 한 줄 전체, 급등락·KOSDAQ은 한 상자처럼 붙여 한 줄 */
   .bento { grid-template-columns: repeat(6, minmax(0, 1fr)); }
   .bento > .tcard, .bento > .rec-card, .bento > #q-price-card, .bento > #q-events-card, .bento > #q-kosdaq-card { grid-column: span 3; grid-row: auto; }
-  .bento > #q-price-card, .bento > .rec-card, .bento > .t-news, .bento > .b-seg { grid-column: 1 / -1; }
+  .bento > #q-price-card, .bento > .rec-card, .bento > .t-news { grid-column: 1 / -1; }
   .rec-main { grid-template-columns: 1fr; }
   .rec-side { border-left: 0; padding-left: 0; border-top: 1px solid var(--line); padding-top: 12px; }
   .rh-box, .rh-box:has(.rh-kq) { grid-template-columns: minmax(0, 1fr); }   /* 긴 글이 칸을 넓히지 않게: 박스 안에서 줄바꿈 */
@@ -1354,13 +1353,6 @@ a.muted:hover { color: var(--brand-blue); text-decoration: underline; text-under
   background: var(--surface); border: 1px solid var(--line); border-radius: 8px; }
 .dash-q:focus { outline: 2px solid var(--brand-blue); outline-offset: -1px; }
 .dash-q + .dash-leg { margin-left: 10px; }
-/* 폰: 업종 4개를 옆으로 밀지 않아도 다 보이게 2×2 */
-@media (max-width: 720px) {
-  .bento > .b-seg.tcard { flex-direction: column; align-items: stretch; gap: 8px; }
-  .bento > .b-seg .seg-chips { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; overflow: visible; }
-  .bento > .b-seg .seg-chip { display: flex; justify-content: space-between; gap: 4px; min-width: 0; padding: 3px 8px; font-size: 12px; letter-spacing: -.3px; }
-}
-
 /* 그날 주가 창: 제목을 누르면 그날 1일 차트로 */
 .dm-title-link { color: inherit; text-decoration: none; }
 .dm-title-link span { color: var(--brand-blue); font-weight: 700; margin-left: 2px; }

@@ -1224,7 +1224,7 @@
     if (!calState.sel || !price[calState.sel]) calState.sel = latest;
     const onNews = (ds) => { pick(ds); const el = $("#rec-day"); if (el) el.scrollIntoView({ behavior: "smooth", block: "start" }); };
     let events = [];
-    const fillDay = () => { fillToday(daily, arts, discs, events, onNews, calState.sel); const g = $("#rec-bento"); if (g) $(".b-seg", g).innerHTML = segHtml(); drawHeadSide(); };
+    const fillDay = () => { fillToday(daily, arts, discs, events, onNews, calState.sel); drawHeadSide(); };
     api("/api/events").then((d) => { events = d.events || []; if ($("#view")) fillDay(); }).catch(() => {});
     const isPr = (a) => a.kind === "pr" || a.kind === "company";
     const news = (ds) => {
@@ -1257,13 +1257,13 @@
           <div class="rec-main"><div class="rec-left"><div id="rec-chart"></div>
             <div class="rec-legend"><span><i class="mk pr"></i>자사 보도자료</span><span><i class="mk disc"></i>주요 공시</span><span><i class="mk ext"></i>외부 기사</span></div></div>
             <aside class="rec-side" id="rec-side"></aside></div>
-        </section><div class="tcard b-seg">${segHtml()}</div></div>
+        </section></div>
         <section id="rec-day"></section>`;
       // 위 카드 줄의 소식 카드를 격자 안으로 옮김 (값은 계속 같은 카드에서 갱신됨).
       // 가격 칸은 차트 칸 머리로, KOSDAQ은 머리 오른쪽으로, 거래량 칸은 오른쪽 '주요 숫자'로 옮겨 숨긴 위 줄에 둠 (급등·급락 칸은 머리의 표시로 대신)
-      const grid = $("#rec-bento", box), seg = $(".b-seg", grid);
+      const grid = $("#rec-bento", box);
       const [, nc] = TODAY_CARDS.map((id) => document.getElementById(id));
-      grid.insertBefore(nc, seg);
+      grid.append(nc);
       $("#hero").hidden = true;
       const side = $("#rec-side", grid);
       if (window.ResizeObserver) {         // 오른쪽 숫자 칸 높이가 바뀌면 종가 선 차트 높이를 다시 맞춤
@@ -1323,19 +1323,13 @@
         <span class="rh-kq"><small>KOSDAQ${ext ? " 정규장" : ""}</small><b class="${sgnCls(kq)}" ${kq == null ? "" : `data-count="${kq}" data-fmt="pct" data-key="rh-kq"`}>${kq == null ? "-" : pct(kq)}</b></span>
       </div>`;
     }
-    // 오른쪽 '주요 숫자'. 고른 날의 기록 + '지금' 숫자(현재 기준: PER·PBR)
+    // 오른쪽 '주요 숫자'. 고른 날의 기록 + 그날 네이버 테마 등락
     // ⓘ에 마우스를 올리거나(폰은 누르면) 설명
-    const TIPS = {
-      PER: ["주가가 1주당 순이익의 몇 배인지 나타내는 지표입니다.", "· PER = 현재가 ÷ 1주당 순이익"],
-      PBR: ["주가가 1주당 순자산의 몇 배인지 나타내는 지표입니다.", "· PBR = 현재가 ÷ 1주당 순자산"],
-    };
     const tip = (title, lines) => `<span class="tip" tabindex="0" aria-label="${esc(title)} 설명">ⓘ<span class="tip-box" role="tooltip">${title ? `<b>${esc(title)}</b>` : ""}${lines.map((l) => `<span>${esc(l)}</span>`).join("")}</span></span>`;
-    const tipK = (k) => `${k} ${tip(k, TIPS[k])}`;
     function sideHtml() {
       const ds = calState.sel, px = price[ds], i = daily.findIndex((x) => x.date === ds);
       if (!px) return "";
       const isLatest = ds === latest, q = STATUS && STATUS.quote, live = isLatest ? liveFor(ds) : null;
-      const nv = (STATUS && STATUS.fund) || {}, info = nv.info || {};
       const from = new Date(new Date(ds).getTime() - 365 * 864e5).toISOString().slice(0, 10);
       const yr = daily.filter((x) => x.date > from && x.date <= ds);
       const hi52 = Math.max(...yr.map((x) => x.high || x.close)), lo52 = Math.min(...yr.map((x) => x.low || x.close));
@@ -1365,10 +1359,6 @@
       const inv = px.individual != null || px.foreign != null || px.organ != null;
       // 장중: 거래소 개인·외국인·기관은 장 마감 뒤에만 나오므로, 외국인 자리에 증권사 외국계 창구 추정(매수 − 매도)
       const fe = !inv && px.foreign_est && px.foreign_est.date === ds && px.foreign_est.buy != null ? px.foreign_est : null;
-      // PER·PBR은 가격과 같은 순간 값 (현재가를 받을 때 함께 받음)
-      const numOf = (s) => { const v = parseFloat(String(s || "").replace(/[^0-9.\-]/g, "")); return isFinite(v) ? v : null; };
-      const ratio = (k) => { const v = numOf(info[k]); return v != null && v > 0 ? `${v.toFixed(2)}배` : "-"; };
-      const asOf = lq ? hhmm(lq.traded_at.slice(0, 16)) : nv.fetched_at ? hhmm(nv.fetched_at) : "";
       return `<h4>${mdOf(ds)} 주요 숫자 ${tip("", ["시가·고가·저가는 거래소 정규장(09:00~15:30) 기준입니다."])}</h4>
         <div class="rs-52"><div class="rs-bar"><i style="left:${(pos * 100).toFixed(1)}%"></i></div>
           <div class="rs-52l"><span>${full ? "52주" : "기록 중"} 최저 <b>${won(lo52)}</b></span><span>최고 <b>${won(hi52)}</b></span></div></div>
@@ -1377,8 +1367,7 @@
           : fe ? `<div><small>개인</small><b class="muted">-</b></div><div><small>외국인 <em class="muted">추정</em> ${tip("", [`${fe.ts ? `${hhmm(fe.ts)} 기준 ` : ""}외국계 창구 추정입니다.`, "개인·기관과 거래소 확정치는 장 마감 뒤에 나옵니다."])}</small><b>${signed(fe.buy - fe.sell)}</b></div><div><small>기관</small><b class="muted">-</b></div>`
           : `<p class="muted">개인·외국인·기관은 장 마감 뒤 집계</p>`}</div>
         <div class="rs-ret">${ret(1, "1개월")}${ret(3, "3개월")}${ret(12, "1년")}</div>
-        ${nv.info ? `<div class="rs-now"><span class="rs-now-h">현재 기준 <small>${asOf}</small></span>
-          <dl class="rs-kv">${kv(tipK("PER"), ratio("per"))}${kv(tipK("PBR"), ratio("pbr"))}</dl></div>` : ""}`;
+        <div class="rs-now b-seg">${segHtml()}</div>`;
     }
     function drawHeadSide() {
       displayedQuoteSig = quoteSig();
@@ -1399,7 +1388,6 @@
       openDay(d, price[ds]);
     }
 
-    // 아래 작은 칸: 고른 날 사업 분야
     const selRow = () => { const i = daily.findIndex((x) => x.date === calState.sel); return i >= 0 ? i : daily.length - 1; };
     const mdOf = (d) => `${+d.slice(5, 7)}/${+d.slice(8, 10)}`;
     // 고른 날 네이버 테마 등락률: 네이버가 이 종목을 넣어 둔 테마 전부, 네이버 테마 화면 값 그대로 (기록을 시작한 날부터)
