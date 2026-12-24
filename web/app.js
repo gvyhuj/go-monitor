@@ -347,6 +347,11 @@
   }
   setInterval(rollNews, 4000);
 
+  // 급등·급락 목록 창: 바깥이나 목록의 줄을 누르거나 Esc를 누르면 닫힘
+  const closeMoves = (keep) => document.querySelectorAll(".mv-more[open]").forEach((x) => { if (x !== keep) x.open = false; });
+  document.addEventListener("click", (ev) => closeMoves(ev.target.closest(".mv") ? null : ev.target.closest(".mv-more")));
+  document.addEventListener("keydown", (ev) => { if (ev.key === "Escape") closeMoves(); });
+
   const TODAY_CARDS = ["q-price-card", "q-news-card", "q-events-card", "q-kosdaq-card", "q-volume-card"];
   function restoreHero() {
     const strip = $("#hero .today-strip");
@@ -1554,6 +1559,7 @@
         ${coarseIv ? coarseTip(coarseIv) : ""}</div>` : "";
       calState.jumpNote = "";
       if (!d || !d.bars || !d.bars.length) { el.innerHTML = nav + `<p class="muted day-nochart">이날 분봉 기록이 없습니다.</p>`; return; }
+      const moreOpen = silent && !!$(".mv-more[open]", el);      // 보는 중에 새 자료가 와도 목록 창을 닫지 않음
       el.innerHTML = nav + `<article class="day-card rc-day">${dayCardHtml(d, [], ds === latest)}</article>`;
       const art = $(".rc-day", el);
       const closed = d.bars[d.bars.length - 1].t.slice(11) >= "15:30";
@@ -1566,15 +1572,15 @@
         extendTo: closed || coarseIv ? null : `${d.date}T15:30`, barMinutes: coarseIv || 1,
         kosdaq: d.kosdaq, kosdaqPrev: d.kosdaq_prev_close,
       });
-      // 차트 바로 위 줄: 왼쪽에 장중 급등·급락(시각 순, 누르면 자세히). 많은 날은 크게 움직인 4건 + '외 N건'(누르면 모두)
+      // 차트 바로 위 줄: 왼쪽에 장중 급등·급락(시각 순, 누르면 자세히).
+      // 5건부터는 크게 움직인 4건 + 'N건 더' → 모두 담긴 작은 목록 창이 차트 위에 겹쳐 뜸 (차트·소식 자리는 그대로)
       const bar = document.createElement("div");
       bar.className = "chart-tools";
       const moves = d.events.filter((e) => !isDaily(e)).sort((x, y) => (x.start_ts < y.start_ts ? -1 : 1));
-      const top = new Set([...moves].sort((x, y) => Math.abs(y.peak_return_5m) - Math.abs(x.peak_return_5m)).slice(0, 4));
-      if (moves.length) bar.innerHTML = `<div class="moves">${moves.map((e) => `<button type="button" class="mv ${sgnCls(e.peak_return_5m)}" data-id="${e.id}" title="눌러서 자세히"${top.has(e) ? "" : " hidden"}><i></i><span>${kindOf(e)}</span><span class="muted">${hhmm(e.peak_ts || e.start_ts)}</span><b>${pct(e.peak_return_5m, 1)}</b></button>`).join("")}${
-        moves.length > 4 ? `<button type="button" class="btn-link mv-more">외 ${moves.length - 4}건</button>` : ""}</div>`;
-      const mvMore = $(".mv-more", bar);
-      if (mvMore) mvMore.onclick = () => { bar.querySelectorAll(".mv").forEach((b) => { b.hidden = false; }); mvMore.remove(); fitDayChart(); };
+      const top = [...moves].sort((x, y) => Math.abs(y.peak_return_5m) - Math.abs(x.peak_return_5m)).slice(0, 4);
+      const mv = (e) => `<button type="button" class="mv" data-id="${e.id}" title="눌러서 자세히"><i class="${sgnCls(e.peak_return_5m)}"></i><span>${kindOf(e)}</span><span class="muted">${hhmm(e.peak_ts || e.start_ts)}</span><b class="${sgnCls(e.peak_return_5m)}">${pct(e.peak_return_5m, 1)}</b></button>`;
+      if (moves.length) bar.innerHTML = `<div class="moves">${moves.filter((e) => top.includes(e)).map(mv).join("")}${moves.length > 4
+        ? `<details class="mv-more"${moreOpen ? " open" : ""}><summary>${moves.length - 4}건 더</summary><div class="mv-pop"><small class="muted">급등·급락 ${moves.length}건</small>${moves.map(mv).join("")}</div></details>` : ""}</div>`;
       // 차트 오른쪽 위 'KOSDAQ 겹쳐 보기' 스위치 (KOSDAQ 분봉·전일 종가가 있을 때만)
       if (d.kosdaq && d.kosdaq.length && d.kosdaq_prev_close && d.prev_close) {
         bar.insertAdjacentHTML("beforeend", `<button type="button" class="kq-switch" role="switch" aria-checked="${kqOn()}" title="KOSDAQ의 전일 대비 등락률을 이 종목 가격으로 바꿔 점선으로 겹쳐 봄 (전일 종가선에서 같은 높이 = 같은 등락률)"><span class="kq-dash" aria-hidden="true"></span>KOSDAQ 겹쳐 보기<span class="kq-track" aria-hidden="true"><span class="kq-knob"></span></span></button>`);

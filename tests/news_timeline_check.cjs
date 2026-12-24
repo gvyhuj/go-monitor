@@ -27,6 +27,8 @@ async function main() {
       await page.addInitScript(() => { const parse = JSON.parse; JSON.parse = (...x) => {
         const v = parse(...x), a = v && Array.isArray(v.items) && v.items.find((i) => i.id === "2901");
         if (a) for (let i = 0; i < 12; i++) v.items.push({ ...a, id: `x${i}` });
+        const ev = v && v.intraday && v.intraday.events, e = ev && ev.find((x) => x.event_type !== "daily");
+        if (e) for (let i = 0; ev.filter((x) => x.event_type !== "daily").length < 7; i++) ev.push({ ...e, id: 900 + i, peak_return_5m: 0.2 + i / 100, direction: "up" });
         return v; }; });
       await page.goto(`http://127.0.0.1:${server.address().port}/#/`);
       await page.getByPlaceholder("비밀번호", { exact: true }).fill("public-site-password");
@@ -39,6 +41,22 @@ async function main() {
       assert.equal(first.length, 4);
       assert.equal(await page.locator("#q-news-list .tn-more").innerText(), "외 10건 →");
       assert.ok(await page.locator("#rec-chart .day-chart").evaluate((x) => x.offsetHeight) >= 300);
+      // 급등·급락 7건: 4건 + '3건 더' → 목록 창에 7건 모두, 차트·소식 자리는 그대로, 바깥을 누르면 닫히고 줄을 누르면 자세히
+      const spot = () => page.evaluate(() => ["#rec-chart .day-chart", "#q-news-card"].map((q) => document.querySelector(q).getBoundingClientRect().top));
+      const before = await spot(), more = page.locator(".mv-more summary");
+      assert.equal(await page.locator(".moves > .mv").count(), 4);
+      assert.equal(await more.innerText(), "3건 더");
+      await more.click();
+      assert.equal(await page.locator(".mv-pop .mv:visible").count(), 7);
+      assert.deepEqual(await spot(), before);
+      await page.mouse.click(5, 400);
+      assert.equal(await page.locator(".mv-pop .mv:visible").count(), 0);
+      await more.click();
+      await page.locator(".mv-pop .mv").nth(1).click();
+      await page.locator("#drawer.open").waitFor();
+      assert.equal(await page.locator(".mv-pop .mv:visible").count(), 0);
+      await page.keyboard.press("Escape");
+      await page.mouse.move(5, 400);
       await page.waitForFunction((id) => document.querySelector(".tn-roll").firstElementChild.dataset.open !== id, first[0]);
       assert.deepEqual((await seen()).slice(0, 3), first.slice(1));
       await page.locator(".tn-roll").hover();
