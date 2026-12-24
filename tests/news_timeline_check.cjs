@@ -19,6 +19,53 @@ async function main() {
   await new Promise((done) => server.listen(0, "127.0.0.1", done));
   const browser = await chromium.launch();
   try {
+    // 기사가 많은 날(14건): 4건 + '외 10건', 한 줄씩 넘어가고 마우스를 올리면 멈춤. 차트 높이는 그대로
+    {
+      const page = await browser.newPage({ viewport: { width: 1440, height: 850 } });
+      page.setDefaultTimeout(8000);
+      await page.clock.setFixedTime(new Date("2026-10-29T09:31:00+09:00"));
+      await page.addInitScript(() => { const parse = JSON.parse; JSON.parse = (...x) => {
+        const v = parse(...x), a = v && Array.isArray(v.items) && v.items.find((i) => i.id === "2901");
+        if (a) for (let i = 0; i < 12; i++) v.items.push({ ...a, id: `x${i}` });
+        const ev = v && v.intraday && v.intraday.events, e = ev && ev.find((x) => x.event_type !== "daily");
+        if (e) for (let i = 0; ev.filter((x) => x.event_type !== "daily").length < 7; i++) ev.push({ ...e, id: 900 + i, peak_return_5m: 0.2 + i / 100, direction: "up" });
+        return v; }; });
+      await page.goto(`http://127.0.0.1:${server.address().port}/#/`);
+      await page.getByPlaceholder("비밀번호", { exact: true }).fill("public-site-password");
+      await page.getByRole("button", { name: "들어가기", exact: true }).click();
+      await page.locator("#rec-chart .day-chart canvas").first().waitFor();
+      await page.locator('#q-news-list [data-open="x0"]').waitFor();
+      const seen = () => page.evaluate(() => { const r = document.querySelector(".tn-roll"), b = r.getBoundingClientRect();
+        return [...r.children].filter((x) => { const y = x.getBoundingClientRect(); return y.top >= b.top - 1 && y.bottom <= b.bottom + 1; }).map((x) => x.dataset.open); });
+      const first = await seen();
+      assert.equal(first.length, 4);
+      assert.equal(await page.locator("#q-news-list .tn-more").innerText(), "외 10건 →");
+      assert.ok(await page.locator("#rec-chart .day-chart").evaluate((x) => x.offsetHeight) >= 300);
+      // 급등·급락 7건: 4건 + '3건 더' → 목록 창에 7건 모두, 차트·소식 자리는 그대로, 바깥을 누르면 닫히고 줄을 누르면 자세히
+      const spot = () => page.evaluate(() => ["#rec-chart .day-chart", "#q-news-card"].map((q) => document.querySelector(q).getBoundingClientRect().top));
+      const before = await spot(), more = page.locator(".mv-more summary");
+      assert.equal(await page.locator(".moves > .mv").count(), 4);
+      assert.equal(await more.innerText(), "3건 더");
+      await more.click();
+      assert.equal(await page.locator(".mv-pop .mv:visible").count(), 7);
+      assert.deepEqual(await spot(), before);
+      await page.mouse.click(5, 400);
+      assert.equal(await page.locator(".mv-pop .mv:visible").count(), 0);
+      await more.click();
+      await page.locator(".mv-pop .mv").nth(1).click();
+      await page.locator("#drawer.open").waitFor();
+      assert.equal(await page.locator(".mv-pop .mv:visible").count(), 0);
+      await page.keyboard.press("Escape");
+      await page.mouse.move(5, 400);
+      await page.waitForFunction((id) => document.querySelector(".tn-roll").firstElementChild.dataset.open !== id, first[0]);
+      assert.deepEqual((await seen()).slice(0, 3), first.slice(1));
+      await page.locator(".tn-roll").hover();
+      await page.waitForTimeout(800);
+      const held = await seen();
+      await page.waitForTimeout(4500);
+      assert.deepEqual(await seen(), held);
+      await page.close();
+    }
     await Promise.all([[1280, 900], [390, 844]].map(async ([width, height]) => {
       const page = await browser.newPage({ viewport: { width, height }, reducedMotion: "reduce" }), errors = [];
       page.setDefaultTimeout(8000);
@@ -34,6 +81,26 @@ async function main() {
       await page.locator("#rec-chart .ev-tag").nth(2).waitFor();
       const tg = await page.locator("#rec-chart .ev-tag").evaluateAll((els) => els.map((el) => { const r = el.getBoundingClientRect(); return { l: r.left, r: r.right, t: r.top, b: r.bottom }; }));
       tg.forEach((p, i) => tg.slice(i + 1).forEach((q) => assert.ok(p.r <= q.l || q.r <= p.l || p.b <= q.t || q.b <= p.t, `차트 글자 겹침 ${JSON.stringify([p, q])}`)));
+      // 넓은 화면: 소식이 차트 바로 아래, 좁은 화면: 맨 아래. 급등·급락 줄은 없고 차트 위 동그라미를 누르면 자세히
+      const pos = await page.evaluate(() => { const r = (q) => document.querySelector(q).getBoundingClientRect();
+        return { news: r("#q-news-card").top, chart: r("#rec-chart").bottom, side: r("#rec-side").bottom }; });
+      if (width > 980) assert.ok(pos.news >= pos.chart - 1 && pos.news - pos.chart < 20 && pos.news < pos.side, JSON.stringify(pos));
+      else assert.ok(pos.news > pos.side, JSON.stringify(pos));
+      assert.equal(await page.getByText("구간 움직임").count(), 0);
+      await page.locator("#rec-chart .ev-tag").first().click();
+      await page.locator("#drawer.open .d-title").waitFor();
+      await page.keyboard.press("Escape");
+      // 차트 바로 위 줄의 급등·급락 = 차트 위 동그라미, 시각 순, 누르면 자세히
+      const nums = async (q) => (await page.locator(q).allInnerTexts()).sort();
+      assert.deepEqual(await nums("#rec-chart .mv b"), await nums("#rec-chart .ev-tag"));
+      const at = await page.locator("#rec-chart .mv .muted").allInnerTexts();
+      assert.deepEqual(at, [...at].sort());
+      const over = await page.evaluate(() => { const b = document.querySelector(".rec-left").getBoundingClientRect().right;
+        return [...document.querySelectorAll(".mv, .kq-switch")].filter((x) => x.getBoundingClientRect().right > b + 1).length; });
+      assert.equal(over, 0);
+      await page.locator("#rec-chart .mv").first().click();
+      await page.locator("#drawer.open .d-title").waitFor();
+      await page.keyboard.press("Escape");
       // 삭제한 기능이 돌아오지 않음
       assert.equal(await page.getByText(/AI에게|엑셀/).count(), 0);
       await page.evaluate(() => { location.hash = "#/days"; });
