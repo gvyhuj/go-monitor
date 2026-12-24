@@ -1790,10 +1790,7 @@
   }
 
   function renderRangePanel(panel, d, st, clear) {
-    if (!st.range) {
-      panel.innerHTML = `<p class="range-hint">차트를 누르거나 끌면 그 구간의 등락과 거래량이 나옵니다.</p>`;
-      return;
-    }
+    if (!st.range) { panel.innerHTML = ""; return; }
     const r = rangeStats(d, st.range[0], st.range[1]);
     if (!r) {
       panel.innerHTML = `<p class="range-hint">고른 구간에 1분봉이 없습니다. 다시 골라 주세요. <button type="button" class="btn-link" data-range-clear>선택 해제</button></p>`;
