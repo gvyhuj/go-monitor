@@ -1257,7 +1257,10 @@
       // 가격 칸은 차트 칸 머리로, KOSDAQ은 머리 오른쪽으로, 거래량 칸은 오른쪽 '주요 숫자'로 옮겨 숨긴 위 줄에 둠 (급등·급락 칸은 머리의 표시로 대신)
       const grid = $("#rec-bento", box);
       const [, nc] = TODAY_CARDS.map((id) => document.getElementById(id));
-      grid.append(nc);
+      // 넓은 화면: 소식을 차트 바로 아래(전에 급등·급락 줄이 있던 자리)에, 좁은 화면: 지금처럼 맨 아래에
+      const wide = matchMedia("(min-width: 981px)");
+      const place = () => { if (grid.isConnected) wide.matches ? $(".rec-legend", grid).before(nc) : grid.append(nc); };
+      place(); wide.onchange = place;
       $("#hero").hidden = true;
       const side = $("#rec-side", grid);
       if (window.ResizeObserver) {         // 오른쪽 숫자 칸 높이가 바뀌면 종가 선 차트 높이를 다시 맞춤
@@ -1623,8 +1626,6 @@
       if (pk) { pick(pk.dataset.pick); return; }
       const e = ev.target.closest("[data-id]");
       if (e && e.closest(".day-card") && !e.closest(".range-panel")) { openEvent(+e.dataset.id); return; }
-      const del = ev.target.closest("[data-ev-del]");
-      if (del) { deleteRecord(del); return; }
     };
     box.onkeydown = (ev) => {     // 숫자 입력 막기: Enter·스페이스·↓는 달력 열기, Tab·Esc는 그대로
       if (ev.target.matches("[data-head].is-click") && (ev.key === "Enter" || ev.key === " ")) { ev.preventDefault(); openHead(); return; }
@@ -1854,12 +1855,9 @@
 
   function dayCardHtml(d, dayArts, isLatest) {
     const closed = d.bars.length && d.bars[d.bars.length - 1].t.slice(11) >= "15:30";
-    // 하루 전체 등락 (전일 종가 대비)를 맨 위 한 칸으로. 하루 기록(급등·급락)이 있으면 이 칸이 곧 그 기록이고,
-    // 같은 방향의 장중 조각(09:00 -4%, 09:55 -3% 등)은 이 안에 포함되므로 따로 나열하지 않음.
+    // 하루 전체 등락 (전일 종가 대비)를 맨 위 한 칸으로. 하루 기록(급등·급락)이 있으면 이 칸이 곧 그 기록.
+    // 장중 급등·급락 순간은 줄로 나열하지 않고 차트 위 동그라미로만 (누르면 자세히)
     const dailyEv = d.events.filter(isDaily).slice(-1)[0] || null;
-    const rest = d.events
-      .filter((e) => !isDaily(e))      // 장중 급등·급락 순간은 그때 기록 그대로 모두 남김
-      .sort((x, y) => (x.start_ts < y.start_ts ? -1 : 1));          // 시간 순
     let dayTotal = `<div class="day-total"><div class="day-total-main"><span class="day-total-label">${dayLabel(d.date)}</span></div></div>`;
     if (d.prev_close && d.bars.length) {
       const lastBar = d.bars[d.bars.length - 1];
@@ -1885,32 +1883,14 @@
           ? `<button type="button" class="day-total is-event" data-day-open title="이날 하루 자세히">${inner}</button>`
           : `<div class="day-total">${inner}</div>`;
     }
-    const row = (e) => `
-        <li><button class="tl-row" type="button" data-id="${e.id}">
-          <span class="tl-time num">${hhmm(e.start_ts)}<small class="tl-to">~${hhmm(e.peak_ts)}</small></span>
-          <span><span class="chip ${e.direction}">${kindOf(e)}</span></span>
-          <span class="tl-rule">${esc(compareLine(e))}</span>
-          <span class="tl-val num ${sgnCls(e.peak_return_5m)}">${pct(e.peak_return_5m)}<small>${moveBasis(e)}</small></span>
-        </button>${e.tier === "요청" ? `<div class="tl-actions editable"><button type="button" class="btn-link" data-ev-del="${e.id}">이 기록 삭제</button><span class="form-msg"></span></div>` : ""}</li>`;
     const chart = d.bars.length
       ? `<div class="day-chart"></div><div class="range-panel"></div>`
       : `<p class="muted day-nochart">이날 1분봉 기록이 없습니다.</p>`;
-    const list = rest.length
-      ? `<ul class="timeline">${rest.map(row).join("")}</ul>`
-      : "";
     const artsHtml = dayArts.length ? `<div class="day-arts"><h3>이날 기사${dayArts.length > 3 ? ` <span class="muted">${dayArts.length}건 중 3건</span>` : ""}</h3>
       <ul class="mini-arts">${dayArts.slice(0, 3).map((a) => `<li><a href="#/pr/${esc(a.id)}">
         <span class="al-meta">${a.manual ? '<span class="tier watch">직접 등록</span>' : ""}${catTag(a.category)}${toneTag(a.tone)}<span class="muted">${hhmm(a.ts)}</span>${measureList(a.effect && a.effect.measure)}</span>
         <span class="t">${esc(a.title)}</span></a></li>`).join("")}</ul></div>` : "";
-    return dayTotal + chart + list + artsHtml;
-  }
-
-  function compareLine(e) {
-    if (e.kosdaq_change == null) return `구간 안 ${pct(e.own_change)} · KOSDAQ 데이터 없음`;
-    const alone = Math.abs(e.kosdaq_change) < 0.003 && Math.abs(e.own_change || 0) >= 0.01;
-    return alone
-      ? `구간 안 ${pct(e.own_change)} · KOSDAQ은 거의 그대로(${pct(e.kosdaq_change)})`
-      : `구간 안 ${pct(e.own_change)} · KOSDAQ ${pct(e.kosdaq_change)}`;
+    return dayTotal + chart + artsHtml;
   }
 
   function renderRules() {
