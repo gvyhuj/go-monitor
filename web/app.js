@@ -943,16 +943,13 @@
     // 보도자료·공시·외부 기사를 섞어 최신부터 (시각을 모르는 것은 맨 뒤)
     const lines = [...pr.map((a) => ({ k: "pr", a })), ...dcList.map((a) => ({ k: "disc", a })), ...extL.map((a) => ({ k: "ext", a }))]
       .sort((x, y) => (x.a.untimed ? 1 : 0) - (y.a.untimed ? 1 : 0) || String(y.a.ts).localeCompare(String(x.a.ts)));
-    const MAXL = 4;
-    // 줄이 넘치면 종류(보도자료·공시·외부 기사)마다 첫 줄은 남기고 나머지를 앞에서부터 채움 (매체가 많아도 공시가 밀려나지 않게)
-    const firsts = new Set(["pr", "disc", "ext"].map((k) => lines.findIndex((x) => x.k === k)).filter((i) => i >= 0));
-    const shown = lines.length <= MAXL ? lines
-      : lines.filter((x, i) => firsts.has(i) || i < MAXL - [...firsts].filter((j) => j >= i).length);
-    const hiddenL = lines.filter((x) => !shown.includes(x));
-    $("#q-news-list").innerHTML = shown.map(({ k, a }) => `<span class="tn-item" data-open="${esc(a.id)}"${a.url ? ` data-url="${esc(a.url)}"` : ""} title="${esc(a.title)}"><i class="mk ${k}"></i><span class="muted">${a.untimed ? "--:--" : hhmm(a.ts)}</span>${k !== "disc" && a.office ? `<span class="tn-o">${esc(a.office)}</span>` : ""}<span class="tn-t">${esc(a.title)}</span></span>`).join("")
-      + (hiddenL.length ? `<span class="tn-more" data-go="${hiddenL[0].k}">외 ${hiddenL.length}건 →</span>` : "");
+    $("#q-news-list").innerHTML = lines.map(({ k, a }) => `<span class="tn-item" data-open="${esc(a.id)}"${a.url ? ` data-url="${esc(a.url)}"` : ""} title="${esc(a.title)}"><i class="mk ${k}"></i><span class="muted">${a.untimed ? "--:--" : hhmm(a.ts)}</span>${k !== "disc" && a.office ? `<span class="tn-o">${esc(a.office)}</span>` : ""}<span class="tn-t">${esc(a.title)}</span></span>`).join("");
     $("#q-news-sub").textContent = "";      // 매체별로 한 줄씩 보이므로 '몇 개 매체에 실림' 안내는 따로 두지 않음
     const card = $("#q-news-card");
+    if (card) {       // 많은 날(5건부터): '외 N건'으로 줄이지 않고 모두, 두 칸으로 나눠 (CSS). 줄 수만큼 차트를 조금 낮춰 화면 안에
+      card.classList.toggle("tn-many", lines.length > 4);
+      document.documentElement.style.setProperty("--tn-rows", Math.ceil(lines.length / 2));
+    }
     // 소식 건수가 바뀌면 숫자가 살짝 커졌다 돌아옴
     const sig = $("#q-news").textContent; if (card && card.dataset.sig && card.dataset.sig !== sig) $("#q-news").querySelectorAll("b").forEach((b) => enter(b, "mv-pop")); if (card) card.dataset.sig = sig;
     if (card) card.onclick = (ev) => {
@@ -1263,13 +1260,14 @@
       place(); wide.onchange = place;
       $("#hero").hidden = true;
       const side = $("#rec-side", grid);
-      if (window.ResizeObserver) {         // 오른쪽 숫자 칸 높이가 바뀌면 종가 선 차트 높이를 다시 맞춤
-        let t = 0, lastH = 0;
-        new ResizeObserver(() => {
-          const h = Math.round(side.getBoundingClientRect().height);
+      if (window.ResizeObserver) {         // 오른쪽 숫자 칸이나 소식 칸 높이가 바뀌면 종가 선 차트 높이를 다시 맞춤
+        let t = 0, lastH = "";
+        const ro = new ResizeObserver(() => {
+          const h = Math.round(side.getBoundingClientRect().height) + "/" + Math.round(nc.getBoundingClientRect().height);
           if (h === lastH) return; lastH = h;
           clearTimeout(t); t = setTimeout(() => { if (!grid.isConnected) return; if (calState.range !== "1d") lineChart(); else fitDayChart(); }, 150);
-        }).observe(side);
+        });
+        ro.observe(side); ro.observe(nc);
       }
     }
 
@@ -1512,7 +1510,9 @@
       if (!c || !left || !side) return;
       c.style.height = "";                                   // 기본 높이(CSS)로 되돌린 뒤 다시 잼
       if (getComputedStyle(left.parentElement).gridTemplateColumns.split(" ").length !== 2) return;   // 좁은 화면(한 줄)은 그대로
-      const spare = side.getBoundingClientRect().bottom - left.lastElementChild.getBoundingClientRect().bottom;
+      let spare = side.getBoundingClientRect().bottom - left.lastElementChild.getBoundingClientRect().bottom;
+      const many = $(".tn-many", left);                      // 기사가 많은 날은 소식이 화면 아래로 밀리지 않을 만큼만 늘림
+      if (many) spare = Math.min(spare, innerHeight - 8 - (many.getBoundingClientRect().bottom + scrollY));
       if (spare > 8) c.style.height = `${Math.min(600, c.offsetHeight + spare)}px`;
     }
 

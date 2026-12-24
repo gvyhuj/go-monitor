@@ -19,6 +19,26 @@ async function main() {
   await new Promise((done) => server.listen(0, "127.0.0.1", done));
   const browser = await chromium.launch();
   try {
+    // 기사가 많은 날(14건)도 '외 N건'으로 줄이지 않고 모두, 노트북 화면에서 소식이 화면 아래로 넘치지 않음
+    {
+      const page = await browser.newPage({ viewport: { width: 1440, height: 850 }, reducedMotion: "reduce" });
+      page.setDefaultTimeout(8000);
+      await page.clock.setFixedTime(new Date("2026-10-29T09:31:00+09:00"));
+      await page.addInitScript(() => { const parse = JSON.parse; JSON.parse = (...x) => {
+        const v = parse(...x), a = v && Array.isArray(v.items) && v.items.find((i) => i.id === "2901");
+        if (a) for (let i = 0; i < 12; i++) v.items.push({ ...a, id: `x${i}` });
+        return v; }; });
+      await page.goto(`http://127.0.0.1:${server.address().port}/#/`);
+      await page.getByPlaceholder("비밀번호", { exact: true }).fill("public-site-password");
+      await page.getByRole("button", { name: "들어가기", exact: true }).click();
+      await page.locator("#rec-chart .day-chart canvas").first().waitFor();
+      await page.locator('#q-news-list [data-open="x0"]').waitFor();
+      await page.waitForTimeout(500);
+      const m = await page.evaluate(() => { const l = document.querySelector("#q-news-list");
+        return { n: l.querySelectorAll(".tn-item").length, cut: l.scrollHeight - l.clientHeight, bottom: scrollY + document.querySelector("#q-news-card").getBoundingClientRect().bottom }; });
+      assert.ok(m.n === 14 && m.cut <= 0 && m.bottom <= 850, JSON.stringify(m));
+      await page.close();
+    }
     await Promise.all([[1280, 900], [390, 844]].map(async ([width, height]) => {
       const page = await browser.newPage({ viewport: { width, height }, reducedMotion: "reduce" }), errors = [];
       page.setDefaultTimeout(8000);

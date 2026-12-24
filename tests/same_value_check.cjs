@@ -80,6 +80,7 @@ async function main() {
       await page.locator('.rec-tabs [data-range="1m"]').click();
       await goDay(d);
       await check(`${d} 소식 칸 건수 = 일별 표`, async () => assert.deepEqual((await text("#q-news")).match(/\d+/g).map(Number), table[d]));
+      await check(`${d} 소식 칸에 기사가 빠짐없이 모두`, async () => assert.equal(await page.locator("#q-news-list .tn-item").count(), table[d].reduce((x, y) => x + y)));
       await check(`${d} 차트 아래 건수 = 일별 표`, async () => assert.match(await text(".rc-info"), new RegExp(`보도자료 ${table[d][0]}$`)));
       await check(`${d} 건수를 누르면 그 기사가 목록에`, async () => {
         await page.locator('#q-news [data-go="pr"]').click();
