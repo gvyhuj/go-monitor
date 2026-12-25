@@ -1084,6 +1084,7 @@
         <p class="ps-line"><span>순매수 합계 · ${flow("외국인", flows[0])} · ${flow("기관", flows[1])} · ${flow("개인", flows[2])}</span>
           <span>평균 거래량 <b>${won(avgVol)}주</b>${prevVol ? ` (직전 같은 기간의 <b>${(avgVol / prevVol).toFixed(1)}배</b>)` : ""}</span></p>`;
     }
+    const moreRow = (x) => `<tr class="day-more"><td colspan="13"><div>${dayTradeHtml(x, daily[daily.indexOf(x) - 1])}</div></td></tr>`;
     function draw() {
       const span = inRange();
       if (!span.length) {
@@ -1100,7 +1101,7 @@
           <td class="num ${sgnCls(x.change)}">${x.change == null ? "-" : pct(x.change)}</td><td class="num">${won(x.volume)}</td>
           <td class="num">${x.value == null ? "-" : (x.value / 1e8).toLocaleString("ko-KR", { minimumFractionDigits: 1, maximumFractionDigits: 1 })}</td>
           <td class="num">${net(x.foreign)}</td><td class="num">${net(x.organ)}</td><td class="num">${net(x.individual)}</td>
-          <td class="num">${prN[x.date] || ""}</td><td class="num">${extN[x.date] || ""}</td><td class="num">${discN[x.date] || ""}</td></tr>${openDays.has(x.date) ? `<tr class="day-more"><td colspan="13"><div>${dayTradeHtml(x, daily[daily.indexOf(x) - 1])}</div></td></tr>` : ""}`).join("")
+          <td class="num">${prN[x.date] || ""}</td><td class="num">${extN[x.date] || ""}</td><td class="num">${discN[x.date] || ""}</td></tr>${openDays.has(x.date) ? moreRow(x) : ""}`).join("")
         : `<tr><td colspan="13" class="muted">조건에 맞는 날이 없습니다.</td></tr>`;
     }
     draw();
@@ -1109,9 +1110,10 @@
       if (a) { calState.sel = a.dataset.dayChart; return; }
       const tg = ev.target.closest(".day-tg");
       if (tg) {           // 날짜: 바로 아래에 그날 투자자별 매매·증권사 창구를 펼치고 접음
-        const d = tg.dataset.day;
-        if (!openDays.delete(d)) openDays.add(d);
-        draw(); $(`.day-tg[data-day="${d}"]`, box).focus({ preventScroll: true }); return;
+        // 그 줄 아래만 넣고 뺌: 표를 통째로 다시 그리면 휴대폰에서 화면이 맨 위로 올라감
+        const d = tg.dataset.day, tr = tg.closest("tr"), open = !openDays.delete(d);
+        if (open) { openDays.add(d); tr.insertAdjacentHTML("afterend", moreRow(rows.find((x) => x.date === d))); } else tr.nextElementSibling.remove();
+        tg.setAttribute("aria-expanded", String(open)); return;
       }
       const rb = ev.target.closest("[data-drange]");
       if (rb) {
