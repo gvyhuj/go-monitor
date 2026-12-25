@@ -40,11 +40,11 @@ async function main() {
     const first = await page.locator("#days-body tr").first().locator("td").first().innerText();
     assert.equal(first, "2026-10-29", "일별 표를 바로 열어도 장중 오늘 줄이 맨 위에");
     // 열어 둔 채로 다음 판이 올라오면 오늘 줄이 저절로 새 값 (종가 칸)
-    const close = () => page.locator("#days-body tr").first().locator("td").nth(4).innerText();
+    const close = () => page.locator("#days-body tr").first().locator("td").nth(3).innerText();
     const before = await close();
     root = sites[1];
     await page.clock.runFor(95000);           // 새 판 확인(60초) + 오늘 줄 갱신(30초)
-    await page.waitForFunction((b) => document.querySelector("#days-body tr td:nth-child(5)")?.textContent !== b, before, { timeout: 10000 });
+    await page.waitForFunction((b) => document.querySelector("#days-body tr td:nth-child(4)")?.textContent !== b, before, { timeout: 10000 });
     assert.notEqual(await close(), before);
     // 현재가(15초)가 1분봉(1분)보다 먼저 바뀌어도 오늘 줄은 첫 화면의 큰 가격과 같음 (2026-12-23)
     const p2 = await browser.newPage();
@@ -60,8 +60,8 @@ async function main() {
     await p2.evaluate(() => { location.hash = "#/days"; });
     await p2.locator("#days-body tr").first().waitFor();
     const td = await p2.locator("#days-body tr").first().locator("td").allInnerTexts();
-    assert.deepEqual([td[0], td[4], td[5], td[7]], ["2026-10-29", "11,000", ...head, "99.1"]);
-    assert.equal(td[2], "11,000", "고가가 현재가보다 낮지 않음");
+    assert.deepEqual([td[0], td[3], td[4], td[6]], ["2026-10-29", "11,000", ...head, "99.1"]);
+    assert.equal(td[1], "11,000", "고가가 현재가보다 낮지 않음");
     console.log("일별 표 장중 오늘 줄 검증 통과: 바로 열어도 보임 · 열어 둔 동안 저절로 새 값");
   } finally { await browser.close(); server.close(); await fs.rm(dir, { recursive: true, force: true }); }
 }
