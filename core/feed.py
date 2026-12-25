@@ -543,8 +543,11 @@ def sync_investor(code: str) -> int:
         rows = naver.fetch_investor_trend(code, 30)
     with connect() as conn:
         conn.executemany(
-            "INSERT OR REPLACE INTO investor_daily(symbol, bizdate, foreign_net, organ_net, individual_net, "
-            "close, volume, foreign_ratio) VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
+            "INSERT INTO investor_daily(symbol, bizdate, foreign_net, organ_net, individual_net, "
+            "close, volume, foreign_ratio) VALUES (?, ?, ?, ?, ?, ?, ?, ?) "
+            "ON CONFLICT(symbol, bizdate) DO UPDATE SET foreign_net=excluded.foreign_net, organ_net=excluded.organ_net, "
+            "individual_net=excluded.individual_net, close=excluded.close, volume=excluded.volume, "
+            "foreign_ratio=excluded.foreign_ratio",      # 매수량·매도량(detail)은 그대로 둠
             [(code, r["bizdate"], r["foreign"], r["organ"], r["individual"], r["close"], r["volume"],
               r["foreign_ratio"]) for r in rows],
         )

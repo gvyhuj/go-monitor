@@ -121,6 +121,10 @@ CREATE TABLE IF NOT EXISTS investor_daily (
     close REAL, volume INTEGER, foreign_ratio REAL,
     PRIMARY KEY(symbol, bizdate)
 );
+CREATE TABLE IF NOT EXISTS day_extra (              -- 날마다 하나씩인 다른 지표 (kind: short·credit·program·hold), data는 숫자 목록 JSON
+    symbol TEXT NOT NULL, date TEXT NOT NULL, kind TEXT NOT NULL, data TEXT NOT NULL,
+    PRIMARY KEY(symbol, date, kind)
+);
 CREATE TABLE IF NOT EXISTS broker_foreign_snapshots (  -- 외국계 창구 합계 그날 누적, 거래원 기록과 같은 시각 (한투가 따로 줌)
     symbol TEXT NOT NULL, ts TEXT NOT NULL, buy INTEGER, sell INTEGER,
     PRIMARY KEY(symbol, ts)
@@ -303,7 +307,7 @@ def init_db():
             if col not in scols:
                 conn.execute(f"ALTER TABLE trader_snapshots ADD COLUMN {col} {typ}")
         for table, migs in (("articles", _ARTICLE_MIGRATIONS), ("disclosures", _DISCLOSURE_MIGRATIONS),
-                            ("manual_causes", _CAUSE_MIGRATIONS), ("daily_bars", _DAILY_MIGRATIONS)):
+                            ("manual_causes", _CAUSE_MIGRATIONS), ("daily_bars", _DAILY_MIGRATIONS), ("investor_daily", {"detail": "TEXT"})):
             tcols = {r["name"] for r in conn.execute(f"PRAGMA table_info({table})")}
             for col, typ in migs.items():
                 if col not in tcols:

@@ -306,6 +306,22 @@ def fetch_investor_trend(code: str, n: int = 20) -> list[dict]:
     return parse_investor_trend(d)
 
 
+def foreign_hold(code: str, start: str, end: str) -> dict:
+    """{날짜: [외국인 보유 비율(%)]} start부터 (60일씩 거슬러). 한투 투자자 기록에는 이 값이 없음."""
+    out, last = {}, ""
+    for _ in range(40):
+        rows = _json(f"https://m.stock.naver.com/api/stock/{code}/trend?pageSize=60" + (f"&bizdate={last}" if last else "")) or []
+        new = {f"{d[:4]}-{d[4:6]}-{d[6:]}": [float(r["foreignerHoldRatio"].rstrip("%"))]
+               for r in rows if (d := r.get("bizdate")) and r.get("foreignerHoldRatio", "").rstrip("%")}
+        if not new.keys() - out.keys():
+            break
+        out.update(new)
+        last = min(r["bizdate"] for r in rows)
+        if min(new) <= start:
+            break
+    return {d: v for d, v in out.items() if start <= d <= end}
+
+
 def parse_investor_trend(d: dict) -> list[dict]:
     out = []
     for r in (d or {}).get("items") or []:

@@ -192,6 +192,58 @@ def investors(code: str) -> list[dict]:
              "foreign": _num(r.get("frgn_ntby_qty")), "organ": _num(r.get("orgn_ntby_qty"))} for r in rows]
 
 
+# 종목별 투자자매매동향(일별)의 투자자 이름 (한투 항목 앞부분): 외국인·기관계·개인·기타, 기관 안의 증권·투신·사모·은행·보험·종금·기금
+INVESTOR_KEYS = ("frgn", "orgn", "prsn", "etc", "scrt", "ivtr", "pe_fund", "bank", "insu", "mrbn", "fund")
+
+
+def investor_detail(r: dict) -> dict | None:
+    """{투자자: [매수량, 매도량, 매수 금액, 매도 금액]} (주, 백만 원). 사고판 것이 없는 투자자는 뺌."""
+    out = {}
+    for k in INVESTOR_KEYS:
+        v = [_num(r.get(f"{k}_{f}")) for f in ("shnu_vol", "seln_vol", "shnu_tr_pbmn", "seln_tr_pbmn")]
+        if v[0] or v[1]:
+            out[k] = v
+    return out or None
+
+
+def _day_pages(ask, start: str, end: str, day: str, page: str, pick) -> dict:
+    """날짜를 거슬러 여러 번 물어 {날짜: pick(줄)}. ask(YYYYMMDD) = 그날까지의 줄, day = 저장할 날짜 항목, page = 거슬러 갈 날짜 항목."""
+    iso = lambda d: f"{d[:4]}-{d[4:6]}-{d[6:8]}"
+    out: dict[str, list] = {}
+    cur = end
+    for _ in range(40):
+        rows = [r for r in ask(cur.replace("-", "")) if r.get(day) and r.get(page) and iso(r[day]) >= start and iso(r[day]) not in out]
+        if not rows:
+            break
+        out.update({iso(r[day]): pick(r) for r in rows})
+        cur = (datetime.fromisoformat(iso(min(r[page] for r in rows))) - timedelta(days=1)).date().isoformat()
+    return {d: v for d, v in out.items() if v[0] is not None}
+
+
+def short_sales(code: str, start: str, end: str) -> dict:
+    """{날짜: [공매도 수량, 거래량 중 비중(%), 평균 가격]}"""
+    return _day_pages(lambda d: _get("/uapi/domestic-stock/v1/quotations/daily-short-sale", "FHPST04830000",
+                                     {"FID_COND_MRKT_DIV_CODE": "J", "FID_INPUT_ISCD": code, "FID_INPUT_DATE_1": start.replace("-", ""),
+                                      "FID_INPUT_DATE_2": d}).get("output2") or [],
+                      start, end, "stck_bsop_date", "stck_bsop_date",
+                      lambda r: [_num(r.get(k)) for k in ("ssts_cntg_qty", "ssts_vol_rlim", "avrg_prc")])
+
+
+def credit_balance(code: str, start: str, end: str) -> dict:
+    """{매매일: [신용융자 잔고 주수, 잔고 비율(%)]}. 결제일로 물어서 최근 이틀쯤은 늦게 나옴."""
+    return _day_pages(lambda d: _get("/uapi/domestic-stock/v1/quotations/daily-credit-balance", "FHPST04760000",
+                                     {"FID_COND_MRKT_DIV_CODE": "J", "FID_COND_SCR_DIV_CODE": "20476", "FID_INPUT_ISCD": code,
+                                      "FID_INPUT_DATE_1": d}).get("output") or [],
+                      start, end, "deal_date", "stlm_date", lambda r: [_num(r.get(k)) for k in ("whol_loan_rmnd_stcn", "whol_loan_rmnd_rate")])
+
+
+def program_trades(code: str, start: str, end: str) -> dict:
+    """{날짜: [프로그램 매수량, 매도량]}"""
+    return _day_pages(lambda d: _get("/uapi/domestic-stock/v1/quotations/program-trade-by-stock-daily", "FHPPG04650201",
+                                     {"FID_COND_MRKT_DIV_CODE": "J", "FID_INPUT_ISCD": code, "FID_INPUT_DATE_1": d}).get("output") or [],
+                      start, end, "stck_bsop_date", "stck_bsop_date", lambda r: [_num(r.get(k)) for k in ("whol_smtn_shnu_vol", "whol_smtn_seln_vol")])
+
+
 def investors_range(code: str, start: str, end: str) -> list[dict]:
     """외국인·기관·개인 순매수 일별 start~end (종목별 투자자매매동향(일별), FHPTJ04160001). 날짜를 거슬러 여러 번 물음.
     date는 investors()와 같은 YYYYMMDD."""
@@ -208,7 +260,8 @@ def investors_range(code: str, start: str, end: str) -> list[dict]:
             break
         for r in rows:
             out[r["stck_bsop_date"]] = {"date": r["stck_bsop_date"], "foreign": _num(r.get("frgn_ntby_qty")),
-                                        "organ": _num(r.get("orgn_ntby_qty")), "individual": _num(r.get("prsn_ntby_qty"))}
+                                        "organ": _num(r.get("orgn_ntby_qty")), "individual": _num(r.get("prsn_ntby_qty")),
+                                        "detail": investor_detail(r), "close": _num(r.get("stck_clpr")), "volume": _num(r.get("acml_vol"))}
         cur = (datetime.fromisoformat(iso(min(r["stck_bsop_date"] for r in rows))) - timedelta(days=1)).date().isoformat()
         if cur < start:
             break

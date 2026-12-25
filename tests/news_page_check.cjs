@@ -285,6 +285,26 @@ async function main() {
       assert.deepEqual(await page.locator(".days-table thead th").allTextContents(), ["날짜", "고가", "저가", "종가", "등락", "거래량", "거래대금 (억)",
         "외국인 (순매수)", "기관 (순매수)", "개인 (순매수)", "보도자료", "외부 기사", "주요 공시"]);
       assert.equal(await page.locator("#days-body tr").first().locator("td").nth(6).innerText(), "391.7");
+      // 날짜를 누르면 주식 화면으로 가지 않고 바로 아래가 펼쳐짐: 투자자별 매수량·매도량, 증권사 창구 (2026-12-25)
+      const tg = page.locator('.day-tg[data-day="2026-10-23"]'), more = page.locator("#days-body .day-more"), at = page.url();
+      await tg.click();
+      assert.equal(page.url(), at);
+      assert.equal(await tg.getAttribute("aria-expanded"), "true");
+      const cells = (q) => more.locator(q).evaluateAll((xs) => xs.map((r) => [...r.cells].map((c) => c.textContent)));
+      assert.deepEqual(await cells("section:first-child tr"), [["투자자", "매수량", "매도량", "순매수"], ["외국인", "98,420 25.2억", "34,489 8.8억", "+63,931"],
+        ["기관", "9,870 2.5억", "4,548 1.2억", "+5,322"], ["연기금", "9,870 2.5억", "4,548 1.2억", "+5,322"], ["개인", "131,217 33.6억", "199,818 51.1억", "−68,601"]]);
+      assert.match(await more.innerText(), /매수 상위[\s\S]*가나증권\s*61,204[\s\S]*매도 상위[\s\S]*다라증권\s*58,902/);
+      const extra = () => more.first().locator(".day-ex > div").evaluateAll((xs) => xs.map((x) => [...x.children].map((c) => c.textContent)));
+      assert.deepEqual(await extra(), [["공매도", "8,182", "거래량의 3.4% · 평균 25,533원"], ["신용잔고", "331,300", "전날보다 −4,200 · 비율 2.1%"],
+        ["프로그램 순매수", "+7,736", "매수 45,725 · 매도 37,989"], ["외국인 보유 비율", "4.35%", "전날보다 +0.35%p"]]);
+      const fit = await more.locator("td > div").evaluate((el) => { const w = el.closest(".table-wrap"); w.scrollLeft = 200; const a = el.getBoundingClientRect(), b = w.getBoundingClientRect(); w.scrollLeft = 0; return [Math.round(a.left - b.left), Math.round(a.right - b.right)]; });
+      assert.deepEqual(fit, [0, 0], "표를 옆으로 밀어도 펼친 칸은 화면 폭 그대로");
+      await page.locator('.day-tg[data-day="2026-10-22"]').click();
+      assert.equal(await more.count(), 2);
+      assert.match(await more.last().innerText(), /(매수량·매도량 기록이 없|장이 끝난 뒤)[\s\S]*공매도\s*–/);
+      await page.locator('.day-tg[data-day="2026-10-22"]').click();
+      await tg.click();
+      assert.equal(await more.count(), 0);
       // 보도자료·외부 기사 칸은 묶음 수가 아니라 기사 수 (10/22 광학미러 계약 묶음 = 매체 8곳 기사 8개, 2026-11-16)
       const row1022 = page.locator("#days-body tr", { hasText: "2026-10-22" });
       assert.equal(await row1022.locator("td").nth(-3).innerText(), "8");
