@@ -71,7 +71,7 @@ async function main() {
     // 소식 건수: 일별 표 = 소식 칸 = 차트 아래, 눌러서 간 뉴스 목록에도 그 기사가 있음
     await page.evaluate(() => { location.hash = "#/days"; });
     await page.locator("#days-body tr").first().waitFor();
-    const table = Object.fromEntries(await page.locator("#days-body tr").evaluateAll((xs) => xs.map((x) => [x.cells[0].innerText, [11, 13, 12].map((i) => +x.cells[i].innerText || 0)])));
+    const table = Object.fromEntries(await page.locator("#days-body tr").evaluateAll((xs) => xs.map((x) => [x.cells[0].innerText, [10, 12, 11].map((i) => +x.cells[i].innerText || 0)])));
     assert.deepEqual([table["2026-10-22"], table["2026-10-23"]], [[7, 0, 0], [1, 0, 0]]);
     for (const d of ["2026-10-22", "2026-10-23"]) {
       await page.evaluate(() => { location.hash = "#/"; });

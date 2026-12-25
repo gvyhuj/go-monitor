@@ -1036,7 +1036,7 @@
         <label class="field mv-th"><span>기준 (%)</span><input type="number" id="mv-th" min="0" step="0.5" value="${esc(String(daysState.th))}"${daysState.dir ? "" : " disabled"}></label></div>
       <div id="days-sum" class="days-sum"></div>
       <div class="table-wrap"><table class="days-table"><thead><tr>
-        <th>날짜</th><th>시가</th><th>고가</th><th>저가</th><th>종가</th><th>등락</th><th>거래량</th><th>거래대금 <small>(억)</small></th>
+        <th>날짜</th><th>고가</th><th>저가</th><th>종가</th><th>등락</th><th>거래량</th><th>거래대금 <small>(억)</small></th>
         ${["외국인", "기관", "개인"].map((k) => `<th>${k} <small>(순매수)</small></th>`).join("")}<th>보도자료</th><th>외부 기사</th><th>주요 공시</th></tr></thead><tbody id="days-body"></tbody></table></div>`;
     let rows = [];
     // 고른 기간 요약 카드: ① 기간 등락·시장 대비 ② 최고·최저(누르면 그날 줄) ③ 오른 날·내린 날(누르면 그 날들만) ④ 기간 소식(누르면 뉴스 목록)
@@ -1088,19 +1088,19 @@
       if (!span.length) {
         rows = [];
         $("#days-sum").innerHTML = "";
-        $("#days-body").innerHTML = `<tr><td colspan="14" class="muted">고른 기간에 거래일이 없습니다.</td></tr>`;
+        $("#days-body").innerHTML = `<tr><td colspan="13" class="muted">고른 기간에 거래일이 없습니다.</td></tr>`;
         return;
       }
       rows = span.filter((x) => hit(x.change)).reverse();
       $("#days-sum").innerHTML = periodCards(span);
       countUp($("#days-sum"));      // 기간을 바꾸면 숫자가 이전 값에서 새 값으로
       $("#days-body").innerHTML = rows.length ? rows.map((x) => `<tr><td><a href="#/calendar" data-day="${esc(x.date)}">${esc(x.date)}</a></td>
-          <td class="num">${won(x.open)}</td><td class="num">${won(x.high)}</td><td class="num">${won(x.low)}</td><td class="num">${won(x.close)}</td>
+          <td class="num">${won(x.high)}</td><td class="num">${won(x.low)}</td><td class="num">${won(x.close)}</td>
           <td class="num ${sgnCls(x.change)}">${x.change == null ? "-" : pct(x.change)}</td><td class="num">${won(x.volume)}</td>
           <td class="num">${x.value == null ? "-" : (x.value / 1e8).toLocaleString("ko-KR", { minimumFractionDigits: 1, maximumFractionDigits: 1 })}</td>
           <td class="num">${net(x.foreign)}</td><td class="num">${net(x.organ)}</td><td class="num">${net(x.individual)}</td>
           <td class="num">${prN[x.date] || ""}</td><td class="num">${extN[x.date] || ""}</td><td class="num">${discN[x.date] || ""}</td></tr>`).join("")
-        : `<tr><td colspan="14" class="muted">조건에 맞는 날이 없습니다.</td></tr>`;
+        : `<tr><td colspan="13" class="muted">조건에 맞는 날이 없습니다.</td></tr>`;
     }
     draw();
     box.onclick = (ev) => {

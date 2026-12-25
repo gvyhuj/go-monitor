@@ -282,9 +282,9 @@ async function main() {
       }), 0, "숫자와 제목의 오른쪽 끝이 다름");
       // 제목은 한 줄: 외국인·기관·개인 옆에 작은 (순매수), KOSDAQ 자리에는 거래대금 (2026-12-25)
       assert.equal(await page.locator(".days-table thead tr").count(), 1);
-      assert.deepEqual(await page.locator(".days-table thead th").allTextContents(), ["날짜", "시가", "고가", "저가", "종가", "등락", "거래량", "거래대금 (억)",
+      assert.deepEqual(await page.locator(".days-table thead th").allTextContents(), ["날짜", "고가", "저가", "종가", "등락", "거래량", "거래대금 (억)",
         "외국인 (순매수)", "기관 (순매수)", "개인 (순매수)", "보도자료", "외부 기사", "주요 공시"]);
-      assert.equal(await page.locator("#days-body tr").first().locator("td").nth(7).innerText(), "391.7");
+      assert.equal(await page.locator("#days-body tr").first().locator("td").nth(6).innerText(), "391.7");
       // 보도자료·외부 기사 칸은 묶음 수가 아니라 기사 수 (10/22 광학미러 계약 묶음 = 매체 8곳 기사 8개, 2026-11-16)
       const row1022 = page.locator("#days-body tr", { hasText: "2026-10-22" });
       assert.equal(await row1022.locator("td").nth(-3).innerText(), "8");
@@ -292,7 +292,7 @@ async function main() {
       const upN = +(await page.locator('[data-quick="up"]').innerText()).replace("일", "");
       await page.locator('[data-quick="up"]').click();
       assert.equal(await page.locator("#days-body tr").count(), upN);
-      assert.ok((await page.locator("#days-body tr td:nth-child(6)").allInnerTexts()).every((t) => t.startsWith("+") && t !== "+0.00%"));
+      assert.ok((await page.locator("#days-body tr td:nth-child(5)").allInnerTexts()).every((t) => t.startsWith("+") && t !== "+0.00%"));
       // 최고 날 → 등락 고르기를 풀고 그날 줄로
       await page.locator(".ps-go[data-goto]").first().click();
       await page.locator("#days-body tr.is-flash").waitFor();
