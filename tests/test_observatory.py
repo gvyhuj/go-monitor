@@ -762,7 +762,7 @@ def test_kis_backfill_investors_history(tmp_path, monkeypatch):
     from datetime import datetime
     from core import db, kis, kis_backfill
     monkeypatch.setattr(db, 'DATA_DIR', tmp_path); monkeypatch.setattr(db, 'DB_PATH', tmp_path / 'monitor.db'); db.init_db()
-    db.set_state('kis:backfill', _json.dumps({'done': '2026-10-01T03:00', 'daily': {'n': 1}, 'daily_value': 1, 'kosdaq_daily': {'n': 1}}))
+    db.set_state('kis:backfill', _json.dumps({'done': '2026-10-01T03:00', 'daily': {'n': 1}, 'daily_value': 1, 'inv_detail': '20261110', 'kosdaq_daily': {'n': 1}}))
     with db.connect() as conn:
         conn.executemany("INSERT INTO investor_daily(symbol,bizdate,foreign_net,organ_net,individual_net) VALUES ('000001',?,?,?,?)",
                          [('20260102', 1, 1, 1), ('20261030', 2, 2, 2)])
@@ -789,8 +789,51 @@ def test_kis_investors_range_pages_back(monkeypatch):
     monkeypatch.setattr(kis, '_get', fake)
     rows = kis.investors_range('000001', '2026-11-01', '2026-11-10')
     assert [r['date'] for r in rows] == ['20261105', '20261106', '20261109', '20261110']
-    assert rows[0] == {'date': '20261105', 'foreign': 1, 'organ': -2, 'individual': 1}
+    assert {k: rows[0][k] for k in ('date', 'foreign', 'organ', 'individual', 'detail')} == {
+        'date': '20261105', 'foreign': 1, 'organ': -2, 'individual': 1, 'detail': None}
     assert seen == [('FHPTJ04160001', '20261110'), ('FHPTJ04160001', '20261108'), ('FHPTJ04160001', '20261104')]
+
+
+def test_investor_buy_sell_detail(tmp_path, monkeypatch):
+    # 투자자별 매수량·매도량·금액: 장 마감 뒤 하루 한 번 (한투 호출 1번), 순매수를 다시 받아도 지워지지 않음
+    from datetime import datetime
+    import webserver
+    from core import db, feed, kis, kis_backfill
+    monkeypatch.setattr(db, 'DATA_DIR', tmp_path); monkeypatch.setattr(db, 'DB_PATH', tmp_path / 'monitor.db'); db.init_db()
+    calls = []
+    def fake(path, tr, params):
+        calls.append(params['FID_INPUT_DATE_1'])
+        if params['FID_INPUT_DATE_1'] < '20261109':
+            return {'output2': []}
+        return {'output2': [{'stck_bsop_date': d, 'stck_clpr': '10000', 'acml_vol': '100', 'frgn_ntby_qty': '20', 'orgn_ntby_qty': '0', 'prsn_ntby_qty': '-20',
+                             'frgn_shnu_vol': '30', 'frgn_seln_vol': '10', 'frgn_shnu_tr_pbmn': '3', 'frgn_seln_tr_pbmn': '1',
+                             'fund_shnu_vol': '5', 'fund_seln_vol': '5', 'prsn_shnu_vol': '65', 'prsn_seln_vol': '85',
+                             'orgn_shnu_vol': '5', 'orgn_seln_vol': '5'} for d in ('20261110', '20261109') if d <= params['FID_INPUT_DATE_1']]}
+    monkeypatch.setattr(kis, '_get', fake)
+    monkeypatch.setattr(kis, 'enabled', lambda: True)
+    monkeypatch.setattr(kis, 'investors', lambda code: [{'date': d, 'foreign': 20, 'organ': 0, 'individual': -20} for d in ('20261109', '20261110')])
+    feed.sync_investor('000001')
+    with db.connect() as conn:
+        conn.execute("INSERT INTO daily_bars(symbol,date,close) VALUES ('000001','2026-11-10',10000)")
+    kis_backfill._save({'investors': {'n': 1}, 'daily': {'n': 1}, 'daily_value': 1, 'kosdaq_daily': {'n': 1}, 'done': '2026-10-30T00:00'})
+    assert kis_backfill.run('000001', datetime(2026, 11, 10, 15, 30), 2) is None and calls == []
+    m = kis_backfill.run('000001', datetime(2026, 11, 10, 15, 50), 2)
+    assert '투자자별 매수·매도 2일' in m and '매수 합계÷거래량 1.00' in m
+    n = len(calls)
+    assert kis_backfill.run('000001', datetime(2026, 11, 10, 16, 5), 2) is None and len(calls) == n
+    feed.sync_investor('000001')
+    monkeypatch.setattr(webserver, 'load_settings', lambda: {'symbol': '000001'})
+    x = webserver.api_daily({})['days'][0]
+    assert x['foreign'] == 20 and x['inv']['frgn'] == [30, 10, 3, 1] and x['inv']['fund'][:2] == [5, 5] and 'bank' not in x['inv']
+    # 한투가 아직 안 주는 날은 한 시간에 한 번만 다시 물음
+    monkeypatch.setattr(kis, 'investors', lambda code: [{'date': '20261111', 'foreign': 1, 'organ': 0, 'individual': -1}])
+    monkeypatch.setattr(kis, 'investors_range', lambda code, s, e: calls.append(s) or [])
+    feed.sync_investor('000001'); n = len(calls)
+    for h, mi in ((15, 50), (16, 4), (16, 30)):
+        kis_backfill.run('000001', datetime(2026, 11, 11, h, mi), 2)
+    assert len(calls) == n + 1 and calls[-1] == '2026-11-03'
+    kis_backfill.run('000001', datetime(2026, 11, 11, 16, 55), 2)
+    assert len(calls) == n + 2
 
 
 def test_kis_investors_history_only_after_1540(tmp_path, monkeypatch):

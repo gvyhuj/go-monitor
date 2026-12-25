@@ -303,7 +303,7 @@ def init_db():
             if col not in scols:
                 conn.execute(f"ALTER TABLE trader_snapshots ADD COLUMN {col} {typ}")
         for table, migs in (("articles", _ARTICLE_MIGRATIONS), ("disclosures", _DISCLOSURE_MIGRATIONS),
-                            ("manual_causes", _CAUSE_MIGRATIONS), ("daily_bars", _DAILY_MIGRATIONS)):
+                            ("manual_causes", _CAUSE_MIGRATIONS), ("daily_bars", _DAILY_MIGRATIONS), ("investor_daily", {"detail": "TEXT"})):
             tcols = {r["name"] for r in conn.execute(f"PRAGMA table_info({table})")}
             for col, typ in migs.items():
                 if col not in tcols:

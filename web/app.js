@@ -1035,10 +1035,11 @@
         <span class="muted">등락 고르기</span><div class="seg" role="group" aria-label="등락 고르기">${[["", "끄기"], ["up", "오른 날"], ["down", "내린 날"]].map(([v, t]) => `<button type="button" data-dir="${v}" aria-pressed="${daysState.dir === v}">${t}</button>`).join("")}</div>
         <label class="field mv-th"><span>기준 (%)</span><input type="number" id="mv-th" min="0" step="0.5" value="${esc(String(daysState.th))}"${daysState.dir ? "" : " disabled"}></label></div>
       <div id="days-sum" class="days-sum"></div>
-      <div class="table-wrap"><table class="days-table"><thead><tr>
+      <div class="table-wrap days-wrap"><table class="days-table"><thead><tr>
         <th>날짜</th><th>고가</th><th>저가</th><th>종가</th><th>등락</th><th>거래량</th><th>거래대금 <small>(억)</small></th>
         ${["외국인", "기관", "개인"].map((k) => `<th>${k} <small>(순매수)</small></th>`).join("")}<th>보도자료</th><th>외부 기사</th><th>주요 공시</th></tr></thead><tbody id="days-body"></tbody></table></div>`;
     let rows = [];
+    const openDays = new Set();      // 펼쳐 둔 날짜 (30초마다 새로 그려도 유지)
     // 고른 기간 요약 카드: ① 기간 등락·시장 대비 ② 최고·최저(누르면 그날 줄) ③ 오른 날·내린 날(누르면 그 날들만) ④ 기간 소식(누르면 뉴스 목록)
     // 아래 한 줄: 투자자별 순매수 합계 · 평균 거래량(직전 같은 길이 기간 대비)
     const sumBy = (span, f) => span.reduce((t, x) => t + (f(x) || 0), 0);
@@ -1094,18 +1095,24 @@
       rows = span.filter((x) => hit(x.change)).reverse();
       $("#days-sum").innerHTML = periodCards(span);
       countUp($("#days-sum"));      // 기간을 바꾸면 숫자가 이전 값에서 새 값으로
-      $("#days-body").innerHTML = rows.length ? rows.map((x) => `<tr><td><a href="#/calendar" data-day="${esc(x.date)}">${esc(x.date)}</a></td>
+      $("#days-body").innerHTML = rows.length ? rows.map((x) => `<tr><td><button type="button" class="day-tg" data-day="${esc(x.date)}" aria-expanded="${openDays.has(x.date)}">${esc(x.date)}</button></td>
           <td class="num">${won(x.high)}</td><td class="num">${won(x.low)}</td><td class="num">${won(x.close)}</td>
           <td class="num ${sgnCls(x.change)}">${x.change == null ? "-" : pct(x.change)}</td><td class="num">${won(x.volume)}</td>
           <td class="num">${x.value == null ? "-" : (x.value / 1e8).toLocaleString("ko-KR", { minimumFractionDigits: 1, maximumFractionDigits: 1 })}</td>
           <td class="num">${net(x.foreign)}</td><td class="num">${net(x.organ)}</td><td class="num">${net(x.individual)}</td>
-          <td class="num">${prN[x.date] || ""}</td><td class="num">${extN[x.date] || ""}</td><td class="num">${discN[x.date] || ""}</td></tr>`).join("")
+          <td class="num">${prN[x.date] || ""}</td><td class="num">${extN[x.date] || ""}</td><td class="num">${discN[x.date] || ""}</td></tr>${openDays.has(x.date) ? `<tr class="day-more"><td colspan="13"><div>${dayTradeHtml(x)}</div></td></tr>` : ""}`).join("")
         : `<tr><td colspan="13" class="muted">조건에 맞는 날이 없습니다.</td></tr>`;
     }
     draw();
     box.onclick = (ev) => {
-      const a = ev.target.closest("a[data-day]");
-      if (a) { calState.sel = a.dataset.day; return; }
+      const a = ev.target.closest("[data-day-chart]");
+      if (a) { calState.sel = a.dataset.dayChart; return; }
+      const tg = ev.target.closest(".day-tg");
+      if (tg) {           // 날짜: 바로 아래에 그날 투자자별 매매·증권사 창구를 펼치고 접음
+        const d = tg.dataset.day;
+        if (!openDays.delete(d)) openDays.add(d);
+        draw(); $(`.day-tg[data-day="${d}"]`, box).focus({ preventScroll: true }); return;
+      }
       const rb = ev.target.closest("[data-drange]");
       if (rb) {
         const prev = inRange(); daysState.range = rb.dataset.drange;
@@ -1116,7 +1123,7 @@
       }
       const go = ev.target.closest("[data-goto]");
       if (go) {           // 최고·최저 날: 표에서 그날 줄로 (등락 고르기 때문에 숨어 있으면 끔)
-        const find = () => [...$("#days-body").querySelectorAll("a[data-day]")].find((x) => x.dataset.day === go.dataset.goto);
+        const find = () => [...$("#days-body").querySelectorAll(".day-tg")].find((x) => x.dataset.day === go.dataset.goto);
         if (!find() && daysState.dir) { daysState.dir = ""; box.querySelectorAll("[data-dir]").forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.dir === ""))); $("#mv-th").disabled = true; draw(); }
         const tr = find() && find().closest("tr");
         if (tr) { tr.scrollIntoView({ block: "center", behavior: "smooth" }); tr.classList.add("is-flash"); setTimeout(() => tr.classList.remove("is-flash"), 1600); }
@@ -2112,6 +2119,22 @@
       <ul class="rel">${own != null ? `<li class="me"><span class="nm">이 종목</span>${bar(own)}<span class="num v ${sgnCls(own)}">${pct(own)}</span></li>` : ""}
         ${ks.map((k) => `<li><span class="nm">${nm(k)}</span>${bar(th[k])}<span class="num v ${sgnCls(th[k])}">${pct(th[k])}</span></li>`).join("")}</ul>
       <p class="note">그날 하루 등락(전일 대비)입니다.</p>`;
+  }
+  // 일별 표에서 날짜를 누르면 펼쳐지는 칸: 투자자별 매수량·매도량(한투, 장 마감 뒤) + 증권사 창구 상위 5
+  const INVESTORS = [["frgn", "외국인"], ["orgn", "기관"], ["scrt", "금융투자", 1], ["ivtr", "투신", 1], ["pe_fund", "사모펀드", 1], ["insu", "보험", 1],
+    ["bank", "은행", 1], ["mrbn", "종금", 1], ["fund", "연기금", 1], ["prsn", "개인"], ["etc", "기타"]];
+  function dayTradeHtml(x) {
+    const n = (v) => Math.round(v || 0).toLocaleString("ko-KR"), won100m = (v) => (v == null ? "" : ` <small>${(v / 100).toFixed(1)}억</small>`);
+    const t = x.traders, list = (title, rows) => `<table><thead><tr><th>${title}</th><th>수량 <small>(주)</small></th></tr></thead><tbody>${(rows || []).map((r) => `<tr><td>${esc(r.name)}</td><td>${n(r.qty)}</td></tr>`).join("")}</tbody></table>`;
+    const inv = x.inv ? `<table><thead><tr><th>투자자</th><th>매수량</th><th>매도량</th><th>순매수</th></tr></thead><tbody>${INVESTORS.filter(([k]) => x.inv[k]).map(([k, name, sub]) => {
+      const [b, s, bw, sw] = x.inv[k], d = b - s;
+      return `<tr${sub ? ' class="is-sub"' : ""}><td>${name}</td><td>${n(b)}${won100m(bw)}</td><td>${n(s)}${won100m(sw)}</td><td class="${sgnCls(d)}">${d > 0 ? "+" : d < 0 ? "−" : ""}${n(Math.abs(d))}</td></tr>`;
+    }).join("")}</tbody></table>` : `<p class="muted">${x.foreign == null ? "투자자별 매수량·매도량은 장이 끝난 뒤 나옵니다." : "이날은 매수량·매도량 기록이 없습니다."}</p>`;
+    const hasT = t && ((t.buy || []).length || (t.sell || []).length);
+    return `<section><h4>투자자별 매매${x.inv ? " <small>주 · 금액</small>" : ""}</h4>${inv}</section>
+      <section><h4>증권사 창구 상위 5곳${hasT ? ` <small>${t.ts ? `${hhmm(t.ts)} 기준` : "장 마감 기준"}</small>` : ""}</h4>${hasT
+        ? `<div class="day-brk">${list("매수 상위", t.buy)}${list("매도 상위", t.sell)}</div>` : `<p class="muted">이날은 증권사 창구 기록이 없습니다.</p>`}</section>
+      <a href="#/calendar" data-day-chart="${esc(x.date)}">이날 차트·소식 보기</a>`;
   }
   function dayFlowBlock(ds) {
     const x = DAY_ROWS[ds] || {}, t = x.traders;

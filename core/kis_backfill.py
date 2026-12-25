@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import json
 from datetime import datetime, timedelta
+from statistics import median
 
 from . import kis
 from .db import connect, get_state, set_state
@@ -29,6 +30,33 @@ def _save(s: dict):
     set_state(STATE, json.dumps(s, ensure_ascii=False))
 
 
+def _investor_detail(code: str, now: datetime, s: dict) -> str | None:
+    """투자자별 매수량·매도량: 순매수가 들어온 새 날이 있으면 한 번 물어 채움 (하루 한 번, 아직 안 주면 한 시간 뒤 다시).
+    지난 7일은 함께 다시 받아 나중에 고쳐진 값도 맞춤. 처음 한 번은 지난 날 전부."""
+    with connect() as conn:
+        last = conn.execute("SELECT MAX(bizdate) FROM investor_daily WHERE symbol=? AND foreign_net IS NOT NULL", (code,)).fetchone()[0]
+    done, ts = s.get("inv_detail"), now.isoformat(timespec="minutes")
+    if not last or (done and last <= done) or ts < (s.get("inv_detail_next") or ""):
+        return None
+    start = (datetime.strptime(done, "%Y%m%d") - timedelta(days=7)).date().isoformat() if done else FIRST_DAY
+    s["inv_detail_next"] = (now + timedelta(hours=1)).isoformat(timespec="minutes")
+    _save(s)
+    rows = [r for r in kis.investors_range(code, start, now.date().isoformat()) if r.get("detail")]
+    if not rows:
+        return None
+    with connect() as conn:
+        conn.executemany("UPDATE investor_daily SET detail=? WHERE symbol=? AND bizdate=?",
+                         [(json.dumps(r["detail"], separators=(",", ":")), code, r["date"]) for r in rows])
+    s["inv_detail"] = max(r["date"] for r in rows)
+    _save(s)
+    # 값이 맞는지 기록에 남김 (둘 다 1에 가까워야 함): 네 투자자 매수 합계 ÷ 거래량, 외국인 매수 금액(백만 원) ÷ (매수량 × 종가)
+    tot = [sum(r["detail"].get(k, [0])[0] or 0 for k in ("frgn", "orgn", "prsn", "etc")) / r["volume"] for r in rows if r.get("volume")]
+    amt = [r["detail"]["frgn"][2] * 1e6 / (r["detail"]["frgn"][0] * r["close"]) for r in rows
+           if r.get("close") and (r["detail"].get("frgn") or [0])[0] and r["detail"]["frgn"][2]]
+    return (f"투자자별 매수·매도 {len(rows)}일" + (f" (매수 합계÷거래량 {median(tot):.2f}" if tot else " (거래량 없음")
+            + (f", 금액 단위 {median(amt):.2f})" if amt else ")"))
+
+
 def run(code: str, now: datetime, max_days: int, log=None) -> str | None:
     """이번 실행에서 할 만큼 하고 한 줄 요약 (다 끝났으면 None)."""
     s = _state()
@@ -47,6 +75,10 @@ def run(code: str, now: datetime, max_days: int, log=None) -> str | None:
         _save(s)
         say.append(f"투자자 {len(rows)}일({s['investors']['from']}~{s['investors']['to']})"
                    + (f" · 일봉·1분봉은 {s['done'][:10]}에 이미 끝남" if s.get("done") else ""))
+    if now.strftime("%H:%M") > "15:40":
+        m = _investor_detail(code, now, s)
+        if m:
+            say.append(m)
     if s.get("daily") and not s.get("daily_value"):      # 예전에 받아 둔 일봉에 없는 거래대금만 채움 (한 번, 2026-12-25)
         rows = kis.daily_range(code, FIRST_DAY, end)
         with connect() as conn:

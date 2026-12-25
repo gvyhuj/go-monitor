@@ -192,6 +192,20 @@ def investors(code: str) -> list[dict]:
              "foreign": _num(r.get("frgn_ntby_qty")), "organ": _num(r.get("orgn_ntby_qty"))} for r in rows]
 
 
+# 종목별 투자자매매동향(일별)의 투자자 이름 (한투 항목 앞부분): 외국인·기관계·개인·기타, 기관 안의 증권·투신·사모·은행·보험·종금·기금
+INVESTOR_KEYS = ("frgn", "orgn", "prsn", "etc", "scrt", "ivtr", "pe_fund", "bank", "insu", "mrbn", "fund")
+
+
+def investor_detail(r: dict) -> dict | None:
+    """{투자자: [매수량, 매도량, 매수 금액, 매도 금액]} (주, 백만 원). 사고판 것이 없는 투자자는 뺌."""
+    out = {}
+    for k in INVESTOR_KEYS:
+        v = [_num(r.get(f"{k}_{f}")) for f in ("shnu_vol", "seln_vol", "shnu_tr_pbmn", "seln_tr_pbmn")]
+        if v[0] or v[1]:
+            out[k] = v
+    return out or None
+
+
 def investors_range(code: str, start: str, end: str) -> list[dict]:
     """외국인·기관·개인 순매수 일별 start~end (종목별 투자자매매동향(일별), FHPTJ04160001). 날짜를 거슬러 여러 번 물음.
     date는 investors()와 같은 YYYYMMDD."""
@@ -208,7 +222,8 @@ def investors_range(code: str, start: str, end: str) -> list[dict]:
             break
         for r in rows:
             out[r["stck_bsop_date"]] = {"date": r["stck_bsop_date"], "foreign": _num(r.get("frgn_ntby_qty")),
-                                        "organ": _num(r.get("orgn_ntby_qty")), "individual": _num(r.get("prsn_ntby_qty"))}
+                                        "organ": _num(r.get("orgn_ntby_qty")), "individual": _num(r.get("prsn_ntby_qty")),
+                                        "detail": investor_detail(r), "close": _num(r.get("stck_clpr")), "volume": _num(r.get("acml_vol"))}
         cur = (datetime.fromisoformat(iso(min(r["stck_bsop_date"] for r in rows))) - timedelta(days=1)).date().isoformat()
         if cur < start:
             break

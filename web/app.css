@@ -1004,6 +1004,26 @@ table.pivot tfoot th, table.pivot tfoot td, table.pivot .tot { font-weight: 700;
 .days-table td.num { text-align: right; }      /* 숫자는 제목 칸과 같은 오른쪽 끝에 */
 .days-table th:first-child, .days-table td:first-child { text-align: left; }
 .days-table th small { font-weight: 500; color: var(--muted); }
+.day-tg { padding: 0; border: 0; background: none; color: inherit; font: inherit; text-decoration: underline; text-underline-offset: 2px; cursor: pointer; }
+.day-tg::after { content: "▾"; display: inline-block; margin-left: 6px; color: var(--muted); }
+.day-tg[aria-expanded="true"]::after { transform: rotate(180deg); }
+/* 날짜를 누르면 펼쳐지는 칸: 휴대폰에서 표를 옆으로 밀어도 화면 폭에 맞춰 제자리에 */
+.days-wrap { container-type: inline-size; }
+.days-table .day-more > td { padding: 0; background: var(--canvas); white-space: normal; }
+.day-more > td > div { position: sticky; left: 0; box-sizing: border-box; width: 100cqw; padding: 14px 16px 16px; display: grid; grid-template-columns: 1.2fr 1fr; gap: 14px 32px; }
+.day-more h4 { margin: 0 0 4px; font-size: 14px; }
+.day-more h4 small, .day-more td small { font-weight: 400; font-size: 12px; color: var(--muted); }
+.table-wrap .day-more table { width: 100%; border-collapse: collapse; background: none; }
+.days-table .day-more th { position: static; background: none; font-weight: 500; font-size: 12.5px; color: var(--muted); }
+.days-table .day-more table :is(th, td) { padding: 5px 0; text-align: right; }
+.days-table .day-more table :is(th, td):first-child { text-align: left; }
+.days-table .day-more .is-sub td:first-child { padding-left: 14px; color: var(--muted); }
+.day-brk { display: grid; grid-template-columns: 1fr 1fr; gap: 0 24px; }
+@container (max-width: 700px) {
+  .day-more > td > div { grid-template-columns: 1fr; padding: 12px; }
+  .day-more section td small { display: block; }
+  .day-brk { gap: 0 16px; }
+}
 
 /* 전체 검색 */
 .gsearch { margin-left: auto; }
