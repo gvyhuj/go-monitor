@@ -287,7 +287,13 @@ async function main() {
       assert.equal(await page.locator("#days-body tr").first().locator("td").nth(6).innerText(), "391.7");
       // 날짜를 누르면 주식 화면으로 가지 않고 바로 아래가 펼쳐짐: 투자자별 매수량·매도량, 증권사 창구 (2026-12-25)
       const tg = page.locator('.day-tg[data-day="2026-10-23"]'), more = page.locator("#days-body .day-more"), at = page.url();
+      // 누른 줄 아래만 바뀜: 표를 통째로 다시 그리면 휴대폰에서 화면이 맨 위로 올라감 (2026-12-25)
+      await tg.evaluate((el) => { el.kept = true; });
+      const spot = () => tg.evaluate((el) => [Math.round(scrollY), Math.round(el.getBoundingClientRect().top), el.kept]);
+      await tg.scrollIntoViewIfNeeded();
+      const spotBefore = await spot();
       await tg.click();
+      assert.deepEqual(await spot(), spotBefore, "날짜를 눌러도 화면은 그 자리");
       assert.equal(page.url(), at);
       assert.equal(await tg.getAttribute("aria-expanded"), "true");
       const cells = (q) => more.locator(q).evaluateAll((xs) => xs.map((r) => [...r.cells].map((c) => c.textContent)));
