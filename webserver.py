@@ -335,6 +335,9 @@ def api_daily(_q):
             "SELECT bizdate, foreign_net, organ_net, individual_net, foreign_ratio, detail FROM investor_daily WHERE symbol=?",
             (sym,))}
         tops = trader_tops(conn, sym)
+        extra: dict = {}
+        for d, k, v in conn.execute("SELECT date, kind, data FROM day_extra WHERE symbol=?", (sym,)):
+            extra.setdefault(d, {})[k] = json.loads(v)
         th, th_info = theme_rows(conn, sym)
         ah = conn.execute("SELECT value FROM system_state WHERE key=?", (f"after_days:{sym}",)).fetchone()
     after = json.loads(ah[0]) if ah and ah[0] else {}       # 지난 날 애프터마켓 마지막 가격 (feed.after_history)
@@ -349,7 +352,7 @@ def api_daily(_q):
         days.append({"date": d, "close": c, "volume": v, "value": val, "open": o, "high": h, "low": lo,
                      "change": c / prev - 1 if prev else None, "base": prev,
                      "kosdaq": kq[d] / kprev[d] - 1 if d in kq and d in kprev else None, "kosdaq_close": kq.get(d),
-                     "foreign": f[0], "organ": f[1], "individual": f[2], "foreign_ratio": f[3], "inv": json.loads(f[4]) if f[4] else None,
+                     "foreign": f[0], "organ": f[1], "individual": f[2], "foreign_ratio": f[3], "inv": json.loads(f[4]) if f[4] else None, "extra": extra.get(d),
                      "traders": tops.get(d), "themes": th.get(d), "theme_info": th_info.get(d), "after": after.get(d)})
     with connect() as conn:
         theme_nos = {name: no for no, name in conn.execute("SELECT theme_no, theme_name FROM stock_themes WHERE code=?", (sym,))}

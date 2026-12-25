@@ -794,6 +794,47 @@ def test_kis_investors_range_pages_back(monkeypatch):
     assert seen == [('FHPTJ04160001', '20261110'), ('FHPTJ04160001', '20261108'), ('FHPTJ04160001', '20261104')]
 
 
+def test_day_extra_short_credit_program_hold(tmp_path, monkeypatch):
+    # 공매도·신용잔고·프로그램·외국인 보유 비율: 장 마감 뒤에만, 처음엔 지난 날 전부 거슬러, 다음엔 새 날만. 하나가 실패해도 나머지는 받음
+    from datetime import datetime
+    import webserver
+    from core import db, kis, kis_backfill, naver
+    monkeypatch.setattr(db, 'DATA_DIR', tmp_path); monkeypatch.setattr(db, 'DB_PATH', tmp_path / 'monitor.db'); db.init_db()
+    calls, fail = [], [False]
+    def fake(path, tr, p):
+        name = path.rsplit('/', 1)[1]; calls.append((name, p['FID_INPUT_DATE_1'], p.get('FID_INPUT_DATE_2')))
+        if name == 'daily-short-sale':
+            if fail[0]:
+                raise kis.KisError('x')
+            return {'output2': [{'stck_bsop_date': d, 'ssts_cntg_qty': '80', 'ssts_vol_rlim': '3.40', 'avrg_prc': '10100'}
+                                for d in ('20261110', '20261109') if d <= p['FID_INPUT_DATE_2']]}
+        if name == 'daily-credit-balance':          # 결제일로 거슬러 가고 매매일로 저장
+            return {'output': [{'deal_date': d, 'stlm_date': e, 'whol_loan_rmnd_stcn': n, 'whol_loan_rmnd_rate': '2.14'}
+                               for d, e, n in (('20261109', '20261111', '500'), ('20261106', '20261110', '600')) if e <= p['FID_INPUT_DATE_1']]}
+        return {'output': [{'stck_bsop_date': d, 'whol_smtn_shnu_vol': '45', 'whol_smtn_seln_vol': '30'}
+                           for d in ('20261110', '20261109') if d <= p['FID_INPUT_DATE_1']]}
+    monkeypatch.setattr(kis, '_get', fake)
+    monkeypatch.setattr(naver, '_json', lambda url, *a: [{'bizdate': d, 'foreignerHoldRatio': '4.35%'} for d in ('20261110', '20261109')]
+                        if 'bizdate=' not in url else [])
+    with db.connect() as conn:
+        for d in ('2026-11-06', '2026-11-09', '2026-11-10'):
+            conn.execute("INSERT INTO daily_bars(symbol,date,close) VALUES ('000001',?,10000)", (d,))
+    st = {'investors': {'n': 1}, 'daily': {'n': 1}, 'daily_value': 1, 'kosdaq_daily': {'n': 1}, 'done': '2026-10-30T00:00'}
+    kis_backfill._save(dict(st))
+    assert kis_backfill.run('000001', datetime(2026, 11, 10, 15, 30), 2) is None and calls == []
+    fail[0] = True
+    m = kis_backfill.run('000001', datetime(2026, 11, 10, 15, 50), 2)
+    assert '공매도 실패' in m and '신용잔고 1일' in m and '프로그램 2일' in m and '외국인 보유 2일' in m
+    fail[0] = False; calls.clear()
+    assert kis_backfill.run('000001', datetime(2026, 11, 10, 16, 30), 2) is None and calls == []      # 한 시간 안에는 다시 묻지 않음
+    assert '공매도 2일' in kis_backfill.run('000001', datetime(2026, 11, 10, 16, 55), 2)
+    assert {c[0] for c in calls} == {'daily-short-sale'}         # 늦게 나오는 신용잔고는 하루 한 번만
+    monkeypatch.setattr(webserver, 'load_settings', lambda: {'symbol': '000001'})
+    x = {d['date']: d['extra'] for d in webserver.api_daily({})['days']}
+    assert x['2026-11-10'] == {'short': [80, 3.4, 10100], 'program': [45, 30], 'hold': [4.35]}
+    assert x['2026-11-06'] == {'credit': [600, 2.14]}
+
+
 def test_investor_buy_sell_detail(tmp_path, monkeypatch):
     # 투자자별 매수량·매도량·금액: 장 마감 뒤 하루 한 번 (한투 호출 1번), 순매수를 다시 받아도 지워지지 않음
     from datetime import datetime
@@ -809,6 +850,7 @@ def test_investor_buy_sell_detail(tmp_path, monkeypatch):
                              'frgn_shnu_vol': '30', 'frgn_seln_vol': '10', 'frgn_shnu_tr_pbmn': '3', 'frgn_seln_tr_pbmn': '1',
                              'fund_shnu_vol': '5', 'fund_seln_vol': '5', 'prsn_shnu_vol': '65', 'prsn_seln_vol': '85',
                              'orgn_shnu_vol': '5', 'orgn_seln_vol': '5'} for d in ('20261110', '20261109') if d <= params['FID_INPUT_DATE_1']]}
+    monkeypatch.setattr(kis_backfill, '_day_extra', lambda *a: None)
     monkeypatch.setattr(kis, '_get', fake)
     monkeypatch.setattr(kis, 'enabled', lambda: True)
     monkeypatch.setattr(kis, 'investors', lambda code: [{'date': d, 'foreign': 20, 'organ': 0, 'individual': -20} for d in ('20261109', '20261110')])

@@ -1100,7 +1100,7 @@
           <td class="num ${sgnCls(x.change)}">${x.change == null ? "-" : pct(x.change)}</td><td class="num">${won(x.volume)}</td>
           <td class="num">${x.value == null ? "-" : (x.value / 1e8).toLocaleString("ko-KR", { minimumFractionDigits: 1, maximumFractionDigits: 1 })}</td>
           <td class="num">${net(x.foreign)}</td><td class="num">${net(x.organ)}</td><td class="num">${net(x.individual)}</td>
-          <td class="num">${prN[x.date] || ""}</td><td class="num">${extN[x.date] || ""}</td><td class="num">${discN[x.date] || ""}</td></tr>${openDays.has(x.date) ? `<tr class="day-more"><td colspan="13"><div>${dayTradeHtml(x)}</div></td></tr>` : ""}`).join("")
+          <td class="num">${prN[x.date] || ""}</td><td class="num">${extN[x.date] || ""}</td><td class="num">${discN[x.date] || ""}</td></tr>${openDays.has(x.date) ? `<tr class="day-more"><td colspan="13"><div>${dayTradeHtml(x, daily[daily.indexOf(x) - 1])}</div></td></tr>` : ""}`).join("")
         : `<tr><td colspan="13" class="muted">조건에 맞는 날이 없습니다.</td></tr>`;
     }
     draw();
@@ -2123,18 +2123,30 @@
   // 일별 표에서 날짜를 누르면 펼쳐지는 칸: 투자자별 매수량·매도량(한투, 장 마감 뒤) + 증권사 창구 상위 5
   const INVESTORS = [["frgn", "외국인"], ["orgn", "기관"], ["scrt", "금융투자", 1], ["ivtr", "투신", 1], ["pe_fund", "사모펀드", 1], ["insu", "보험", 1],
     ["bank", "은행", 1], ["mrbn", "종금", 1], ["fund", "연기금", 1], ["prsn", "개인"], ["etc", "기타"]];
-  function dayTradeHtml(x) {
+  // 공매도·신용잔고·프로그램 순매수·외국인 보유 비율: 큰 값 하나 + 작은 설명. 값이 없으면 '–'
+  function dayExtraHtml(x, prev) {
+    const e = x.extra || {}, p = (prev && prev.extra) || {}, n = (v) => Math.round(Math.abs(v)).toLocaleString("ko-KR");
+    const sign = (v) => (v > 0 ? "+" : v < 0 ? "−" : ""), { short: sh, credit: cr, program: pg, hold: ho } = e, net = pg && pg[0] - pg[1];
+    const cell = (name, main, sub, cls = "") => `<div><span>${name}</span><b class="${cls}">${main ?? "–"}</b><small>${sub.filter(Boolean).join(" · ")}</small></div>`;
+    return `<h4 class="day-ex-h">그날의 다른 지표</h4><div class="day-ex">
+      ${cell("공매도", sh && n(sh[0]), sh ? [sh[1] != null && `거래량의 ${sh[1].toFixed(1)}%`, sh[2] && `평균 ${n(sh[2])}원`] : [])}
+      ${cell("신용잔고", cr && n(cr[0]), cr ? [p.credit && `전날보다 ${sign(cr[0] - p.credit[0])}${n(cr[0] - p.credit[0])}`, cr[1] != null && `비율 ${cr[1].toFixed(1)}%`] : [])}
+      ${cell("프로그램 순매수", pg && sign(net) + n(net), pg ? [`매수 ${n(pg[0])}`, `매도 ${n(pg[1])}`] : [], pg ? sgnCls(net) : "")}
+      ${cell("외국인 보유 비율", ho && ho[0].toFixed(2) + "%", ho && p.hold ? [`전날보다 ${sign(+(ho[0] - p.hold[0]).toFixed(2))}${Math.abs(ho[0] - p.hold[0]).toFixed(2)}%p`] : [])}
+    </div>`;
+  }
+  function dayTradeHtml(x, prev) {
     const n = (v) => Math.round(v || 0).toLocaleString("ko-KR"), won100m = (v) => (v == null ? "" : ` <small>${(v / 100).toFixed(1)}억</small>`);
     const t = x.traders, list = (title, rows) => `<table><thead><tr><th>${title}</th><th>수량 <small>(주)</small></th></tr></thead><tbody>${(rows || []).map((r) => `<tr><td>${esc(r.name)}</td><td>${n(r.qty)}</td></tr>`).join("")}</tbody></table>`;
     const inv = x.inv ? `<table><thead><tr><th>투자자</th><th>매수량</th><th>매도량</th><th>순매수</th></tr></thead><tbody>${INVESTORS.filter(([k]) => x.inv[k]).map(([k, name, sub]) => {
       const [b, s, bw, sw] = x.inv[k], d = b - s;
       return `<tr${sub ? ' class="is-sub"' : ""}><td>${name}</td><td>${n(b)}${won100m(bw)}</td><td>${n(s)}${won100m(sw)}</td><td class="${sgnCls(d)}">${d > 0 ? "+" : d < 0 ? "−" : ""}${n(Math.abs(d))}</td></tr>`;
     }).join("")}</tbody></table>` : `<p class="muted">${x.foreign == null ? "투자자별 매수량·매도량은 장이 끝난 뒤 나옵니다." : "이날은 매수량·매도량 기록이 없습니다."}</p>`;
+    const go = `<a class="day-go" href="#/calendar" data-day-chart="${esc(x.date)}">이날 차트·소식 보기</a>`;
     const hasT = t && ((t.buy || []).length || (t.sell || []).length);
-    return `<section><h4>투자자별 매매${x.inv ? " <small>주 · 금액</small>" : ""}</h4>${inv}</section>
+    return `<section><h4>투자자별 매매${x.inv ? " <small>주 · 금액</small>" : ""}</h4>${inv}${go}</section>
       <section><h4>증권사 창구 상위 5곳${hasT ? ` <small>${t.ts ? `${hhmm(t.ts)} 기준` : "장 마감 기준"}</small>` : ""}</h4>${hasT
-        ? `<div class="day-brk">${list("매수 상위", t.buy)}${list("매도 상위", t.sell)}</div>` : `<p class="muted">이날은 증권사 창구 기록이 없습니다.</p>`}</section>
-      <a href="#/calendar" data-day-chart="${esc(x.date)}">이날 차트·소식 보기</a>`;
+        ? `<div class="day-brk">${list("매수 상위", t.buy)}${list("매도 상위", t.sell)}</div>` : `<p class="muted">이날은 증권사 창구 기록이 없습니다.</p>`}${dayExtraHtml(x, prev)}</section>`;
   }
   function dayFlowBlock(ds) {
     const x = DAY_ROWS[ds] || {}, t = x.traders;

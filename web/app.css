@@ -1018,11 +1018,16 @@ table.pivot tfoot th, table.pivot tfoot td, table.pivot .tot { font-weight: 700;
 .days-table .day-more table :is(th, td) { padding: 5px 0; text-align: right; }
 .days-table .day-more table :is(th, td):first-child { text-align: left; }
 .days-table .day-more .is-sub td:first-child { padding-left: 14px; color: var(--muted); }
-.day-brk { display: grid; grid-template-columns: 1fr 1fr; gap: 0 24px; }
+.day-go { display: inline-block; margin-top: 14px; }
+.day-more .day-ex-h { margin-top: 12px; }
+.day-brk, .day-ex { display: grid; grid-template-columns: 1fr 1fr; gap: 0 24px; }
+.day-ex > div { display: grid; grid-template-columns: 1fr auto; align-content: start; padding: 5px 0; border-bottom: 1px solid var(--line); }
+.day-ex b { font-weight: 400; }
+.day-ex small { grid-column: 1 / -1; text-align: right; font-size: 12px; color: var(--muted); }
 @container (max-width: 700px) {
   .day-more > td > div { grid-template-columns: 1fr; padding: 12px; }
   .day-more section td small { display: block; }
-  .day-brk { gap: 0 16px; }
+  .day-brk, .day-ex { gap: 0 16px; }
 }
 
 /* 전체 검색 */

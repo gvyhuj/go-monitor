@@ -71,6 +71,9 @@ def main(out: Path) -> None:
         conn.execute("INSERT INTO investor_daily(symbol,bizdate,foreign_net,organ_net,individual_net,detail) VALUES(?,'20261023',63931,5322,-68601,?)",
                      (SYMBOL, json.dumps({"frgn": [98420, 34489, 2518, 882], "orgn": [9870, 4548, 252, 116], "fund": [9870, 4548, 252, 116],
                                           "prsn": [131217, 199818, 3357, 5111]})))
+        for d, k, v in (("2026-10-22", "credit", [335500, 2.17]), ("2026-10-22", "hold", [4.0]), ("2026-10-23", "short", [8182, 3.4, 25533]),
+                        ("2026-10-23", "credit", [331300, 2.14]), ("2026-10-23", "program", [45725, 37989]), ("2026-10-23", "hold", [4.35])):
+            conn.execute("INSERT INTO day_extra(symbol,date,kind,data) VALUES(?,?,?,?)", (SYMBOL, d, k, json.dumps(v)))
         for name, buy, sell in (("가나증권", 61204, 44317), ("다라증권", 38115, 58902)):
             conn.execute("INSERT INTO trader_daily(symbol,date,source,name,buy,sell,buy_top5,sell_top5) VALUES(?,'2026-10-23','한투',?,?,?,1,1)", (SYMBOL, name, buy, sell))
         if os.environ.get("GO_FIXTURE_LIVE_DAY"):     # 장중: 오늘(10/29) 1분봉은 있고 일봉은 아직 없음

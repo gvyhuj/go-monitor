@@ -294,11 +294,14 @@ async function main() {
       assert.deepEqual(await cells("section:first-child tr"), [["투자자", "매수량", "매도량", "순매수"], ["외국인", "98,420 25.2억", "34,489 8.8억", "+63,931"],
         ["기관", "9,870 2.5억", "4,548 1.2억", "+5,322"], ["연기금", "9,870 2.5억", "4,548 1.2억", "+5,322"], ["개인", "131,217 33.6억", "199,818 51.1억", "−68,601"]]);
       assert.match(await more.innerText(), /매수 상위[\s\S]*가나증권\s*61,204[\s\S]*매도 상위[\s\S]*다라증권\s*58,902/);
+      const extra = () => more.first().locator(".day-ex > div").evaluateAll((xs) => xs.map((x) => [...x.children].map((c) => c.textContent)));
+      assert.deepEqual(await extra(), [["공매도", "8,182", "거래량의 3.4% · 평균 25,533원"], ["신용잔고", "331,300", "전날보다 −4,200 · 비율 2.1%"],
+        ["프로그램 순매수", "+7,736", "매수 45,725 · 매도 37,989"], ["외국인 보유 비율", "4.35%", "전날보다 +0.35%p"]]);
       const fit = await more.locator("td > div").evaluate((el) => { const w = el.closest(".table-wrap"); w.scrollLeft = 200; const a = el.getBoundingClientRect(), b = w.getBoundingClientRect(); w.scrollLeft = 0; return [Math.round(a.left - b.left), Math.round(a.right - b.right)]; });
       assert.deepEqual(fit, [0, 0], "표를 옆으로 밀어도 펼친 칸은 화면 폭 그대로");
       await page.locator('.day-tg[data-day="2026-10-22"]').click();
       assert.equal(await more.count(), 2);
-      assert.match(await more.last().innerText(), /매수량·매도량 기록이 없|장이 끝난 뒤/);
+      assert.match(await more.last().innerText(), /(매수량·매도량 기록이 없|장이 끝난 뒤)[\s\S]*공매도\s*–/);
       await page.locator('.day-tg[data-day="2026-10-22"]').click();
       await tg.click();
       assert.equal(await more.count(), 0);
