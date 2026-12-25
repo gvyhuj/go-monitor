@@ -275,6 +275,7 @@ button.tcard:hover::after { border-color: var(--brand-blue); opacity: 1; transfo
 .tn-list { display: flex; flex-direction: column; gap: 2px; margin: 8px 0 2px; min-width: 0; }
 /* 네 줄만 보이는 창. 넘치는 기사는 한 줄씩 위로 넘어가며 나옴 */
 .tn-roll { display: flex; flex-direction: column; gap: 2px; max-height: 114px; overflow: hidden; margin: 0 -6px; padding: 0 6px; }
+.tn-roll:has(> :nth-child(5)) { -webkit-mask-image: linear-gradient(transparent, #000 7px, #000 calc(100% - 7px), transparent); mask-image: linear-gradient(transparent, #000 7px, #000 calc(100% - 7px), transparent); }      /* 돌아가는 동안 위아래 끝이 잘려 보이지 않게 */
 .tn-roll .tn-item { flex: none; height: 27px; box-sizing: border-box; }
 .tn-item { display: flex; align-items: center; gap: 6px; font-size: 13.5px; padding: 3px 6px; margin: 0 -6px; border-radius: 6px; cursor: pointer; min-width: 0; }
 .tn-item:hover { background: var(--canvas); }

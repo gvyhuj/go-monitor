@@ -59,8 +59,15 @@ async function main() {
       await page.mouse.move(5, 400);
       await page.waitForFunction((id) => document.querySelector(".tn-roll").firstElementChild.dataset.open !== id, first[0]);
       assert.deepEqual((await seen()).slice(0, 3), first.slice(1));
+      // 한 줄이 툭 올라가지 않고 1초 넘게 천천히 움직임 (끊겨 보이던 것, 2026-12-26)
+      const slide = await page.evaluate(() => new Promise((done) => {
+        const roll = document.querySelector(".tn-roll"), el = roll.children[1], y0 = el.getBoundingClientRect().top, end = performance.now() + 9000; let from = 0;
+        (function look(now) { const y = y0 - el.getBoundingClientRect().top;
+          if (!from && y > 0.2) from = now;
+          if (y > 28.8 || now > end) return done({ ms: Math.round(now - from), y }); requestAnimationFrame(look); })(performance.now()); }));
+      assert.ok(slide.ms > 1000 && slide.ms < 2000 && Math.abs(slide.y - 29) < 1, JSON.stringify(slide));
       await page.locator(".tn-roll").hover();
-      await page.waitForTimeout(800);
+      await page.waitForTimeout(1800);
       const held = await seen();
       await page.waitForTimeout(4500);
       assert.deepEqual(await seen(), held);
@@ -70,6 +77,23 @@ async function main() {
       await page.waitForTimeout(500);
       const nums = await page.locator("#q-news b").evaluateAll((xs) => xs.map((x) => [getComputedStyle(x).position, x.getBoundingClientRect().width < 60]));
       assert.deepEqual(nums, nums.map(() => ["static", true]));
+      // 소식 칸의 빈 곳을 누르면 뉴스 화면으로: 그날 소식이 있는 구분을 연 채로. 소식이 없는 날이면 날짜를 거르지 않은 전체 목록 (2026-12-26)
+      const toNews = async () => {
+        const at = await page.evaluate(() => ({ day: document.querySelector("#q-news-label").textContent.replace(" 소식", ""), n: Object.fromEntries([...document.querySelectorAll("#q-news [data-go]")].map((x) => [x.dataset.go, +x.querySelector("b").textContent])) }));
+        const cat = ["pr", "ext", "disc"].find((k) => at.n[k]), nb = await page.locator("#q-news-card").boundingBox();
+        await page.mouse.click(nb.x + 60, nb.y + nb.height - 14);
+        await page.locator(`[data-v="${cat || "pr"}"][aria-pressed="true"]`).waitFor();
+        assert.match(await page.evaluate(() => location.hash), /^#\/pr/);
+        const chip = await page.locator("#art-day").innerText();
+        assert.equal(chip.includes("소식만"), !!cat, `${JSON.stringify(at)} ${chip}`);
+        return cat;
+      };
+      const none = await toNews();
+      await page.goBack();
+      await page.locator('[data-step="1"]').click();
+      await page.locator("#q-news-list .tn-item").first().waitFor();
+      const some = await toNews();
+      assert.ok(!none && some, "소식 없는 날과 있는 날을 모두 확인");
       await page.close();
     }
     await Promise.all([[1280, 900], [390, 844]].map(async ([width, height]) => {

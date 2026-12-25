@@ -337,15 +337,17 @@
     throw new Error("이 사이트에서는 쓸 수 없는 기능입니다.");
   }
 
-  /** 소식이 5건부터: 4초마다 한 줄씩 위로 넘김. 마우스를 올리거나 키보드로 고른 동안은 멈춤. 움직임 줄이기 설정이면 미끄러짐 없이 줄만 바꿈 */
+  /** 소식이 5건부터: 4.5초마다 한 줄씩 위로, 천천히 출발해 천천히 멈춤. 마우스를 올리거나 키보드로 고른 동안은 멈춤. 움직임 줄이기 설정이면 미끄러짐 없이 줄만 바꿈 */
   function rollNews() {
     const roll = $("#q-news-list .tn-roll");
     if (!roll || roll.children.length <= 4 || document.hidden || roll.closest("button").matches(":hover, :focus-visible")) return;
-    const still = matchMedia("(prefers-reduced-motion: reduce)").matches;
-    roll.scrollTo({ top: roll.children[1].offsetTop - roll.children[0].offsetTop, behavior: still ? "auto" : "smooth" });
-    setTimeout(() => { roll.append(roll.firstElementChild); roll.scrollTop = 0; }, still ? 0 : 700);
+    const next = () => roll.append(roll.firstElementChild);
+    if (!MOTION()) return next();
+    const up = roll.children[0].offsetTop - roll.children[1].offsetTop;
+    const moves = [...roll.children].map((x) => x.animate({ transform: ["none", `translateY(${up}px)`] }, { duration: 1600, easing: "cubic-bezier(.65, 0, .35, 1)", fill: "forwards" }));
+    moves[0].onfinish = () => { next(); moves.forEach((m) => m.cancel()); };
   }
-  setInterval(rollNews, 4000);
+  setInterval(rollNews, 4500);
 
   // 급등·급락 목록 창: 바깥이나 목록의 줄을 누르거나 Esc를 누르면 닫힘
   const closeMoves = (keep) => document.querySelectorAll(".mv-more[open]").forEach((x) => { if (x !== keep) x.open = false; });
@@ -929,7 +931,7 @@
 
   // ---------------------------------------------------------------- 오늘 한눈에 (위 카드 줄)
   // 소식 칸: 최근 거래일의 자사 보도자료(건수·실린 매체 수)·주요 공시·외부 기사. 차트 점과 같은 기준
-  function fillToday(daily, arts, discs, events, onNews, day = null) {
+  function fillToday(daily, arts, discs, events, day = null) {
     if (!daily.length) return;
     const last = daily[daily.length - 1].date;
     const latest = day && daily.some((x) => x.date === day) ? day : last;     // 고른 날 (없으면 최근 거래일)
@@ -974,7 +976,9 @@
       if (open) { artState.day = latest; location.hash = `#/pr/${open.dataset.open}`; return; }
       const go = ev.target.closest("[data-go]");
       if (go) { artState.cat = go.dataset.go; artState.day = latest; location.hash = "#/pr"; return; }
-      return onNews ? onNews(latest) : (calState.sel = latest, location.hash = "#/");
+      // 빈 곳: 뉴스 화면으로, 그날 소식이 있는 구분을 열어 둠 (소식이 없는 날은 날짜를 거르지 않은 전체 목록)
+      artState.cat = pr.length ? "pr" : ext ? "ext" : dc ? "disc" : "pr";
+      artState.day = pr.length || ext || dc ? latest : null; location.hash = "#/pr";
     };
     // 급등·급락: 그날 알림 대상(관찰·직접 요청 제외) 중 가장 크게 움직인 것
     const ev = (events || []).filter((e) => on(e.start_ts) && e.tier !== "관찰" && e.tier !== "요청");
@@ -1185,9 +1189,8 @@
     sortNews();
     const latest = daily[daily.length - 1].date;
     if (!calState.sel || !price[calState.sel]) calState.sel = latest;
-    const onNews = (ds) => { pick(ds); const el = $("#rec-day"); if (el) el.scrollIntoView({ behavior: "smooth", block: "start" }); };
     let events = [];
-    const fillDay = () => { fillToday(daily, arts, discs, events, onNews, calState.sel); drawHeadSide(); };
+    const fillDay = () => { fillToday(daily, arts, discs, events, calState.sel); drawHeadSide(); };
     api("/api/events").then((d) => { events = d.events || []; if ($("#view")) fillDay(); }).catch(() => {});
     const news = (ds) => {
       const ar = artDay[ds] || [];
@@ -1639,7 +1642,7 @@
       const [next, ev] = await Promise.all([getNews(), api("/api/events").catch(() => null)]);
       if (!$("#rec-chart")) return;
       [arts, discs] = next; if (ev) events = ev.events || [];
-      sortNews(); fillToday(daily, arts, discs, events, onNews, calState.sel);
+      sortNews(); fillToday(daily, arts, discs, events, calState.sel);
     };
     // 오늘 줄(고가·저가·종가·거래량·수급)을 새 시세로, 열어 둔 사이 새 거래일이 시작됐으면 화면을 오늘로 다시 엶
     const syncToday = async () => {
