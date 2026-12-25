@@ -324,11 +324,11 @@ def api_events(q):
 
 
 def api_daily(_q):
-    """달력·일별 표용: 날마다 시가·고가·저가·종가·전일 대비 등락·거래량·KOSDAQ 등락·투자자별 순매수 (일봉 전체)."""
+    """달력·일별 표용: 날마다 시가·고가·저가·종가·전일 대비 등락·거래량·거래대금·KOSDAQ 등락·투자자별 순매수 (일봉 전체)."""
     sym = load_settings()["symbol"]
     with connect() as conn:
         reg = regular_ohlc(conn, sym)
-        own = conn.execute("SELECT date, close, volume, open, high, low, base FROM daily_bars WHERE symbol=? AND close > 0 "
+        own = conn.execute("SELECT date, close, volume, open, high, low, base, value FROM daily_bars WHERE symbol=? AND close > 0 "
                            "ORDER BY date", (sym,)).fetchall()
         kq = dict(conn.execute("SELECT date, close FROM daily_bars WHERE symbol=? AND close > 0", (KOSDAQ,)).fetchall())
         inv = {r[0]: r[1:] for r in conn.execute(
@@ -341,12 +341,12 @@ def api_daily(_q):
     kdates = sorted(kq)
     kprev = {d: kq[p] for p, d in zip(kdates, kdates[1:])}
     days = []
-    for i, (d, c, v, o, h, lo, base) in enumerate(own):
+    for i, (d, c, v, o, h, lo, base, val) in enumerate(own):
         prev = base or (own[i - 1][1] if i else None)      # 네이버 기준가 (없으면 전날 종가)
         f = inv.get(d) or inv.get(d.replace("-", "")) or (None, None, None, None)
         if d in reg:                    # 시가·고가·저가는 거래소 정규장 1분봉으로 (네이버 일봉 값은 넥스트레이드 장외 체결이 섞일 수 있음)
             o, h, lo = reg[d]
-        days.append({"date": d, "close": c, "volume": v, "open": o, "high": h, "low": lo,
+        days.append({"date": d, "close": c, "volume": v, "value": val, "open": o, "high": h, "low": lo,
                      "change": c / prev - 1 if prev else None, "base": prev,
                      "kosdaq": kq[d] / kprev[d] - 1 if d in kq and d in kprev else None, "kosdaq_close": kq.get(d),
                      "foreign": f[0], "organ": f[1], "individual": f[2], "foreign_ratio": f[3],

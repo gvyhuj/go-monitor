@@ -1003,6 +1003,7 @@ table.pivot tfoot th, table.pivot tfoot td, table.pivot .tot { font-weight: 700;
 .days-table th { position: sticky; top: 0; background: var(--surface); text-align: right; font-weight: 600; }
 .days-table td.num { text-align: right; }      /* 숫자는 제목 칸과 같은 오른쪽 끝에 */
 .days-table th:first-child, .days-table td:first-child { text-align: left; }
+.days-table th small { font-weight: 500; color: var(--muted); }
 
 /* 전체 검색 */
 .gsearch { margin-left: auto; }

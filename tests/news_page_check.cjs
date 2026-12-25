@@ -280,6 +280,11 @@ async function main() {
         return ths.slice(1).map((th, i) => { const c = document.createRange(); c.selectNodeContents(tds[i + 1]); const t = c.getBoundingClientRect(), h = document.createRange(); h.selectNodeContents(th);
           return !tds[i + 1].textContent.trim() || Math.abs(t.right - h.getBoundingClientRect().right) < 2; }).filter((ok) => !ok).length;
       }), 0, "숫자와 제목의 오른쪽 끝이 다름");
+      // 제목은 한 줄: 외국인·기관·개인 옆에 작은 (순매수), KOSDAQ 자리에는 거래대금 (2026-12-25)
+      assert.equal(await page.locator(".days-table thead tr").count(), 1);
+      assert.deepEqual(await page.locator(".days-table thead th").allTextContents(), ["날짜", "시가", "고가", "저가", "종가", "등락", "거래량", "거래대금 (억)",
+        "외국인 (순매수)", "기관 (순매수)", "개인 (순매수)", "보도자료", "외부 기사", "주요 공시"]);
+      assert.equal(await page.locator("#days-body tr").first().locator("td").nth(7).innerText(), "391.7");
       // 보도자료·외부 기사 칸은 묶음 수가 아니라 기사 수 (10/22 광학미러 계약 묶음 = 매체 8곳 기사 8개, 2026-11-16)
       const row1022 = page.locator("#days-body tr", { hasText: "2026-10-22" });
       assert.equal(await row1022.locator("td").nth(-3).innerText(), "8");

@@ -49,18 +49,18 @@ async function main() {
     // 현재가(15초)가 1분봉(1분)보다 먼저 바뀌어도 오늘 줄은 첫 화면의 큰 가격과 같음 (2026-12-23)
     const p2 = await browser.newPage();
     await p2.route("https://go-relay.test.workers.dev/**", (r) => r.fulfill({ status: 200, headers: { "access-control-allow-origin": "*", "access-control-allow-headers": "*" },
-      json: { at: "2026-10-29T09:41", stale: false, quote: { price: 11000, change: 800, rate: 7.84, open: 10200, high: 11000, low: 10200, volume: 99, base: 10200 },
+      json: { at: "2026-10-29T09:41", stale: false, quote: { price: 11000, change: 800, rate: 7.84, open: 10200, high: 11000, low: 10200, volume: 99, value: 9912000000, base: 10200 },
         kosdaq: { price: 900, change: -11, rate: -1.23 }, bars: [{ t: "2026-10-29T09:41", o: 10900, h: 10900, l: 10900, c: 10900, v: 1 }], kosdaq_bars: [] } }));
     await p2.clock.setFixedTime(new Date("2026-10-29T09:41:20+09:00"));
     await p2.goto(`http://127.0.0.1:${server.address().port}/#/`);
     await p2.getByPlaceholder("비밀번호", { exact: true }).fill("public-site-password");
     await p2.getByRole("button", { name: "들어가기", exact: true }).click();
     await p2.locator(".rh-p", { hasText: "11,000" }).waitFor();
-    const head = await p2.evaluate(() => [".rh-p b", ".rh-kq b"].map((q) => document.querySelector(q).textContent));
+    const head = await p2.evaluate(() => [document.querySelector(".rh-p b").textContent]);
     await p2.evaluate(() => { location.hash = "#/days"; });
     await p2.locator("#days-body tr").first().waitFor();
     const td = await p2.locator("#days-body tr").first().locator("td").allInnerTexts();
-    assert.deepEqual([td[0], td[4], td[5], td[7]], ["2026-10-29", "11,000", ...head]);
+    assert.deepEqual([td[0], td[4], td[5], td[7]], ["2026-10-29", "11,000", ...head, "99.1"]);
     assert.equal(td[2], "11,000", "고가가 현재가보다 낮지 않음");
     console.log("일별 표 장중 오늘 줄 검증 통과: 바로 열어도 보임 · 열어 둔 동안 저절로 새 값");
   } finally { await browser.close(); server.close(); await fs.rm(dir, { recursive: true, force: true }); }

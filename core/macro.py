@@ -603,10 +603,10 @@ def store_daily_kis(code: str, rows: list[dict]) -> int:
             final = verified_regular_close(code, r["date"]) if r["date"] in saved_days else None
             close = final["close"] if final else r["close"]
             out.append((code, r["date"], r["open"], r["high"], r["low"], close, r["volume"] or 0,
-                        None if code == KOSDAQ else p))
+                        None if code == KOSDAQ else p, None if code == KOSDAQ else r.get("value")))
             p = close
-        conn.executemany("INSERT OR REPLACE INTO daily_bars(symbol, date, open, high, low, close, volume, base) "
-                         "VALUES (?, ?, ?, ?, ?, ?, ?, ?)", out)
+        conn.executemany("INSERT OR REPLACE INTO daily_bars(symbol, date, open, high, low, close, volume, base, value) "
+                         "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)", out)
     return len(out)
 
 
