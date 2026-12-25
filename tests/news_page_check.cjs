@@ -297,8 +297,8 @@ async function main() {
       assert.equal(page.url(), at);
       assert.equal(await tg.getAttribute("aria-expanded"), "true");
       const cells = (q) => more.locator(q).evaluateAll((xs) => xs.map((r) => [...r.cells].map((c) => c.textContent)));
-      assert.deepEqual(await cells("section:first-child tr"), [["투자자", "매수량", "매도량", "순매수"], ["외국인", "98,420 25.2억", "34,489 8.8억", "+63,931"],
-        ["기관", "9,870 2.5억", "4,548 1.2억", "+5,322"], ["연기금", "9,870 2.5억", "4,548 1.2억", "+5,322"], ["개인", "131,217 33.6억", "199,818 51.1억", "−68,601"]]);
+      assert.deepEqual(await cells("section:first-child tr"), [["투자자", "매수량", "매도량", "순매수"], ["외국인", "98,420 (25.2억)", "34,489 (8.8억)", "+63,931"],
+        ["기관", "9,870 (2.5억)", "4,548 (1.2억)", "+5,322"], ["연기금", "9,870 (2.5억)", "4,548 (1.2억)", "+5,322"], ["개인", "131,217 (33.6억)", "199,818 (51.1억)", "−68,601"]]);
       assert.match(await more.innerText(), /매수 상위[\s\S]*가나증권\s*61,204[\s\S]*매도 상위[\s\S]*다라증권\s*58,902/);
       const extra = () => more.first().locator(".day-ex > div").evaluateAll((xs) => xs.map((x) => [...x.children].map((c) => c.textContent)));
       assert.deepEqual(await extra(), [["공매도", "8,182", "거래량의 3.4% · 평균 25,533원"], ["신용잔고", "331,300", "전날보다 −4,200 · 비율 2.1%"],

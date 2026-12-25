@@ -2138,7 +2138,7 @@
     </div>`;
   }
   function dayTradeHtml(x, prev) {
-    const n = (v) => Math.round(v || 0).toLocaleString("ko-KR"), won100m = (v) => (v == null ? "" : ` <small>${(v / 100).toFixed(1)}억</small>`);
+    const n = (v) => Math.round(v || 0).toLocaleString("ko-KR"), won100m = (v) => (v == null ? "" : ` <small>(${(v / 100).toFixed(1)}억)</small>`);
     const t = x.traders, list = (title, rows) => `<table><thead><tr><th>${title}</th><th>수량 <small>(주)</small></th></tr></thead><tbody>${(rows || []).map((r) => `<tr><td>${esc(r.name)}</td><td>${n(r.qty)}</td></tr>`).join("")}</tbody></table>`;
     const inv = x.inv ? `<table><thead><tr><th>투자자</th><th>매수량</th><th>매도량</th><th>순매수</th></tr></thead><tbody>${INVESTORS.filter(([k]) => x.inv[k]).map(([k, name, sub]) => {
       const [b, s, bw, sw] = x.inv[k], d = b - s;
