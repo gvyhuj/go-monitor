@@ -65,8 +65,8 @@ def main(out: Path) -> None:
                 price *= 1 + 0.004 * ((i % 5) - 2) / 2
                 index *= 1 + 0.001 * ((i % 3) - 1)
             for symbol, value in ((SYMBOL, price), (yahoo.INDEX, index)):
-                conn.execute("INSERT INTO daily_bars(symbol,date,open,high,low,close,volume) VALUES(?,?,?,?,?,?,1)",
-                             (symbol, day, value, value, value, value))
+                conn.execute("INSERT INTO daily_bars(symbol,date,open,high,low,close,volume,value) VALUES(?,?,?,?,?,?,1,?)",
+                             (symbol, day, value, value, value, value, 39_170_000_000 if symbol == SYMBOL else None))
         if os.environ.get("GO_FIXTURE_LIVE_DAY"):     # 장중: 오늘(10/29) 1분봉은 있고 일봉은 아직 없음
             for m in range(int(os.environ.get("GO_FIXTURE_LIVE_MINUTES", "31"))):
                 stamp = (datetime(2026, 10, 29, 9, 0) + timedelta(minutes=m)).isoformat(timespec="minutes")

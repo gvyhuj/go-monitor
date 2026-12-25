@@ -47,11 +47,19 @@ def run(code: str, now: datetime, max_days: int, log=None) -> str | None:
         _save(s)
         say.append(f"투자자 {len(rows)}일({s['investors']['from']}~{s['investors']['to']})"
                    + (f" · 일봉·1분봉은 {s['done'][:10]}에 이미 끝남" if s.get("done") else ""))
+    if s.get("daily") and not s.get("daily_value"):      # 예전에 받아 둔 일봉에 없는 거래대금만 채움 (한 번, 2026-12-25)
+        rows = kis.daily_range(code, FIRST_DAY, end)
+        with connect() as conn:
+            conn.executemany("UPDATE daily_bars SET value=? WHERE symbol=? AND date=?", [(r.get("value"), code, r["date"]) for r in rows])
+        s["daily_value"] = len(rows)
+        _save(s)
+        say.append(f"거래대금 {len(rows)}일")
     if s.get("done"):
         return "한투로 지난 기록 다시 받기: " + " · ".join(say) if say else None
     if not s.get("daily"):
         rows = kis.daily_range(code, FIRST_DAY, end)
         n = store_daily_kis(code, rows)
+        s["daily_value"] = n
         s["daily"] = {"n": n, "from": rows[0]["date"] if rows else None, "to": rows[-1]["date"] if rows else None}
         _save(s)
         say.append(f"일봉 {n}일({s['daily']['from']}~{s['daily']['to']})")

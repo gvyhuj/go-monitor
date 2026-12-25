@@ -1035,9 +1035,9 @@
         <span class="muted">등락 고르기</span><div class="seg" role="group" aria-label="등락 고르기">${[["", "끄기"], ["up", "오른 날"], ["down", "내린 날"]].map(([v, t]) => `<button type="button" data-dir="${v}" aria-pressed="${daysState.dir === v}">${t}</button>`).join("")}</div>
         <label class="field mv-th"><span>기준 (%)</span><input type="number" id="mv-th" min="0" step="0.5" value="${esc(String(daysState.th))}"${daysState.dir ? "" : " disabled"}></label></div>
       <div id="days-sum" class="days-sum"></div>
-      <div class="table-wrap"><table class="days-table"><thead><tr>
-        <th>날짜</th><th>시가</th><th>고가</th><th>저가</th><th>종가</th><th>등락</th><th>거래량</th><th>KOSDAQ</th>
-        <th>외국인</th><th>기관</th><th>개인</th><th>보도자료</th><th>외부 기사</th><th>주요 공시</th></tr></thead><tbody id="days-body"></tbody></table></div>`;
+      <div class="table-wrap"><table class="days-table"><thead><tr>${["날짜", "시가", "고가", "저가", "종가", "등락", "거래량", "거래대금 <small>(억)</small>"].map((t) => `<th rowspan="2">${t}</th>`).join("")}
+        <th colspan="3">순매수</th>${["보도자료", "외부 기사", "주요 공시"].map((t) => `<th rowspan="2">${t}</th>`).join("")}</tr>
+        <tr><th>외국인</th><th>기관</th><th>개인</th></tr></thead><tbody id="days-body"></tbody></table></div>`;
     let rows = [];
     // 고른 기간 요약 카드: ① 기간 등락·시장 대비 ② 최고·최저(누르면 그날 줄) ③ 오른 날·내린 날(누르면 그 날들만) ④ 기간 소식(누르면 뉴스 목록)
     // 아래 한 줄: 투자자별 순매수 합계 · 평균 거래량(직전 같은 길이 기간 대비)
@@ -1097,7 +1097,7 @@
       $("#days-body").innerHTML = rows.length ? rows.map((x) => `<tr><td><a href="#/calendar" data-day="${esc(x.date)}">${esc(x.date)}</a></td>
           <td class="num">${won(x.open)}</td><td class="num">${won(x.high)}</td><td class="num">${won(x.low)}</td><td class="num">${won(x.close)}</td>
           <td class="num ${sgnCls(x.change)}">${x.change == null ? "-" : pct(x.change)}</td><td class="num">${won(x.volume)}</td>
-          <td class="num ${sgnCls(x.kosdaq)}">${x.kosdaq == null ? "-" : pct(x.kosdaq)}</td>
+          <td class="num">${x.value == null ? "-" : (x.value / 1e8).toLocaleString("ko-KR", { minimumFractionDigits: 1, maximumFractionDigits: 1 })}</td>
           <td class="num">${net(x.foreign)}</td><td class="num">${net(x.organ)}</td><td class="num">${net(x.individual)}</td>
           <td class="num">${prN[x.date] || ""}</td><td class="num">${extN[x.date] || ""}</td><td class="num">${discN[x.date] || ""}</td></tr>`).join("")
         : `<tr><td colspan="14" class="muted">조건에 맞는 날이 없습니다.</td></tr>`;
@@ -1194,7 +1194,7 @@
         const close = now ? now.price : lb[lb.length - 1].c, kc = kq != null && k.price ? k.price : lv.kosdaq && lv.kosdaq.length ? lv.kosdaq[lv.kosdaq.length - 1].c : null;
         const base = lv.prev_close || last.close, hl = now && now.ext ? [] : [close];      // 고가·저가는 정규장만: 장외 가격은 섞지 않음
         daily.push({ date: lv.date, close, base: now && STATUS.quote.change != null ? now.price - STATUS.quote.change : base, open: lb[0].o, high: Math.max(...hl, rq.high || 0, ...lb.map((b) => b.h)), low: Math.min(...hl, rq.low || Infinity, ...lb.map((b) => b.l)),
-          volume: rq.volume || lb.reduce((s, b) => s + (b.v || 0), 0), change: now ? now.chg : base ? close / base - 1 : null,
+          volume: rq.volume || lb.reduce((s, b) => s + (b.v || 0), 0), value: now && /억$/.test(STATUS.quote.value_text) ? parseFloat(STATUS.quote.value_text) * 1e8 : null, change: now ? now.chg : base ? close / base - 1 : null,
           kosdaq: kq != null ? kq : kc && last.kosdaq_close ? kc / last.kosdaq_close - 1 : null, kosdaq_close: kc,
           foreign: null, organ: null, individual: null, foreign_ratio: null, themes: lv.themes || null, theme_info: lv.theme_info || null,
           foreign_est: lv.foreign_est || null, traders: lv.traders_live || null, live: true });

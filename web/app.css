@@ -1002,7 +1002,13 @@ table.pivot tfoot th, table.pivot tfoot td, table.pivot .tot { font-weight: 700;
 .days-table th, .days-table td { padding: 6px 8px; border-bottom: 1px solid var(--line); white-space: nowrap; }
 .days-table th { position: sticky; top: 0; background: var(--surface); text-align: right; font-weight: 600; }
 .days-table td.num { text-align: right; }      /* 숫자는 제목 칸과 같은 오른쪽 끝에 */
-.days-table th:first-child, .days-table td:first-child { text-align: left; }
+.days-table tr:first-child th:first-child, .days-table td:first-child { text-align: left; }
+.days-table th[rowspan] { vertical-align: bottom; }
+.days-table th small { font-weight: 500; color: var(--muted); }
+/* 순매수 묶음 (외국인·기관·개인): 제목은 가운데, 양옆 세로줄 */
+.days-table th[colspan] { text-align: center; }
+.days-table th[colspan], .days-table tr + tr th:first-child, .days-table td:nth-child(9) { border-left: 1px solid var(--line-2); }
+.days-table th[colspan], .days-table tr + tr th:last-child, .days-table td:nth-child(11) { border-right: 1px solid var(--line-2); }
 
 /* 전체 검색 */
 .gsearch { margin-left: auto; }

@@ -437,6 +437,28 @@ def test_kis_collection_quote_minutes_daily(tmp_path, monkeypatch):
         assert conn.execute("SELECT base FROM daily_bars WHERE symbol='000001' AND date='2026-10-30'").fetchone()[0] == 10150
 
 
+def test_daily_trade_value_is_stored_and_past_days_filled_once(tmp_path, monkeypatch):
+    """일별 표 거래대금: 새 일봉은 저장할 때, 이미 받아 둔 지난 날은 한 번만 다시 물어 거래대금만 채움 (종가는 그대로)."""
+    import webserver
+    from datetime import datetime
+    from core import db, kis, kis_backfill, macro
+    monkeypatch.setattr(db, 'DATA_DIR', tmp_path); monkeypatch.setattr(db, 'DB_PATH', tmp_path / 'monitor.db'); db.init_db()
+    bar = lambda d, v: {'date': d, 'open': 1, 'high': 1, 'low': 1, 'close': 100, 'volume': 1, 'value': v}
+    macro.store_daily_kis('000001', [bar('2026-10-30', 200)])
+    macro.store_daily_kis(macro.KOSDAQ, [bar('2026-10-30', 7)])        # 지수는 단위가 달라 넣지 않음
+    calls = []
+    monkeypatch.setattr(kis, 'daily_range', lambda code, s, e, index=False: calls.append(code) or [bar('2026-10-29', 300)])
+    with db.connect() as conn:
+        conn.execute("INSERT INTO daily_bars(symbol,date,close) VALUES ('000001','2026-10-29',95)")
+        assert conn.execute("SELECT value FROM daily_bars WHERE symbol=?", (macro.KOSDAQ,)).fetchone()[0] is None
+    kis_backfill._save({'investors': {'n': 1}, 'daily': {'n': 1}, 'kosdaq_daily': {'n': 1}, 'done': '2026-10-30T00:00'})
+    now = datetime(2026, 10, 31, 2, 0)
+    assert '거래대금 1일' in kis_backfill.run('000001', now, 2)
+    assert kis_backfill.run('000001', now, 2) is None and calls == ['000001']
+    monkeypatch.setattr(webserver, 'load_settings', lambda: {'symbol': '000001'})
+    assert [(d['date'], d['close'], d['value']) for d in webserver.api_daily({})['days']] == [('2026-10-29', 95, 300), ('2026-10-30', 100, 200)]
+
+
 def test_kis_backfill_replaces_history_in_steps(tmp_path, monkeypatch):
     from datetime import datetime
     from core import db, kis, kis_backfill
@@ -561,7 +583,7 @@ def test_kis_backfill_pauses_on_session_full(tmp_path, monkeypatch):
     from datetime import datetime
     from core import db, kis, kis_backfill
     monkeypatch.setattr(db, 'DATA_DIR', tmp_path); monkeypatch.setattr(db, 'DB_PATH', tmp_path / 'monitor.db'); db.init_db()
-    kis_backfill._save({'investors': {'n': 1}, 'daily': {'n': 1}, 'kosdaq_daily': {'n': 1}})
+    kis_backfill._save({'investors': {'n': 1}, 'daily': {'n': 1}, 'daily_value': 1, 'kosdaq_daily': {'n': 1}})
     with db.connect() as conn:
         conn.execute("INSERT INTO daily_bars(symbol,date,open,high,low,close,volume) VALUES ('X','2026-10-29',1,1,1,1,1)")
     calls = []
@@ -740,7 +762,7 @@ def test_kis_backfill_investors_history(tmp_path, monkeypatch):
     from datetime import datetime
     from core import db, kis, kis_backfill
     monkeypatch.setattr(db, 'DATA_DIR', tmp_path); monkeypatch.setattr(db, 'DB_PATH', tmp_path / 'monitor.db'); db.init_db()
-    db.set_state('kis:backfill', _json.dumps({'done': '2026-10-01T03:00', 'daily': {'n': 1}, 'kosdaq_daily': {'n': 1}}))
+    db.set_state('kis:backfill', _json.dumps({'done': '2026-10-01T03:00', 'daily': {'n': 1}, 'daily_value': 1, 'kosdaq_daily': {'n': 1}}))
     with db.connect() as conn:
         conn.executemany("INSERT INTO investor_daily(symbol,bizdate,foreign_net,organ_net,individual_net) VALUES ('000001',?,?,?,?)",
                          [('20260102', 1, 1, 1), ('20261030', 2, 2, 2)])

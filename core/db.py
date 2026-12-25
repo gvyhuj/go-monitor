@@ -289,7 +289,7 @@ _ARTICLE_MIGRATIONS = {"source": "TEXT", "kind_override": "TEXT", "tone_override
 _DISCLOSURE_MIGRATIONS = {"ts": "TEXT", "pblntf": "TEXT", "filer": "TEXT", "rm": "TEXT"}
 _CAUSE_MIGRATIONS = {"move": "REAL"}
 # 일봉: 네이버 기준가 (등락률 = 종가 ÷ 기준가 − 1). 종가는 넥스트레이드 포함 마지막 체결가, 기준가는 전날 거래소 종가
-_DAILY_MIGRATIONS = {"base": "REAL"}            # 하루 원인: 원인을 넣은 시각의 전일 대비 등락
+_DAILY_MIGRATIONS = {"base": "REAL", "value": "INTEGER"}            # 하루 원인: 원인을 넣은 시각의 전일 대비 등락
 
 
 def init_db():
