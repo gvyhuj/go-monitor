@@ -312,6 +312,10 @@ async function main() {
       assert.notDeepEqual(avg1w.text, avgAll.text);
       await page.locator('[data-drange="all"]').click();
       // 날짜를 누르면 주식 화면으로 가지 않고 바로 아래가 펼쳐짐: 투자자별 매수량·매도량, 증권사 창구 (2026-12-25)
+      // 날짜 줄은 한 줄 건너 옅은 회색. 줄을 펼쳐도 다른 줄의 색은 그대로 (2026-12-26)
+      const tint = () => page.evaluate(() => [...document.querySelectorAll("#days-body > tr:not(.day-more)")].map((r) => getComputedStyle(r.cells[1]).backgroundColor));
+      const tints = await tint();
+      assert.ok(tints.length > 2 && tints[0] !== tints[1] && tints.every((x, i) => x === tints[i % 2]), String(tints.slice(0, 4)));
       const tg = page.locator('.day-tg[data-day="2026-10-23"]'), more = page.locator("#days-body .day-more"), at = page.url();
       // 누른 줄 아래만 바뀜: 표를 통째로 다시 그리면 휴대폰에서 화면이 맨 위로 올라감 (2026-12-25)
       await tg.evaluate((el) => { el.kept = true; });
@@ -333,6 +337,7 @@ async function main() {
       assert.deepEqual(fit, [0, 0], "표를 옆으로 밀어도 펼친 칸은 화면 폭 그대로");
       await page.locator('.day-tg[data-day="2026-10-22"]').click();
       assert.equal(await more.count(), 2);
+      assert.deepEqual(await tint(), tints, "펼쳐도 줄 색은 그대로");
       assert.match(await more.last().innerText(), /(매수량·매도량 기록이 없|장이 끝난 뒤)[\s\S]*공매도\s*–/);
       await page.locator('.day-tg[data-day="2026-10-22"]').click();
       await tg.click();
