@@ -1035,9 +1035,9 @@
         <span class="muted">등락 고르기</span><div class="seg" role="group" aria-label="등락 고르기">${[["", "끄기"], ["up", "오른 날"], ["down", "내린 날"]].map(([v, t]) => `<button type="button" data-dir="${v}" aria-pressed="${daysState.dir === v}">${t}</button>`).join("")}</div>
         <label class="field mv-th"><span>기준 (%)</span><input type="number" id="mv-th" min="0" step="0.5" value="${esc(String(daysState.th))}"${daysState.dir ? "" : " disabled"}></label></div>
       <div id="days-sum" class="days-sum"></div>
-      <div class="table-wrap"><table class="days-table"><thead><tr>${["날짜", "시가", "고가", "저가", "종가", "등락", "거래량", "거래대금 <small>(억)</small>"].map((t) => `<th rowspan="2">${t}</th>`).join("")}
-        <th colspan="3">순매수</th>${["보도자료", "외부 기사", "주요 공시"].map((t) => `<th rowspan="2">${t}</th>`).join("")}</tr>
-        <tr><th>외국인</th><th>기관</th><th>개인</th></tr></thead><tbody id="days-body"></tbody></table></div>`;
+      <div class="table-wrap"><table class="days-table"><thead><tr>
+        <th>날짜</th><th>시가</th><th>고가</th><th>저가</th><th>종가</th><th>등락</th><th>거래량</th><th>거래대금 <small>(억)</small></th>
+        ${["외국인", "기관", "개인"].map((k) => `<th>${k} <small>(순매수)</small></th>`).join("")}<th>보도자료</th><th>외부 기사</th><th>주요 공시</th></tr></thead><tbody id="days-body"></tbody></table></div>`;
     let rows = [];
     // 고른 기간 요약 카드: ① 기간 등락·시장 대비 ② 최고·최저(누르면 그날 줄) ③ 오른 날·내린 날(누르면 그 날들만) ④ 기간 소식(누르면 뉴스 목록)
     // 아래 한 줄: 투자자별 순매수 합계 · 평균 거래량(직전 같은 길이 기간 대비)
