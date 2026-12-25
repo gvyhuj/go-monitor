@@ -1036,7 +1036,17 @@
       <p id="days-sum" class="days-sum"></p>
       <div class="table-wrap days-wrap"><table class="days-table"><thead><tr>
         <th>날짜</th><th>고가</th><th>저가</th><th>종가</th><th>등락</th><th>거래량</th><th>거래대금 <small>(억)</small></th>
-        ${["외국인", "기관", "개인"].map((k) => `<th>${k} <small>(순매수)</small></th>`).join("")}<th>보도자료</th><th>외부 기사</th><th>주요 공시</th></tr></thead><tbody id="days-body"></tbody></table></div>`;
+        ${["외국인", "기관", "개인"].map((k) => `<th>${k} <small>(순매수)</small></th>`).join("")}<th>보도자료</th><th>외부 기사</th><th>주요 공시</th></tr></thead><tbody id="days-avg"></tbody><tbody id="days-body"></tbody></table></div>`;
+    const eok = (v) => (v == null ? "-" : (v / 1e8).toLocaleString("ko-KR", { minimumFractionDigits: 1, maximumFractionDigits: 1 }));
+    // 표 첫 줄: 고른 기간의 하루 평균 (아직 쌓이는 중인 장중 오늘은 뺌)
+    const avgRow = (span) => {
+      const done = span.filter((x) => !x.live);
+      const avg = (f) => { const v = done.map(f).filter((n) => n != null); return v.length ? v.reduce((t, n) => t + n, 0) / v.length : null; };
+      const name = daysState.range === "custom" ? "고른 기간" : REC_RANGES.find((r) => r[0] === daysState.range)[1], move = avg((x) => (x.change == null ? null : Math.abs(x.change)));
+      return `<tr><td colspan="4">${name} 평균</td><td class="num">${move == null ? "-" : `±${(move * 100).toFixed(2)}%`}</td><td class="num">${won(avg((x) => x.volume))}</td><td class="num">${eok(avg((x) => x.value))}</td>
+          ${["foreign", "organ", "individual"].map((k) => `<td class="num">${net(avg((x) => x[k]))}</td>`).join("")}
+          ${[prN, extN, discN].map((m) => `<td class="num">${done.length ? avg((x) => m[x.date] || 0).toFixed(1) : "-"}</td>`).join("")}</tr>`;
+    };
     let rows = [];
     const openDays = new Set();      // 펼쳐 둔 날짜 (30초마다 새로 그려도 유지)
     const moreRow = (x) => `<tr class="day-more"><td colspan="13"><div>${dayTradeHtml(x, daily[daily.indexOf(x) - 1])}</div></td></tr>`;
@@ -1044,16 +1054,17 @@
       const span = inRange();
       if (!span.length) {
         rows = [];
-        $("#days-sum").textContent = "";
+        $("#days-sum").textContent = $("#days-avg").innerHTML = "";
         $("#days-body").innerHTML = `<tr><td colspan="13" class="muted">고른 기간에 거래일이 없습니다.</td></tr>`;
         return;
       }
       rows = span.filter((x) => hit(x.change)).reverse();
       $("#days-sum").textContent = `${span[0].date} ~ ${span[span.length - 1].date} · ${span.length}거래일`;
+      $("#days-avg").innerHTML = avgRow(span);
       $("#days-body").innerHTML = rows.length ? rows.map((x) => `<tr><td><button type="button" class="day-tg" data-day="${esc(x.date)}" aria-expanded="${openDays.has(x.date)}">${esc(x.date)}</button></td>
           <td class="num">${won(x.high)}</td><td class="num">${won(x.low)}</td><td class="num">${won(x.close)}</td>
           <td class="num ${sgnCls(x.change)}">${x.change == null ? "-" : pct(x.change)}</td><td class="num">${won(x.volume)}</td>
-          <td class="num">${x.value == null ? "-" : (x.value / 1e8).toLocaleString("ko-KR", { minimumFractionDigits: 1, maximumFractionDigits: 1 })}</td>
+          <td class="num">${eok(x.value)}</td>
           <td class="num">${net(x.foreign)}</td><td class="num">${net(x.organ)}</td><td class="num">${net(x.individual)}</td>
           <td class="num">${prN[x.date] || ""}</td><td class="num">${extN[x.date] || ""}</td><td class="num">${discN[x.date] || ""}</td></tr>${openDays.has(x.date) ? moreRow(x) : ""}`).join("")
         : `<tr><td colspan="13" class="muted">조건에 맞는 날이 없습니다.</td></tr>`;

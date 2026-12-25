@@ -282,6 +282,23 @@ async function main() {
       assert.deepEqual(await page.locator(".days-table thead th").allTextContents(), ["날짜", "고가", "저가", "종가", "등락", "거래량", "거래대금 (억)",
         "외국인 (순매수)", "기관 (순매수)", "개인 (순매수)", "보도자료", "외부 기사", "주요 공시"]);
       assert.equal(await page.locator("#days-body tr").first().locator("td").nth(6).innerText(), "391.7");
+      // 표 첫 줄은 고른 기간의 하루 평균: 기간을 바꾸면 이름과 숫자도 그 기간 것 (소식도 평균 건수, 2026-12-25)
+      const avgOf = () => page.evaluate(() => {
+        const num = (s) => (/\d/.test(s) ? parseFloat(s.replace("−", "-").replace(/[,%+]/g, "")) : null), rows = [...document.querySelectorAll("#days-body tr")];
+        const want = [4, 5, 6, 7, 8, 9, 10, 11, 12].map((i) => {
+          let v = rows.map((r) => num(r.cells[i].textContent)); if (i > 9) v = v.map((n) => n || 0);
+          v = v.filter((n) => n != null).map((n) => (i === 4 ? Math.abs(n) : n)); return v.length ? v.reduce((a, b) => a + b, 0) / v.length : null; });
+        const cs = [...document.querySelectorAll("#days-avg td")], got = cs.slice(1).map((c) => num(c.textContent.replace("±", "")));
+        return { name: cs[0].textContent, text: cs.slice(1).map((c) => c.textContent), bad: want.map((w, i) => [w, got[i]]).filter(([w, g], i) => (w == null ? g != null : g == null || Math.abs(w - g) > (i === 1 || (i > 2 && i < 6) ? 0.51 : 0.06))) }; });
+      const avgAll = await avgOf();
+      assert.equal(avgAll.name, "전체 평균");
+      assert.deepEqual(avgAll.bad, [], "평균 줄이 아래 날짜들의 평균과 다름");
+      await page.locator('[data-drange="1w"]').click();
+      const avg1w = await avgOf();
+      assert.equal(avg1w.name, "1주 평균");
+      assert.deepEqual(avg1w.bad, []);
+      assert.notDeepEqual(avg1w.text, avgAll.text);
+      await page.locator('[data-drange="all"]').click();
       // 날짜를 누르면 주식 화면으로 가지 않고 바로 아래가 펼쳐짐: 투자자별 매수량·매도량, 증권사 창구 (2026-12-25)
       const tg = page.locator('.day-tg[data-day="2026-10-23"]'), more = page.locator("#days-body .day-more"), at = page.url();
       // 누른 줄 아래만 바뀜: 표를 통째로 다시 그리면 휴대폰에서 화면이 맨 위로 올라감 (2026-12-25)

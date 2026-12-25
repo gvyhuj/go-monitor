@@ -61,6 +61,10 @@ async function main() {
     await p2.locator("#days-body tr").first().waitFor();
     const td = await p2.locator("#days-body tr").first().locator("td").allInnerTexts();
     assert.deepEqual([td[0], td[3], td[4], td[6]], ["2026-10-29", "11,000", ...head, "99.1"]);
+    // 기간 평균은 장이 끝난 날만: 아직 쌓이는 중인 오늘 거래량(99주)이 평균을 끌어내리지 않음
+    const [avgVol, want] = await p2.evaluate(() => { const n = (c) => +c.textContent.replace(/,/g, ""), v = [...document.querySelectorAll("#days-body tr")].slice(1).map((r) => n(r.cells[5]));
+      return [n(document.querySelector("#days-avg tr").cells[2]), Math.round(v.reduce((a, b) => a + b, 0) / v.length)]; });
+    assert.equal(avgVol, want);
     assert.equal(td[1], "11,000", "고가가 현재가보다 낮지 않음");
     console.log("일별 표 장중 오늘 줄 검증 통과: 바로 열어도 보임 · 열어 둔 동안 저절로 새 값");
   } finally { await browser.close(); server.close(); await fs.rm(dir, { recursive: true, force: true }); }
