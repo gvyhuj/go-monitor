@@ -337,15 +337,17 @@
     throw new Error("이 사이트에서는 쓸 수 없는 기능입니다.");
   }
 
-  /** 소식이 5건부터: 4초마다 한 줄씩 위로 넘김. 마우스를 올리거나 키보드로 고른 동안은 멈춤. 움직임 줄이기 설정이면 미끄러짐 없이 줄만 바꿈 */
+  /** 소식이 5건부터: 4.5초마다 한 줄씩 위로, 천천히 출발해 천천히 멈춤. 마우스를 올리거나 키보드로 고른 동안은 멈춤. 움직임 줄이기 설정이면 미끄러짐 없이 줄만 바꿈 */
   function rollNews() {
     const roll = $("#q-news-list .tn-roll");
     if (!roll || roll.children.length <= 4 || document.hidden || roll.closest("button").matches(":hover, :focus-visible")) return;
-    const still = matchMedia("(prefers-reduced-motion: reduce)").matches;
-    roll.scrollTo({ top: roll.children[1].offsetTop - roll.children[0].offsetTop, behavior: still ? "auto" : "smooth" });
-    setTimeout(() => { roll.append(roll.firstElementChild); roll.scrollTop = 0; }, still ? 0 : 700);
+    const next = () => roll.append(roll.firstElementChild);
+    if (!MOTION()) return next();
+    const up = roll.children[0].offsetTop - roll.children[1].offsetTop;
+    const moves = [...roll.children].map((x) => x.animate({ transform: ["none", `translateY(${up}px)`] }, { duration: 1600, easing: "cubic-bezier(.65, 0, .35, 1)", fill: "forwards" }));
+    moves[0].onfinish = () => { next(); moves.forEach((m) => m.cancel()); };
   }
-  setInterval(rollNews, 4000);
+  setInterval(rollNews, 4500);
 
   // 급등·급락 목록 창: 바깥이나 목록의 줄을 누르거나 Esc를 누르면 닫힘
   const closeMoves = (keep) => document.querySelectorAll(".mv-more[open]").forEach((x) => { if (x !== keep) x.open = false; });
