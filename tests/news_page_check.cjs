@@ -257,15 +257,12 @@ async function main() {
       assert.equal(await pop.isVisible(), false, "Esc로 팝업 닫힘");
       assert.equal(await page.evaluate(() => location.hash), "#/pr/2003", "팝업은 기사 화면을 떠나지 않음");
 
-      // 일별 표: 위 다섯 칸 줄 대신 고른 기간 요약 카드 4개 + 순매수·거래량 한 줄
+      // 일별 표: 위 카드 줄 없이 고른 기간 한 줄 + 표 (기간 요약 카드·순매수 합계 줄은 뺌, 2026-12-25)
       await page.goto(`${base}/#/days`);
-      await page.locator(".ps-cards").waitFor();
+      await page.locator("#days-body tr").first().waitFor();
       assert.equal(await page.locator("#hero").isHidden(), true);
-      assert.deepEqual((await page.locator(".ps-card > small").allInnerTexts()), ["기간 등락 · 시장 대비", "기간 최고 · 최저", "오른 날 · 내린 날", "기간 소식"]);
-      assert.match(await page.locator(".ps-range").innerText(), /2026-09-21 ~ 2026-10-28 · 28거래일/);
-      assert.match(await page.locator(".ps-card").first().innerText(), /\+3\.91%[\s\S]*KOSDAQ[\s\S]*시장보다/);
-      assert.match(await page.locator(".ps-news").innerText(), /보도자료 10[\s\S]*외부 3[\s\S]*주요 공시 1/);
-      assert.match(await page.locator(".ps-line").innerText(), /순매수 합계[\s\S]*평균 거래량/);
+      assert.equal(await page.locator("#days-sum").innerText(), "2026-09-21 ~ 2026-10-28 · 28거래일");
+      assert.doesNotMatch(await page.locator("#view").innerText(), /기간 최고|시장 대비|기간 소식|순매수 합계|평균 거래량/);
       assert.equal(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth), 0);
       assert.equal(await page.getByText("엑셀").count(), 0, "일별 표에 엑셀 없음");
       // 일별 표 조절 줄: 기간 탭·등락 고르기의 세로 가운데가 맞음 (기간 탭만 위로 뜨던 문제, 2026-11-17)
@@ -314,19 +311,12 @@ async function main() {
       // 보도자료·외부 기사 칸은 묶음 수가 아니라 기사 수 (10/22 광학미러 계약 묶음 = 매체 8곳 기사 8개, 2026-11-16)
       const row1022 = page.locator("#days-body tr", { hasText: "2026-10-22" });
       assert.equal(await row1022.locator("td").nth(-3).innerText(), "8");
-      // 오른 날 → 그 날들만 표에
-      const upN = +(await page.locator('[data-quick="up"]').innerText()).replace("일", "");
-      await page.locator('[data-quick="up"]').click();
-      assert.equal(await page.locator("#days-body tr").count(), upN);
+      // 등락 고르기: 오른 날만 표에
+      await page.locator('[data-dir="up"]').click();
+      await page.locator("#mv-th").fill("0.01");
+      assert.ok(await page.locator("#days-body tr").count() > 0);
       assert.ok((await page.locator("#days-body tr td:nth-child(5)").allInnerTexts()).every((t) => t.startsWith("+") && t !== "+0.00%"));
-      // 최고 날 → 등락 고르기를 풀고 그날 줄로
-      await page.locator(".ps-go[data-goto]").first().click();
-      await page.locator("#days-body tr.is-flash").waitFor();
-      // 기간 소식 → 같은 기간 뉴스 목록
-      await page.locator("[data-news]").click();
-      await page.waitForFunction(() => location.hash.startsWith("#/pr/"));
-      await page.locator("#art-cond-txt").waitFor();
-      assert.match(await page.locator("#art-cond-txt").innerText(), /2026-09-21|9\/21|09-21/);
+      await page.locator('[data-dir=""]').click();
 
       // 주요 숫자의 기간 수익률: 네이버처럼 'N개월 수익률' + ▲/▼
       await page.goto(`${base}/#/`);
@@ -644,9 +634,7 @@ async function main() {
       assert.ok(await page.locator("#dash-office .dash-row .bar").first().evaluate((el) => el.getAnimations().length > 0), "막대 자라기");
       assert.ok(await page.locator("#dash-office .ct b[data-count]").count() > 0);
       await page.goto(`${base}/#/days`);
-      await page.locator(".ps-cards").waitFor();
-      assert.equal(await page.locator(".ps-cards").evaluate((el) => getComputedStyle(el).display), "grid", "기간 카드 옆으로 넘기기는 되돌림");
-      await page.waitForFunction(() => /^\+3\.91%$/.test(document.querySelector(".ps-big").textContent));   // 숫자 올라가기가 끝나면 원래 값
+      await page.locator("#days-body tr").first().waitFor();
       assert.deepEqual(errors, []);
       await page.close();
     }

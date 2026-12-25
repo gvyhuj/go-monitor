@@ -1015,9 +1015,8 @@
     if (!daily.length) { box.innerHTML = `<div class="empty"><strong>아직 일별 시세가 없습니다.</strong></div>`; return; }
     const baseDays = daily;
     daily = await withLiveDay(baseDays);      // 장중 오늘 줄도 (차트 화면과 같게)
-    $("#hero").hidden = true;      // 위 다섯 칸 카드 줄 대신 아래 '고른 기간' 카드
-    let dayEvents = [];      // 급등·급락 기록 (기간 카드의 '급등락 N')
-    api("/api/events").then((d) => { dayEvents = d.events || []; fillToday(daily, arts, discs, dayEvents); if ($("#days-body")) draw(); })
+    $("#hero").hidden = true;      // 위 다섯 칸 카드 줄 없이 바로 표
+    api("/api/events").then((d) => fillToday(daily, arts, discs, d.events || []))
       .catch(() => fillToday(daily, arts, discs, []));
     const count = (list, dayOf) => { const m = {}; list.forEach((x) => { const d = dayOf(x); if (d) m[d] = (m[d] || 0) + 1; }); return m; };
     // 보도자료·외부 기사는 묶음 수가 아니라 기사 수 (같은 내용 묶음 속 매체별 기사도 각자 나온 날에 1건씩, 소식 칸과 같게)
@@ -1034,68 +1033,23 @@
         ${periodHtml(daily, daysState, "data-dperiod")}
         <span class="muted">등락 고르기</span><div class="seg" role="group" aria-label="등락 고르기">${[["", "끄기"], ["up", "오른 날"], ["down", "내린 날"]].map(([v, t]) => `<button type="button" data-dir="${v}" aria-pressed="${daysState.dir === v}">${t}</button>`).join("")}</div>
         <label class="field mv-th"><span>기준 (%)</span><input type="number" id="mv-th" min="0" step="0.5" value="${esc(String(daysState.th))}"${daysState.dir ? "" : " disabled"}></label></div>
-      <div id="days-sum" class="days-sum"></div>
+      <p id="days-sum" class="days-sum"></p>
       <div class="table-wrap days-wrap"><table class="days-table"><thead><tr>
         <th>날짜</th><th>고가</th><th>저가</th><th>종가</th><th>등락</th><th>거래량</th><th>거래대금 <small>(억)</small></th>
         ${["외국인", "기관", "개인"].map((k) => `<th>${k} <small>(순매수)</small></th>`).join("")}<th>보도자료</th><th>외부 기사</th><th>주요 공시</th></tr></thead><tbody id="days-body"></tbody></table></div>`;
     let rows = [];
     const openDays = new Set();      // 펼쳐 둔 날짜 (30초마다 새로 그려도 유지)
-    // 고른 기간 요약 카드: ① 기간 등락·시장 대비 ② 최고·최저(누르면 그날 줄) ③ 오른 날·내린 날(누르면 그 날들만) ④ 기간 소식(누르면 뉴스 목록)
-    // 아래 한 줄: 투자자별 순매수 합계 · 평균 거래량(직전 같은 길이 기간 대비)
-    const sumBy = (span, f) => span.reduce((t, x) => t + (f(x) || 0), 0);
-    function periodCards(span) {
-      const first = span[0], last = span[span.length - 1], i0 = daily.indexOf(first);
-      const prev = i0 > 0 ? daily[i0 - 1] : null;
-      const base = prev ? prev.close : first.change != null ? first.close / (1 + first.change) : first.open || first.close;
-      const own = base ? last.close / base - 1 : null;
-      const kq = prev && prev.kosdaq_close && last.kosdaq_close ? last.kosdaq_close / prev.kosdaq_close - 1
-        : span.some((x) => x.kosdaq != null) ? span.reduce((t, x) => t * (1 + (x.kosdaq || 0)), 1) - 1 : null;   // 기록 첫날처럼 전날이 없으면 날마다 등락을 이어 붙임
-      const hi = span.reduce((m, x) => (x.high > m.high ? x : m), span[0]), lo = span.reduce((m, x) => (x.low < m.low ? x : m), span[0]);
-      const up = span.filter((x) => x.change > 0).length, dn = span.filter((x) => x.change < 0).length;
-      const big = span.filter((x) => x.change != null && Math.abs(x.change) >= 0.05).length;
-      const inSpan = (ts) => ts && ts.slice(0, 10) >= first.date && ts.slice(0, 10) <= last.date;
-      const evN = dayEvents.filter((e) => inSpan(e.start_ts) && !["일일", "관찰", "요청"].includes(e.tier)).length;
-      const nPr = sumBy(span, (x) => prN[x.date]), nExt = sumBy(span, (x) => extN[x.date]), nDisc = sumBy(span, (x) => discN[x.date]);
-      const flows = ["foreign", "organ", "individual"].map((k) => span.some((x) => x[k] != null) ? sumBy(span, (x) => x[k]) : null);
-      const before = daily.slice(Math.max(0, i0 - span.length), i0);
-      const avgVol = sumBy(span, (x) => x.volume) / span.length, prevVol = before.length === span.length ? sumBy(before, (x) => x.volume) / before.length : null;
-      const md = (d) => `${+d.slice(5, 7)}/${+d.slice(8, 10)} (${WEEK[new Date(d + "T00:00Z").getUTCDay()]})`;
-      const flow = (t, v) => `${t} <b class="${sgnCls(v)}">${v == null ? "-" : `${v > 0 ? "+" : v < 0 ? "−" : ""}${won(Math.abs(v))}주`}</b>`;
-      return `<p class="ps-range">${esc(first.date)} ~ ${esc(last.date)} · ${span.length}거래일</p>
-        <div class="ps-cards">
-          <div class="ps-card"><small>기간 등락 · 시장 대비</small>
-            <div class="ps-row"><span class="ps-big ${sgnCls(own)}" ${own == null ? "" : `data-count="${own}" data-fmt="pct" data-key="ps-own" data-from0`}>${own == null ? "-" : pct(own)}</span><span>KOSDAQ <b class="${sgnCls(kq)}" ${kq == null ? "" : `data-count="${kq}" data-fmt="pct" data-key="ps-kq" data-from0`}>${kq == null ? "-" : pct(kq)}</b></span></div>
-            <div class="ps-sub">시장보다 <b class="${sgnCls(own != null && kq != null ? own - kq : null)}">${own != null && kq != null ? points(own - kq) : "-"}</b></div>
-            <div class="ps-hint">${base ? `${won(base)}원 → ${won(last.close)}원` : ""}</div></div>
-          <div class="ps-card"><small>기간 최고 · 최저</small>
-            <button type="button" class="ps-row ps-go" data-goto="${esc(hi.date)}"><b>${won(hi.high)}</b><span>${md(hi.date)}</span></button>
-            <button type="button" class="ps-row ps-go" data-goto="${esc(lo.date)}"><b>${won(lo.low)}</b><span>${md(lo.date)}</span></button>
-            <div class="ps-hint">누르면 그날 줄로</div></div>
-          <div class="ps-card"><small>오른 날 · 내린 날</small>
-            <div class="ps-row"><button type="button" class="ps-go ps-n up" data-quick="up" data-count="${up}" data-suf="일" data-key="ps-up" data-from0>${up}일</button><button type="button" class="ps-go ps-n down" data-quick="down" data-count="${dn}" data-suf="일" data-key="ps-dn" data-from0>${dn}일</button></div>
-            <div class="ps-sub">±5% 이상 <b>${big}일</b>${evN ? ` <span class="ps-tag">급등락 ${evN}</span>` : ""}</div>
-            <div class="ps-hint">누르면 그 날들만 표에</div></div>
-          <button type="button" class="ps-card ps-news" data-news>
-            <small>기간 소식</small>
-            <div class="ps-row"><span><i class="mk pr"></i>보도자료 <b>${nPr}</b></span><span><i class="mk ext"></i>외부 <b>${nExt}</b></span></div>
-            <div class="ps-row"><span><i class="mk disc"></i>주요 공시 <b>${nDisc}</b></span></div>
-            <div class="ps-hint">누르면 뉴스 목록 (같은 기간)</div></button>
-        </div>
-        <p class="ps-line"><span>순매수 합계 · ${flow("외국인", flows[0])} · ${flow("기관", flows[1])} · ${flow("개인", flows[2])}</span>
-          <span>평균 거래량 <b>${won(avgVol)}주</b>${prevVol ? ` (직전 같은 기간의 <b>${(avgVol / prevVol).toFixed(1)}배</b>)` : ""}</span></p>`;
-    }
     const moreRow = (x) => `<tr class="day-more"><td colspan="13"><div>${dayTradeHtml(x, daily[daily.indexOf(x) - 1])}</div></td></tr>`;
     function draw() {
       const span = inRange();
       if (!span.length) {
         rows = [];
-        $("#days-sum").innerHTML = "";
+        $("#days-sum").textContent = "";
         $("#days-body").innerHTML = `<tr><td colspan="13" class="muted">고른 기간에 거래일이 없습니다.</td></tr>`;
         return;
       }
       rows = span.filter((x) => hit(x.change)).reverse();
-      $("#days-sum").innerHTML = periodCards(span);
-      countUp($("#days-sum"));      // 기간을 바꾸면 숫자가 이전 값에서 새 값으로
+      $("#days-sum").textContent = `${span[0].date} ~ ${span[span.length - 1].date} · ${span.length}거래일`;
       $("#days-body").innerHTML = rows.length ? rows.map((x) => `<tr><td><button type="button" class="day-tg" data-day="${esc(x.date)}" aria-expanded="${openDays.has(x.date)}">${esc(x.date)}</button></td>
           <td class="num">${won(x.high)}</td><td class="num">${won(x.low)}</td><td class="num">${won(x.close)}</td>
           <td class="num ${sgnCls(x.change)}">${x.change == null ? "-" : pct(x.change)}</td><td class="num">${won(x.volume)}</td>
@@ -1122,25 +1076,6 @@
         $(".rec-period", box).hidden = daysState.range !== "custom";
         if (daysState.range === "custom") startPeriod(daily, daysState, prev, box, "data-dperiod");
         draw(); return;
-      }
-      const go = ev.target.closest("[data-goto]");
-      if (go) {           // 최고·최저 날: 표에서 그날 줄로 (등락 고르기 때문에 숨어 있으면 끔)
-        const find = () => [...$("#days-body").querySelectorAll(".day-tg")].find((x) => x.dataset.day === go.dataset.goto);
-        if (!find() && daysState.dir) { daysState.dir = ""; box.querySelectorAll("[data-dir]").forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.dir === ""))); $("#mv-th").disabled = true; draw(); }
-        const tr = find() && find().closest("tr");
-        if (tr) { tr.scrollIntoView({ block: "center", behavior: "smooth" }); tr.classList.add("is-flash"); setTimeout(() => tr.classList.remove("is-flash"), 1600); }
-        return;
-      }
-      const qk = ev.target.closest("[data-quick]");
-      if (qk) {           // 오른 날·내린 날: 등락 고르기를 그 방향, 기준 0%로
-        daysState.dir = qk.dataset.quick; daysState.th = 0; $("#mv-th").value = "0"; $("#mv-th").disabled = false;
-        box.querySelectorAll("[data-dir]").forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.dir === daysState.dir)));
-        draw(); $(".days-table", box).scrollIntoView({ block: "start", behavior: "smooth" }); return;
-      }
-      if (ev.target.closest("[data-news]")) {     // 기간 소식: 뉴스 목록을 같은 기간으로
-        const span = inRange(); if (!span.length) return;
-        Object.assign(artState, { range: "custom", from: span[0].date, to: span[span.length - 1].date, day: null });
-        location.hash = "#/pr"; return;
       }
       const dir = ev.target.closest("[data-dir]");
       if (dir) {
