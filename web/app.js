@@ -990,11 +990,13 @@
   // 최근 거래일(최대 15일)을 하루 한 장씩 세로로 쌓음. 카드가 화면 가까이 오면 그날 자료를 불러옴.
   // 이상변동이 없던 날은 한 줄로 접어 두고, 누르면 차트를 펼침. 오늘 카드만 30초마다 새로 그림.
   // 주가 기록: [차트] [일별 표] (차트 = 기간 탭 + 히트맵 + 고른 날, 급등·급락 기록 내려받기는 일별 표에)
-  const VIEWS = [["recent", "차트", "#/"], ["days", "일별 표", "#/days"]];
+  const VIEWS = [["recent", "차트", "#/", "M2 15l5-6 4 3 7-8"], ["days", "일별 표", "#/days", "M3 5h14M3 10h14M3 15h14"]];
+  // 기간 버튼 줄 오른쪽 끝: 두 화면에서 같은 자리 (폰은 자리가 좁아 그림만)
+  const viewSeg = (view) => `<div class="seg dash-seg" role="tablist" aria-label="보기">${VIEWS.map(([v, t, h, d]) =>
+    `<a href="${h}" role="tab" aria-label="${t}" aria-pressed="${v === view}"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="${d}"/></svg><span>${t}</span></a>`).join("")}</div>`;
   async function pageDashboard(view = "recent") {
     $("#hero").hidden = false;
-    main.innerHTML = `<div class="wrap"><div class="view-bar"><div class="seg" role="tablist" aria-label="보기">${VIEWS.map(([v, t, h]) =>
-      `<a href="${h}" role="tab" aria-pressed="${v === view}">${t}</a>`).join("")}</div></div><div id="view"></div></div>`;
+    main.innerHTML = `<div class="wrap"><div id="view"></div></div>`;
     if (view === "days") return viewDays();
     return viewCalendar();
   }
@@ -1028,15 +1030,13 @@
     const net = (v) => (v == null ? "-" : `<span class="${sgnCls(v)}">${v > 0 ? "+" : ""}${Math.round(v).toLocaleString("ko-KR")}</span>`);
     const hit = (ch) => !daysState.dir || (ch != null && (daysState.dir === "up" ? ch > 0 && ch >= daysState.th / 100 : ch < 0 && ch <= -daysState.th / 100));
     const inRange = () => spanRows(daily, daysState);
-    box.innerHTML = `<div class="controls days-controls">
-        <div class="rec-tabs" role="tablist">${[...REC_RANGES, ["custom", "기간 지정"]].map(([v, t]) => `<button type="button" data-drange="${v}" aria-pressed="${daysState.range === v}">${t}</button>`).join("")}</div>
+    box.innerHTML = `<section class="panel rec-card days-card"><div class="rec-top"><div class="rec-tabs" role="tablist">${[...REC_RANGES, ["custom", "기간 지정"]].map(([v, t]) => `<button type="button" data-drange="${v}" aria-pressed="${daysState.range === v}">${t}</button>`).join("")}</div>${viewSeg("days")}</div>
         ${periodHtml(daily, daysState, "data-dperiod")}
-        <span class="muted">등락 고르기</span><div class="seg" role="group" aria-label="등락 고르기">${[["", "끄기"], ["up", "오른 날"], ["down", "내린 날"]].map(([v, t]) => `<button type="button" data-dir="${v}" aria-pressed="${daysState.dir === v}">${t}</button>`).join("")}</div>
-        <label class="field mv-th"><span>기준 (%)</span><input type="number" id="mv-th" min="0" step="0.5" value="${esc(String(daysState.th))}"${daysState.dir ? "" : " disabled"}></label></div>
-      <p id="days-sum" class="days-sum"></p>
+        <div class="controls days-controls"><span class="muted">등락 고르기</span><div class="seg" role="group" aria-label="등락 고르기">${[["", "끄기"], ["up", "오른 날"], ["down", "내린 날"]].map(([v, t]) => `<button type="button" data-dir="${v}" aria-pressed="${daysState.dir === v}">${t}</button>`).join("")}</div>
+        <label class="field mv-th"><span>기준 (%)</span><input type="number" id="mv-th" min="0" step="0.5" value="${esc(String(daysState.th))}"${daysState.dir ? "" : " disabled"}></label><p id="days-sum" class="days-sum"></p></div>
       <div class="table-wrap days-wrap"><table class="days-table"><thead><tr>
         <th>날짜</th><th>고가</th><th>저가</th><th>종가</th><th>등락</th><th>거래량</th><th>거래대금 <small>(억)</small></th>
-        ${["외국인", "기관", "개인"].map((k) => `<th>${k} <small>(순매수)</small></th>`).join("")}<th>보도자료</th><th>외부 기사</th><th>주요 공시</th></tr></thead><tbody id="days-avg"></tbody><tbody id="days-body"></tbody></table></div>`;
+        ${["외국인", "기관", "개인"].map((k) => `<th>${k} <small>(순매수)</small></th>`).join("")}<th>보도자료</th><th>외부 기사</th><th>주요 공시</th></tr></thead><tbody id="days-avg"></tbody><tbody id="days-body"></tbody></table></div></section>`;
     const eok = (v) => (v == null ? "-" : (v / 1e8).toLocaleString("ko-KR", { minimumFractionDigits: 1, maximumFractionDigits: 1 }));
     // 표 첫 줄: 고른 기간의 하루 평균 (아직 쌓이는 중인 장중 오늘은 뺌)
     const avgRow = (span) => {
@@ -1213,7 +1213,7 @@
     const st = {};
     function shell() {
       box.innerHTML = `<div class="bento" id="rec-bento"><section class="panel rec-card">
-          <div class="rec-tabs" role="tablist">${[["1d", "1일"], ...REC_RANGES, ["custom", "기간 지정"]].map(([v, t]) => `<button type="button" data-range="${v}" aria-pressed="${calState.range === v}">${t}</button>`).join("")}</div>
+          <div class="rec-top"><div class="rec-tabs" role="tablist">${[["1d", "1일"], ...REC_RANGES, ["custom", "기간 지정"]].map(([v, t]) => `<button type="button" data-range="${v}" aria-pressed="${calState.range === v}">${t}</button>`).join("")}</div>${viewSeg("recent")}</div>
           ${periodHtml(daily, calState, "data-period")}
           <div id="rec-head"></div>
           <div class="rec-main"><div class="rec-left"><div id="rec-chart"></div>
@@ -3706,7 +3706,7 @@
     else if (parts[0] === "period" && ymd.test(parts[1] || "") && ymd.test(parts[2] || "")) { calState.range = "custom"; [calState.from, calState.to] = [parts[1], parts[2]].sort(); calState.sel = calState.to; }
     if (["day", "period"].includes(parts[0])) { history.replaceState(null, "", "#/"); return route(); }
     const page = parts[0] || "dash";
-    if (page !== lastRoutePage) { lastRoutePage = page; enter(main, "mv-page"); }      // 화면이 바뀔 때만 부드럽게 (같은 화면 갱신은 그대로)
+    if (page !== lastRoutePage) { lastRoutePage = page; if (!document.documentElement.classList.contains("vt")) enter(main, "mv-page"); }      // 화면이 바뀔 때만 부드럽게 (같은 화면 갱신은 그대로)
     if (page !== "pr") artState.day = null;
     document.querySelectorAll(".tabs a").forEach((a) => {
       const on = a.dataset.route === (["dash", "calendar", "events", "days"].includes(page) ? "dash" : ["pivot", "react"].includes(page) ? "pr" : page);
@@ -3728,7 +3728,18 @@
     else { document.title = "주가 모니터"; await pageDashboard(); }
   }
 
-  window.addEventListener("hashchange", route);
+  // 차트 ↔ 일별 표: 칸은 그대로 두고 내용이 겹치며 바뀜, 고른 표시는 옆으로 미끄러짐. 자료가 늦으면 0.4초만 기다리고 화면을 풀어 줌
+  const isDash = () => /^#?\/?(days)?$/.test(location.hash);
+  let wasDash = isDash(), vt = null;
+  window.addEventListener("hashchange", () => {
+    const both = wasDash && isDash(), root = document.documentElement;
+    wasDash = isDash();
+    if (!both || !MOTION() || !document.startViewTransition || !$(".dash-seg")) return route();
+    root.classList.add("vt");
+    const mine = vt = document.startViewTransition(() => Promise.race([route(), new Promise((r) => setTimeout(r, 400))]));
+    mine.ready.catch(() => {});
+    mine.finished.catch(() => {}).then(() => { if (vt === mine) root.classList.remove("vt"); });
+  });
   $("#engine").addEventListener("click", () => { location.hash = "#/status"; });
   $("#gsearch").addEventListener("submit", (ev) => {
     ev.preventDefault();

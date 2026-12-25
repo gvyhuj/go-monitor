@@ -267,10 +267,22 @@ async function main() {
       assert.equal(await page.getByText("엑셀").count(), 0, "일별 표에 엑셀 없음");
       // 일별 표 조절 줄: 기간 탭·등락 고르기의 세로 가운데가 맞음 (기간 탭만 위로 뜨던 문제, 2026-11-17)
       if (width > 700) {
-        const mids = await page.evaluate(() => [".days-controls .rec-tabs button", ".days-controls .seg button"]
+        const mids = await page.evaluate(() => [".rec-top .rec-tabs button", ".rec-top .dash-seg a"]
           .map((q) => { const r = document.querySelector(q).getBoundingClientRect(); return Math.round(r.top + r.height / 2); }));
         assert.ok(Math.max(...mids) - Math.min(...mids) <= 1, `세로 가운데 ${mids.join(", ")}`);
       }
+      // [차트][일별 표]는 따로 한 줄을 쓰지 않고 기간 버튼 줄 오른쪽 끝에. 두 화면에서 같은 자리라 마우스를 옮기지 않고 오감 (2026-12-25)
+      const segAt = async () => { await page.locator(".dash-seg").waitFor(); return page.evaluate(() => { const r = document.querySelector(".dash-seg").getBoundingClientRect(), t = document.querySelector(".rec-top .rec-tabs").getBoundingClientRect(), c = document.querySelector(".rec-card").getBoundingClientRect();
+        return { at: [Math.round(r.right), Math.round(r.top)], card: Math.round(c.top), row: r.top < t.bottom && t.top < r.bottom && r.left >= t.right, end: Math.round(c.right - r.right) < 30, first: document.querySelector("main .wrap").firstElementChild.firstElementChild.getBoundingClientRect().top >= c.top - 1 }; }); };
+      const onTable = await segAt();
+      assert.ok(onTable.row && onTable.end && onTable.first, JSON.stringify(onTable));
+      await page.getByRole("tab", { name: "차트" }).click();
+      await page.locator("#rec-chart").waitFor();
+      assert.deepEqual(await segAt(), onTable, "차트와 일별 표에서 버튼 자리가 다름");
+      await page.getByRole("tab", { name: "일별 표" }).click();
+      await page.locator("#days-body tr").first().waitFor();
+      assert.equal(await page.locator('.dash-seg [aria-pressed="true"]').getAttribute("aria-label"), "일별 표");
+      await page.waitForFunction(() => !document.documentElement.classList.contains("vt"));
       // 숫자 칸은 제목 칸과 같은 오른쪽 끝에 맞춤 (날짜만 왼쪽)
       assert.deepEqual(await page.evaluate(() => {
         const ths = [...document.querySelectorAll(".days-table thead th")], tds = [...document.querySelectorAll("#days-body tr:first-child td")];
