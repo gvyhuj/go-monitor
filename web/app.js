@@ -1032,12 +1032,9 @@
     const discN = count(discs.filter((x) => x.ts && MAIN_DISC.has(x.pblntf)), (x) => x.ts.slice(0, 10));
     const won = (v) => (v == null ? "-" : Math.round(v).toLocaleString("ko-KR"));
     const net = (v) => (v == null ? "-" : `<span class="${sgnCls(v)}">${v > 0 ? "+" : ""}${Math.round(v).toLocaleString("ko-KR")}</span>`);
-    const hit = (ch) => !daysState.dir || (ch != null && (daysState.dir === "up" ? ch > 0 && ch >= daysState.th / 100 : ch < 0 && ch <= -daysState.th / 100));
     const inRange = () => spanRows(daily, daysState);
-    box.innerHTML = `<section class="panel rec-card days-card"><div class="rec-top">${viewSeg("days")}<div class="rec-tabs" role="tablist">${[...REC_RANGES, ["custom", "기간 지정"]].map(([v, t]) => `<button type="button" data-drange="${v}" aria-pressed="${daysState.range === v}">${t}</button>`).join("")}</div><p id="days-sum" class="days-sum"></p>
-        <div class="days-controls"><div class="rec-tabs" role="group" aria-label="등락 고르기">${[["", "모든 날"], ["up", "오른 날"], ["down", "내린 날"]].map(([v, t]) => `<button type="button" data-dir="${v}" aria-pressed="${daysState.dir === v}">${t}</button>`).join("")}</div>
-        <label class="field mv-th"><span>기준 (%)</span><input type="number" id="mv-th" min="0" step="0.5" value="${esc(String(daysState.th))}"${daysState.dir ? "" : " disabled"}></label></div></div>
-        ${periodHtml(daily, daysState, "data-dperiod")}
+    box.innerHTML = `<section class="panel rec-card days-card"><div class="rec-top">${viewSeg("days")}<span id="days-sum" class="days-sum"></span>${periodHtml(daily)}
+        <div class="rec-tabs" role="tablist">${REC_RANGES.map(([v, t]) => `<button type="button" data-drange="${v}" aria-pressed="${daysState.range === v}">${t}</button>`).join("")}</div></div>
       <div class="table-wrap days-wrap"><table class="days-table"><thead><tr>
         <th>날짜</th><th>고가</th><th>저가</th><th>종가</th><th>등락</th><th>거래량</th><th>거래대금 <small>(억)</small></th>
         ${["외국인", "기관", "개인"].map((k) => `<th>${k} <small>(순매수)</small></th>`).join("")}<th>보도자료</th><th>외부 기사</th><th>주요 공시</th></tr></thead><tbody id="days-avg"></tbody><tbody id="days-body"></tbody></table></div></section>`;
@@ -1056,22 +1053,22 @@
     const moreRow = (x) => `<tr class="day-more"><td colspan="13"><div>${dayTradeHtml(x, daily[daily.indexOf(x) - 1])}</div></td></tr>`;
     function draw() {
       const span = inRange();
+      syncPeriod(daysState, span);
       if (!span.length) {
         rows = [];
         $("#days-sum").textContent = $("#days-avg").innerHTML = "";
         $("#days-body").innerHTML = `<tr><td colspan="13" class="muted">고른 기간에 거래일이 없습니다.</td></tr>`;
         return;
       }
-      rows = span.filter((x) => hit(x.change)).reverse();
-      $("#days-sum").textContent = `${span[0].date} ~ ${span[span.length - 1].date} · ${span.length}거래일`;
+      rows = [...span].reverse();
+      $("#days-sum").textContent = `${span.length}거래일`;
       $("#days-avg").innerHTML = avgRow(span);
-      $("#days-body").innerHTML = rows.length ? rows.map((x) => `<tr><td><button type="button" class="day-tg" data-day="${esc(x.date)}" aria-expanded="${openDays.has(x.date)}">${esc(x.date)}</button></td>
+      $("#days-body").innerHTML = rows.map((x) => `<tr><td><button type="button" class="day-tg" data-day="${esc(x.date)}" aria-expanded="${openDays.has(x.date)}">${esc(x.date)}</button></td>
           <td class="num">${won(x.high)}</td><td class="num">${won(x.low)}</td><td class="num">${won(x.close)}</td>
           <td class="num ${sgnCls(x.change)}">${x.change == null ? "-" : pct(x.change)}</td><td class="num">${won(x.volume)}</td>
           <td class="num">${eok(x.value)}</td>
           <td class="num">${net(x.foreign)}</td><td class="num">${net(x.organ)}</td><td class="num">${net(x.individual)}</td>
-          <td class="num">${prN[x.date] || ""}</td><td class="num">${extN[x.date] || ""}</td><td class="num">${discN[x.date] || ""}</td></tr>${openDays.has(x.date) ? moreRow(x) : ""}`).join("")
-        : `<tr><td colspan="13" class="muted">조건에 맞는 날이 없습니다.</td></tr>`;
+          <td class="num">${prN[x.date] || ""}</td><td class="num">${extN[x.date] || ""}</td><td class="num">${discN[x.date] || ""}</td></tr>${openDays.has(x.date) ? moreRow(x) : ""}`).join("");
     }
     draw();
     box.onclick = (ev) => {
@@ -1086,25 +1083,17 @@
       }
       const rb = ev.target.closest("[data-drange]");
       if (rb) {
-        const prev = inRange(); daysState.range = rb.dataset.drange;
+        daysState.range = rb.dataset.drange;
         box.querySelectorAll("[data-drange]").forEach((b) => b.setAttribute("aria-pressed", String(b === rb)));
-        $(".rec-period", box).hidden = daysState.range !== "custom";
-        if (daysState.range === "custom") startPeriod(daily, daysState, prev, box, "data-dperiod");
-        draw(); return;
-      }
-      const dir = ev.target.closest("[data-dir]");
-      if (dir) {
-        daysState.dir = dir.dataset.dir;
-        box.querySelectorAll("[data-dir]").forEach((b) => b.setAttribute("aria-pressed", String(b === dir)));
-        $("#mv-th").disabled = !daysState.dir; draw();
+        draw();
       }
     };
-    box.onchange = (ev) => { const p = ev.target.closest("[data-dperiod]"); if (p && setPeriod(daysState, p, "data-dperiod")) draw(); };
-    box.oninput = (ev) => {                  // 기준 숫자는 치는 즉시 반영
-      if (ev.target.id !== "mv-th") return;
-      const v = parseFloat(ev.target.value); if (!(v > 0)) return;
-      daysState.th = Math.round(v * 10) / 10; draw();
+    box.onchange = (ev) => {
+      if (!ev.target.closest("[data-period]") || !setPeriod(daysState)) return;
+      box.querySelectorAll("[data-drange]").forEach((b) => b.setAttribute("aria-pressed", "false"));
+      draw();
     };
+    $(".rec-period", box).addEventListener("focusout", (ev) => syncPeriod(daysState, inRange(), ev.relatedTarget));
     // 장중 오늘 줄은 열어 둔 동안에도 새 값으로: 실시간 시세가 오면 바로, 그 밖에는 30초마다 (한투 호출은 늘지 않음)
     const refreshLive = async () => {
       const next = await withLiveDay(baseDays);
@@ -1118,26 +1107,28 @@
   // 주가 기록 (로빈후드·토스 종목 화면 참고): 기간 탭이 있는 큰 차트가 주인공, 선 위에 그날 소식 점,
   // 아래 고른 날 요약 + 그날 1분 차트(구간 골라 원인 묻기). 날마다 등락은 [일별 표]
   const calState = { range: "1d", sel: null, from: "", to: "" };
-  const daysState = { range: "all", dir: "", th: 5, from: "", to: "" };   // 일별 표: 기간, 등락 고르기
+  const daysState = { range: "all", from: "", to: "" };   // 일별 표
   const MAIN_DISC = new Set(["A", "B", "C", "I", "K"]);       // 정기(실적)·주요사항·발행·거래소 공시·거래소 조치
   const REC_RANGES = [["1w", "1주", 5], ["1m", "1달", 22], ["3m", "3달", 66], ["1y", "1년", 250], ["all", "전체", 1e9]];
-  // 기간 지정 (야후 파이낸스 과거 데이터 'Time Period'의 시작·끝 날짜, Investing.com 과거 데이터 날짜 고르기 참고)
+  // 보고 있는 기간의 시작·끝 날짜 버튼: 늘 보이고 그 자리에서 고침 (야후 파이낸스 과거 데이터 날짜 버튼, StockAnalysis 차트 날짜 참고)
   const spanRows = (daily, s) => (s.range === "custom"
-    ? daily.filter((x) => x.date >= s.from && x.date <= s.to)
+    ? daily.filter(((a, b) => (x) => x.date >= a && x.date <= b)(...[s.from, s.to].sort()))
     : daily.slice(-(REC_RANGES.find((r) => r[0] === s.range) || REC_RANGES[REC_RANGES.length - 1])[2]));
-  const periodHtml = (daily, s, attr) => `<div class="rec-period"${s.range === "custom" ? "" : " hidden"}>
-      <input type="date" ${attr}="from" aria-label="시작 날짜" value="${esc(s.from)}" min="${esc(daily[0].date)}" max="${esc(daily[daily.length - 1].date)}">
-      <span class="muted">~</span>
-      <input type="date" ${attr}="to" aria-label="끝 날짜" value="${esc(s.to)}" min="${esc(daily[0].date)}" max="${esc(daily[daily.length - 1].date)}"></div>`;
-  function startPeriod(daily, s, prev, box, attr) {   // 기간 지정을 처음 누르면 보던 기간으로 채움
-    if (!s.from || !s.to) { const r = prev.length ? prev : daily.slice(-22); s.from = r[0].date; s.to = r[r.length - 1].date; }
-    box.querySelectorAll(`[${attr}]`).forEach((i) => { i.value = s[i.getAttribute(attr)]; });
+  const periodHtml = (daily) => `<div class="rec-period">${[["from", "시작 날짜"], ["to", "끝 날짜"]].map(([k, t]) =>
+    `<input type="date" data-period="${k}" aria-label="${t}" min="${esc(daily[0].date)}" max="${esc(daily[daily.length - 1].date)}">`).join("<span>~</span>")}</div>`;
+  // 날짜 버튼을 지금 기간에 맞춤. 치는 중(next = 새로 누른 곳)에는 글자를 건드리지 않음
+  function syncPeriod(s, rows, next = document.activeElement) {
+    const el = $(".rec-period"), on = s.range === "custom";
+    el.classList.toggle("on", on);
+    if (el.contains(next)) return;
+    if (on) [s.from, s.to] = [s.from, s.to].sort();
+    const v = on ? [s.from, s.to] : s.range === "1d" ? [s.sel, s.sel] : [rows[0].date, rows[rows.length - 1].date];
+    el.querySelectorAll("input").forEach((i, n) => { i.value = v[n]; });
   }
-  function setPeriod(s, input, attr) {
-    if (!input.value) return false;
-    s[input.getAttribute(attr)] = input.value;
-    if (s.from > s.to) [s.from, s.to] = [s.to, s.from];
-    input.parentElement.querySelectorAll(`[${attr}]`).forEach((i) => { i.value = s[i.getAttribute(attr)]; });
+  function setPeriod(s) {
+    const [from, to] = [...document.querySelectorAll(".rec-period input")].map((i) => i.value);
+    if (from < "2000" || to < "2000") return false;      // 비었거나 연도를 치는 중 (0002년 …)
+    Object.assign(s, { range: "custom", from, to });
     return true;
   }
   // 오늘 일봉은 장 마감 뒤(15:50)에야 쌓이므로, 장중에는 실시간 1분봉으로 오늘 줄을 만들어 붙인 새 목록을 돌려줌.
@@ -1216,8 +1207,7 @@
     const st = {};
     function shell() {
       box.innerHTML = `<div class="bento" id="rec-bento"><section class="panel rec-card">
-          <div class="rec-top">${viewSeg("recent")}<div class="rec-tabs" role="tablist">${[["1d", "1일"], ...REC_RANGES, ["custom", "기간 지정"]].map(([v, t]) => `<button type="button" data-range="${v}" aria-pressed="${calState.range === v}">${t}</button>`).join("")}</div></div>
-          ${periodHtml(daily, calState, "data-period")}
+          <div class="rec-top">${viewSeg("recent")}${periodHtml(daily)}<div class="rec-tabs" role="tablist">${[["1d", "1일"], ...REC_RANGES].map(([v, t]) => `<button type="button" data-range="${v}" aria-pressed="${calState.range === v}">${t}</button>`).join("")}</div></div>
           <div id="rec-head"></div>
           <div class="rec-main"><div class="rec-left"><div id="rec-chart"></div>
             <div class="rec-legend"><span><i class="mk pr"></i>자사 보도자료</span><span><i class="mk disc"></i>주요 공시</span><span><i class="mk ext"></i>외부 기사</span></div></div>
@@ -1227,6 +1217,7 @@
       // 위 카드 줄의 소식 카드를 격자 안으로 옮김 (값은 계속 같은 카드에서 갱신됨).
       // 가격 칸은 차트 칸 머리로, KOSDAQ은 머리 오른쪽으로, 거래량 칸은 오른쪽 '주요 숫자'로 옮겨 숨긴 위 줄에 둠 (급등·급락 칸은 머리의 표시로 대신)
       const grid = $("#rec-bento", box);
+      $(".rec-period", box).addEventListener("focusout", (ev) => syncPeriod(calState, inRange(), ev.relatedTarget));
       const [, nc] = TODAY_CARDS.map((id) => document.getElementById(id));
       // 넓은 화면: 소식을 차트 바로 아래(전에 급등·급락 줄이 있던 자리)에, 좁은 화면: 지금처럼 맨 아래에
       const wide = matchMedia("(min-width: 981px)");
@@ -1391,6 +1382,7 @@
     // 일별 종가 선 (기간 탭), 선 위에 그날 소식 점, 마우스로 훑으면 그날 숫자
     function lineChart(H = 280) {
       const el = $("#rec-chart");
+      syncPeriod(calState, inRange());
       if (calState.range === "1d") return;          // 1일 탭은 위 칸에 그날 1분 차트 (dayChart)
       const rows = inRange();
       if (!rows.length) { el.innerHTML = `<p class="muted day-nochart">고른 기간에 거래일이 없습니다.</p>`; return; }
@@ -1413,8 +1405,7 @@
       }).join("");
       const si = rows.findIndex((x) => x.date === calState.sel);
       const chg = rows[rows.length - 1].close / first - 1;
-      el.innerHTML = `<div class="rc-head"><span class="rc-period"><span class="muted">${esc(rows[0].date)} ~ ${esc(rows[rows.length - 1].date)}</span>
-          <b class="${sgnCls(chg)}">${pct(chg)}</b><span class="muted">이 기간</span></span></div>
+      el.innerHTML = `<div class="rc-head"><span class="rc-period"><b class="${sgnCls(chg)}">${pct(chg)}</b><span class="muted">이 기간</span></span></div>
         <div class="dl-wrap"><svg viewBox="0 0 ${W} ${H}" class="dl-svg rc-svg ${up ? "up" : "down"}" role="img" aria-label="일별 종가">
           <defs><linearGradient id="rc-fill-${up ? "up" : "down"}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" class="rc-f0"/><stop offset="1" class="rc-f1"/></linearGradient></defs>
           ${[lo, (lo + hi) / 2, hi].map((v) => `<line class="dl-grid" x1="${L}" x2="${W - R}" y1="${Y(v)}" y2="${Y(v)}"/><text class="dl-ax" x="${W - R + 6}" y="${Y(v) + 4}">${won(v)}</text>`).join("")}
@@ -1590,16 +1581,8 @@
       if (ib) { openTheme(ib.dataset.theme); return; }
       const rb = ev.target.closest("[data-range]");
       if (rb) {
-        stopChartEntry();
-        const was = calState.range, prev = was === "1d" ? [] : inRange(); calState.range = rb.dataset.range;
-        chartEntryPending = calState.range !== "1d";
-        box.querySelectorAll("[data-range]").forEach((b) => b.setAttribute("aria-pressed", String(b === rb)));
-        $(".rec-period", box).hidden = calState.range !== "custom";
-        if (calState.range === "custom") startPeriod(daily, calState, prev, box, "data-period");
-        if (calState.range === "1d") { calState.sel = latest; fillDay(); }
-        if (calState.range === "1d" || was === "1d") { if (calState.range !== "1d" && chart) { try { chart.remove(); } catch (_) {} chart = null; } lineChart(); dayPanel(); dayChart(); }
-        else lineChart();
-        return;
+        const was = calState.range; calState.range = rb.dataset.range;
+        showRange(was); return;
       }
       const pk = ev.target.closest("[data-pick]");
       if (pk) { pick(pk.dataset.pick); return; }
@@ -1616,8 +1599,17 @@
     box.onchange = (ev) => {
       const j = ev.target.closest("[data-jump]");
       if (j) { jumpTo(j.value); return; }
-      const p = ev.target.closest("[data-period]");
-      if (p && setPeriod(calState, p, "data-period")) { stopChartEntry(); chartEntryPending = true; lineChart(); } };
+      const was = calState.range;
+      if (ev.target.closest("[data-period]") && setPeriod(calState)) showRange(was);
+    };
+    function showRange(was) {
+      stopChartEntry();
+      chartEntryPending = calState.range !== "1d";
+      box.querySelectorAll("[data-range]").forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.range === calState.range)));
+      if (calState.range === "1d") { calState.sel = latest; fillDay(); }
+      if (calState.range === "1d" || was === "1d") { if (calState.range !== "1d" && chart) { try { chart.remove(); } catch (_) {} chart = null; } lineChart(); dayPanel(); dayChart(); }
+      else lineChart();
+    }
     // 날짜로 가기: 장이 열린 날이면 그날, 아니면 그 전 거래일 (기록 첫날보다 앞이면 첫날)
     function jumpTo(v) {
       if (!/^\d{4}-\d{2}-\d{2}$/.test(v || "") || v === calState.sel) return;
