@@ -281,6 +281,11 @@ async function main() {
       const barAt = () => page.evaluate(() => { const b = (q) => document.querySelector(q).getBoundingClientRect(), t = b(".rec-top .rec-tabs"), p = b(".rec-period"), g = b(".dash-seg"), h = document.documentElement; h.classList.add("vt");
         const names = [...document.querySelectorAll(".rec-top *")].map((x) => getComputedStyle(x).viewTransitionName).filter((x) => x !== "none").sort(); h.classList.remove("vt");
         return { one: p.left >= g.right && p.right <= t.left && p.top < t.bottom && t.top < p.bottom, names, size: [Math.round(p.width), Math.round(p.height), Math.round(b(".rec-top").height)], over: h.scrollWidth - h.clientWidth }; });
+      // 폰: 기간 버튼 줄과 날짜 줄의 양 끝이 카드 안쪽 끝과 맞음
+      const edges = () => page.evaluate(() => { const r = (x) => x.getBoundingClientRect(), t = r(document.querySelector(".rec-top")), p = r(document.querySelector(".rec-period")), c = document.querySelector("#days-sum"), n = c && r(c);
+        return [r(document.querySelector(".dash-seg")).left - t.left, t.right - r([...document.querySelectorAll(".rec-top .rec-tabs button")].pop()).right, p.left - t.left, t.right - (n && n.top < p.bottom ? n : p).right].map((x) => Math.round(Math.abs(x))); });
+      const flush = async (name) => { if (width <= 700) { const e = await edges(); assert.ok(e.every((x) => x <= 1), `${name} 양 끝 ${e}`); } };
+      await flush("일별 표");
       const dates = () => page.locator(".rec-period input").evaluateAll((e) => e.map((x) => x.value));
       const bar = await barAt();
       if (width > 700) assert.ok(bar.one, JSON.stringify(bar));
@@ -306,6 +311,7 @@ async function main() {
       await page.getByRole("tab", { name: "차트" }).click();
       await page.locator("#rec-chart").waitFor();
       assert.deepEqual(await segAt(), onTable, "차트와 일별 표에서 버튼 자리가 다름");
+      await flush("차트");
       await page.getByRole("tab", { name: "일별 표" }).click();
       await page.locator("#days-body tr").first().waitFor();
       assert.equal(await page.locator('.dash-seg [aria-pressed="true"]').getAttribute("aria-label"), "일별 표");
