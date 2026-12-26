@@ -310,25 +310,28 @@ async function main() {
       assert.deepEqual(await dates(), ["2026-09-21", "2026-10-28"]);
       await page.getByRole("tab", { name: "차트" }).click();
       await page.locator("#rec-chart").waitFor();
-      // 기간 차트에서 날짜를 누르면 그날 1분 차트가 바로 아래 칸에서 바뀜. 다른 칸 자리는 그대로 (2026-12-27)
+      // 기간 차트에서 날짜를 누르면 그 자리가 그날 1분 차트로 바뀌고, 돌아가기 버튼으로 되돌아옴 (2026-12-27)
       await page.locator('[data-range="1w"]').click();
-      const under = () => page.evaluate(() => { const y = (q) => { const r = document.querySelector(q).getBoundingClientRect(); const o = document.querySelector("#rec-chart").getBoundingClientRect().top; return [r.top, r.bottom].map((v) => Math.round(v - o)); };
-        return { chart: y("#rec-chart"), day: y("#rec-day"), news: y("#q-news-card"), head: document.querySelector(".rec-day-head").innerText.replace(/\s+/g, " "),
-          cut: [...document.querySelectorAll(".rc-svg .dl-ax")].find((t) => /^\d\d\.\d\d$/.test(t.textContent)).getBoundingClientRect().left < document.querySelector(".rc-svg").getBoundingClientRect().left }; });
-      const picked = [];
-      for (const i of [1, 2, 3]) {
+      assert.equal(await page.locator(".rc-day, .rec-day-head").count(), 0, "누르기 전에는 기간 차트만");
+      assert.equal(await page.evaluate(() => [...document.querySelectorAll(".rc-svg .dl-ax")].find((t) => /^\d\d\.\d\d$/.test(t.textContent)).getBoundingClientRect().left < document.querySelector(".rc-svg").getBoundingClientRect().left), false, "차트 첫 날짜 글자가 잘림");
+      const week = await dates();
+      for (const i of [1, 2]) {
         const b = await page.locator(".dl-hit").nth(i).boundingBox(); await page.mouse.click(b.x + b.width / 2, b.y + b.height / 2);
-        await page.locator("#rec-daychart :is(.rc-day, .day-nochart)").waitFor(); picked.push(await under());
+        await page.locator("#rec-chart :is(.rc-day, .day-nochart)").waitFor();
+        assert.equal(await page.locator(".rc-svg").count(), 0, "기간 차트 자리를 그날 차트가 씀");
+        assert.match((await page.locator(".rec-day-head").innerText()).replace(/\s+/g, " "), /1주 차트로 .*1분 차트 .*KOSDAQ .*거래량 [\d,]+주/);
+        assert.deepEqual(await dates(), week, "보던 기간은 그대로");
+        assert.equal(await page.locator('[data-range="1w"]').getAttribute("aria-pressed"), "true");
+        const day = await page.locator(".rec-day-head h3").innerText();
+        await page.locator('[data-step="-1"]').click();             // 화살표로 옆 날짜
+        assert.notEqual(await page.locator(".rec-day-head h3").innerText(), day);
+        await page.locator("[data-back]").click();
+        await page.locator(".rc-svg").waitFor();
+        assert.equal(await page.locator(".rc-day, .rec-day-head").count(), 0);
       }
-      for (const u of picked) {
-        assert.ok(u.day[0] >= u.chart[1] && u.day[0] - u.chart[1] < 30 && u.news[0] >= u.day[1], `그날 차트가 기간 차트 바로 아래가 아님 ${JSON.stringify(u)}`);
-        assert.equal(u.cut, false, "차트 첫 날짜 글자가 잘림");
-        assert.match(u.head, /1분 차트 .*KOSDAQ .*거래량 [\d,]+주/);
-        assert.deepEqual([u.chart, u.day], [picked[0].chart, picked[0].day], "날짜를 바꾸면 차트 자리가 움직임");
-      }
-      assert.equal(new Set(picked.map((u) => u.head)).size, 3);
       // 누르지 않고 마우스만 올려도 그날 숫자가 모두 나오고, 화면은 움직이지 않음 (2026-12-27)
       await page.mouse.move(2, 2);
+      const under = () => page.evaluate(() => ["#rec-chart", "#q-news-card"].map((q) => { const r = document.querySelector(q).getBoundingClientRect(); return [r.top, r.bottom].map(Math.round); }));
       const still = await under(), first = await page.locator(".rc-svg .dl-hit").first().boundingBox();
       await page.mouse.move(first.x + first.width / 2, first.y + first.height / 2);
       const tip = (await page.locator(".rc-hover").innerText()).replace(/\s+/g, " ");

@@ -60,6 +60,7 @@ async function main() {
     });
     await check("가격은 그대로고 KOSDAQ만 바뀌어도 차트 아래 숫자 = 첫 화면 머리", async () => {
       await page.locator('.rec-tabs [data-range="1m"]').click();
+      await page.locator(".rc-svg .dl-hit").last().click();      // 날짜를 눌러 그날 차트로
       await page.locator(".rec-day-head").waitFor();
       live.kosdaq = { price: 905, change: -6, rate: -0.66 };
       await page.clock.runFor(16000);

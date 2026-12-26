@@ -41,6 +41,7 @@ async function main() {
       await has(page, ".rh-p", "11,500");
       await has(page, ".rs-kv", /고가\s*11,500/);
       await page.locator('[data-range="1m"]').click();
+      await page.locator(".rc-svg .dl-hit").last().click();      // 기간 차트에서 오늘을 눌러 그날 차트로
       s.price = 11700; await s.run(40);
       await has(page, ".rec-day-head", "+14.71%");
       await has(page, ".rh-s", /장중 최고 11,700원/);      // 머리와 주요 숫자가 같은 값
