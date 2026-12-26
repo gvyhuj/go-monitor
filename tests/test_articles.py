@@ -294,6 +294,38 @@ def test_newly_collected_earlier_article_becomes_lead(tmpdb, kind):
     assert [r["id"] for r in lead["related_titles"]] == ["later"]
 
 
+def _seen(conn, aid, first_seen, office, source="naver"):
+    conn.execute("UPDATE articles SET first_seen=?, office=?, source=? WHERE id=?", (first_seen, office, source, aid))
+
+
+def test_first_collected_article_is_lead_not_the_one_with_google_placeholder_time(tmpdb):
+    """대표는 가장 먼저 수집한 기사. 구글 뉴스가 전날 16:00으로 적은 기사가 나중에 들어와 대표를 빼앗지 않음 (2026-12-27)."""
+    title = f"{NAME}, 82억 공급계약 체결"
+    with db.connect() as conn:
+        _art(conn, "g", "2026-05-18T16:00", title)
+        _art(conn, "first", "2026-05-19T09:02", title)
+        _art(conn, "late", "2026-05-19T09:00", title)
+        _seen(conn, "first", "2026-05-19T09:05", "가매체")
+        _seen(conn, "late", "2026-05-19T09:30", "나매체")          # 공개는 일렀지만 나중에 수집
+        _seen(conn, "g", "2026-05-19T09:20", "다매체", "google")
+    lead, = articles.article_rows("X")
+    assert (lead["id"], lead["ts"]) == ("first", "2026-05-19T09:02")
+    assert [r["id"] for r in lead["related_titles"]] == ["g", "late"]
+    with db.connect() as conn:                                      # 같은 때 수집했으면 시각이 확실한 기사
+        conn.execute("UPDATE articles SET first_seen='2026-05-19T09:05'")
+    assert articles.article_rows("X")[0]["id"] == "late"
+
+
+def test_backfilled_old_articles_keep_earliest_published_lead(tmpdb):
+    """한꺼번에 거슬러 받은 지난 기사는 수집 순서에 뜻이 없어 공개 시각순. 시각이 의심스러운 기사는 뒤로."""
+    title = f"{NAME}, 82억 공급계약 체결"
+    with db.connect() as conn:
+        for i, (aid, ts, src) in enumerate([("g", "2026-05-18T16:00", "google"), ("b", "2026-05-19T09:02", "naver"), ("a", "2026-05-19T09:00", "naver")]):
+            _art(conn, aid, ts, title)
+            _seen(conn, aid, f"2026-10-01T09:0{i}", f"매체{i}", src)
+    assert articles.article_rows("X")[0]["id"] == "a"
+
+
 def test_earliest_lead_preserves_manually_registered_story_classification(tmpdb):
     title = f"{NAME}, 카메라 공동 개발"
     with db.connect() as conn:

@@ -763,6 +763,22 @@ def lead_picks(conn) -> set:
         return set()
 
 
+def _lead_first(group: list[dict]):
+    """묶음의 대표를 정하는 순서: 가장 먼저 수집한 기사. 같은 때 수집했으면 시각이 확실한 것 → 먼저 공개된 것.
+
+    모두 공개 하루 뒤에 거슬러 받은 지난 기사면 수집 순서에 뜻이 없으므로 공개 시각순.
+    구글 뉴스가 16:00·17:00으로 적은 시각은 믿을 수 없어 늘 수집한 때로 봄."""
+    from .article_integrity import time_quality
+    def lag(g):
+        return datetime.fromisoformat(g["first_seen"]) - datetime.fromisoformat(g["ts"])
+    live = any(g.get("first_seen") and g["ts"] and lag(g) <= timedelta(hours=24) for g in group)
+    def order(g):
+        doubt = time_quality(g) == "check_time"
+        when = (live or doubt) and g.get("first_seen") or g["ts"] or "9999"
+        return when, doubt, g["ts"] or "9999"
+    return order
+
+
 def article_rows(symbol: str, include_hidden: bool = False) -> list[dict]:
     group_stories(symbol)
     with connect() as conn:
@@ -790,7 +806,7 @@ def article_rows(symbol: str, include_hidden: bool = False) -> list[dict]:
                      "tone": tone_of(p["title"]), "mention": "제목", "story": f"pr{p['id']}", "manual": True,
                      "pr_type": p.get("pr_type")})
     arts.sort(key=lambda a: a["ts"], reverse=True)
-    # 같은 내용 묶음: 대표(가장 먼저 나온 기사)만 남기고 나머지 수를 더함
+    # 같은 내용 묶음: 대표(가장 먼저 수집한 기사)만 남기고 나머지 수를 더함
     by_story = {}
     for a in arts:
         by_story.setdefault(a.get("story") or a["id"], []).append(a)
@@ -799,7 +815,6 @@ def article_rows(symbol: str, include_hidden: bool = False) -> list[dict]:
     out = []
     manual_stories = set()
     for sid, group in by_story.items():
-        # 모든 묶음의 대표는 가장 이른 공개 시각. 직접 선택·등록은 같은 시각일 때만 우선.
         group.sort(key=lambda a: (a["ts"] or "9999", a["id"] not in picks, not a.get("manual"), a["id"]))
         # 같은 내용 묶음 안에서 같은 매체가 1시간 안에 낸 기사는 한 기사 (네이버 주소·원문 주소로 두 번 들어오거나
         # 제목 끝·'㈜'만 바꿔 다시 실어도 한 번만 셈. 가장 이른 것을 남김)
@@ -816,8 +831,10 @@ def article_rows(symbol: str, include_hidden: bool = False) -> list[dict]:
                 g = dict(g)
                 seen[o] = (t, g)
             kept.append(g)
-        group = kept
-        lead = dict(group[0])
+        order = _lead_first(kept)
+        lead = min(kept, key=lambda a: (*order(a), a["id"] not in picks, not a.get("manual"), a["id"]))     # 직접 선택·등록은 순서가 같을 때만 우선
+        tied, group = order(lead), [lead] + [g for g in kept if g is not lead]
+        lead = dict(lead)
         # 대표가 자동 수집 기사로 바뀌어도 직접 등록한 보도자료 묶음의 분류는 유지.
         if any(g.get("manual") for g in group):
             manual_stories.add(lead["id"])
@@ -832,7 +849,7 @@ def article_rows(symbol: str, include_hidden: bool = False) -> list[dict]:
         lead["outlets_total"] = max(max(int(g.get("outlets") or 1) for g in group),
                                     len({_key_office(g.get("office")) for g in group}))
         lead["related_titles"] = [{"id": g["id"], "manual": bool(g.get("manual")), "merged": bool(g.get("story_with")),
-                                   "ts": g["ts"], "office": g["office"], "time_source": time_source(g),
+                                   "ts": g["ts"], "tied": order(g) == tied, "office": g["office"], "time_source": time_source(g),
                                    "title": g["title"], "url": g["url"], "reporter": g.get("reporter"),
                                    "topic": topics.classify(g["title"], g.get("body") or "", table)[0]}
                                   for g in group[1:]]

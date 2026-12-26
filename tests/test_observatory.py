@@ -890,3 +890,12 @@ def test_kis_investors_history_only_after_1540(tmp_path, monkeypatch):
     assert kis_backfill.run('000001', datetime(2026, 11, 10, 11, 54), 4) is None and calls == []
     assert kis_backfill.run('000001', datetime(2026, 11, 10, 15, 39), 4) is None and calls == []
     assert '투자자 0일' in kis_backfill.run('000001', datetime(2026, 11, 10, 15, 45), 40) and calls == ['2026-11-10']
+
+def test_google_placeholder_time_of_a_merged_article_is_not_the_first_public_time(database):
+    # 묶인 기사 중 구글 뉴스가 16:00으로 적은 것은 최초 공개 시각으로 쓰지 않음 (주가 반응을 엉뚱한 때부터 재게 됨)
+    article(database,'a');article(database,'g')
+    database.execute("UPDATE articles SET ts='2026-10-05T16:00',source='google',time_from=NULL,story_with='a' WHERE id='g'")
+    database.execute("UPDATE articles SET ts='2026-10-06T09:02',source='naver' WHERE id='a'")
+    ds,_=ob.build(database,'X',[row('a',ts='2026-10-06T09:02')])
+    d=ds[event(database,'a')]
+    assert {m['id'] for m in d['members']}=={'a','g'} and d['first_public_at']=='2026-10-06T09:02'

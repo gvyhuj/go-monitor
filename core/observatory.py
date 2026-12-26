@@ -12,6 +12,7 @@ from bisect import bisect_left
 from datetime import datetime, timedelta
 from statistics import median
 from . import yahoo
+from .article_integrity import time_quality
 
 VERSION = 'observatory-3-krx-close'
 KINDS = ('company_press_release', 'external_article', 'disclosure')
@@ -339,7 +340,7 @@ def build(conn,symbol,rows):
             if other!=eid: continue  # Explicit human splits take precedence over story grouping.
             groups[eid].append({'id':sid,'title':raw['title'],'ts':raw['ts'],'office':raw['office'],
                 'url':raw['url'],'collected_at':raw['first_seen'],'original_ts':raw.get('ts_auto') or raw['ts'],
-                'time_source':raw.get('time_from') or raw.get('source') or 'unknown',
+                'time_source':raw.get('time_from') or raw.get('source') or 'unknown','time_quality':time_quality(raw),
                 'kind':'pr' if raw.get('kind_override')=='pr' else 'ext'})
     result={}
     for eid,members in groups.items():
