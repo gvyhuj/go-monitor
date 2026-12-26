@@ -261,7 +261,7 @@ async function main() {
       await page.goto(`${base}/#/days`);
       await page.locator("#days-body tr").first().waitFor();
       assert.equal(await page.locator("#hero").isHidden(), true);
-      assert.equal(await page.locator("#days-sum").innerText(), "2026-09-21 ~ 2026-10-28 · 28거래일");
+      assert.equal(await page.locator("#days-sum").innerText(), "28거래일");
       assert.doesNotMatch(await page.locator("#view").innerText(), /기간 최고|시장 대비|기간 소식|순매수 합계|평균 거래량/);
       assert.equal(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth), 0);
       assert.equal(await page.getByText("엑셀").count(), 0, "일별 표에 엑셀 없음");
@@ -271,14 +271,47 @@ async function main() {
           .map((q) => { const r = document.querySelector(q).getBoundingClientRect(); return Math.round(r.top + r.height / 2); }));
         assert.ok(Math.max(...mids) - Math.min(...mids) <= 1, `세로 가운데 ${mids.join(", ")}`);
       }
-      // [차트][일별 표]는 따로 한 줄을 쓰지 않고 기간 버튼 줄 오른쪽 끝에. 두 화면에서 같은 자리라 마우스를 옮기지 않고 오감 (2026-12-25)
+      // [차트][일별 표]는 따로 한 줄을 쓰지 않고 기간 버튼 줄 왼쪽 끝에. 두 화면에서 같은 자리라 마우스를 옮기지 않고 오감 (2026-12-26)
       const segAt = async () => { await page.locator(".dash-seg").waitFor(); return page.evaluate(() => { const r = document.querySelector(".dash-seg").getBoundingClientRect(), t = document.querySelector(".rec-top .rec-tabs").getBoundingClientRect(), c = document.querySelector(".rec-card").getBoundingClientRect();
-        return { at: [Math.round(r.right), Math.round(r.top)], card: Math.round(c.top), row: r.top < t.bottom && t.top < r.bottom && r.left >= t.right, end: Math.round(c.right - r.right) < 30, first: document.querySelector("main .wrap").firstElementChild.firstElementChild.getBoundingClientRect().top >= c.top - 1 }; }); };
+        return { at: [Math.round(r.left), Math.round(r.top)], card: Math.round(c.top), row: r.top < t.bottom && t.top < r.bottom && r.right <= t.left, tabs: innerWidth > 700 ? Math.round(t.right) : 0, end: Math.round(r.left - c.left) < 30, first: document.querySelector("main .wrap").firstElementChild.firstElementChild.getBoundingClientRect().top >= c.top - 1 }; }); };
       const onTable = await segAt();
       assert.ok(onTable.row && onTable.end && onTable.first, JSON.stringify(onTable));
+      // 고른 기간의 날짜는 늘 같은 버튼 안에 보이고 그 자리에서 고침. '기간 지정'·등락 고르기는 없음 (2026-12-26)
+      // 화면이 바뀌는 효과의 이름은 한 곳에만 (둘이면 효과가 안 나옴)
+      const barAt = () => page.evaluate(() => { const b = (q) => document.querySelector(q).getBoundingClientRect(), t = b(".rec-top .rec-tabs"), p = b(".rec-period"), g = b(".dash-seg"), h = document.documentElement; h.classList.add("vt");
+        const names = [...document.querySelectorAll(".rec-top *")].map((x) => getComputedStyle(x).viewTransitionName).filter((x) => x !== "none").sort(); h.classList.remove("vt");
+        return { one: p.left >= g.right && p.right <= t.left && p.top < t.bottom && t.top < p.bottom, names, size: [Math.round(p.width), Math.round(p.height), Math.round(b(".rec-top").height)], over: h.scrollWidth - h.clientWidth }; });
+      // 폰: 기간 버튼 줄과 날짜 줄의 양 끝이 카드 안쪽 끝과 맞음
+      const edges = () => page.evaluate(() => { const r = (x) => x.getBoundingClientRect(), t = r(document.querySelector(".rec-top")), p = r(document.querySelector(".rec-period")), c = document.querySelector("#days-sum"), n = c && r(c);
+        return [r(document.querySelector(".dash-seg")).left - t.left, t.right - r([...document.querySelectorAll(".rec-top .rec-tabs button")].pop()).right, p.left - t.left, t.right - (n && n.top < p.bottom ? n : p).right].map((x) => Math.round(Math.abs(x))); });
+      const flush = async (name) => { if (width <= 700) { const e = await edges(); assert.ok(e.every((x) => x <= 1), `${name} 양 끝 ${e}`); } };
+      await flush("일별 표");
+      const dates = () => page.locator(".rec-period input").evaluateAll((e) => e.map((x) => x.value));
+      const bar = await barAt();
+      if (width > 700) assert.ok(bar.one, JSON.stringify(bar));
+      assert.deepEqual([bar.names, bar.over], [["range-date", "range-on", "view-on"], 0]);
+      assert.equal(await page.getByText(/기간 지정|오른 날|내린 날|기준 \(%\)/).count(), 0);
+      assert.deepEqual(await dates(), ["2026-09-21", "2026-10-28"]);
+      // 연도부터 한 자씩 쳐도 도중에(0002년 등) 날짜가 뒤바뀌거나 지워지지 않고, 모양·크기도 그대로
+      const from = page.locator('.rec-period [data-period="from"]');
+      await from.focus();
+      await page.keyboard.type("10012026");
+      assert.deepEqual(await dates(), ["2026-10-01", "2026-10-28"]);
+      assert.equal(await page.locator("#days-body tr").last().locator(".day-tg").innerText(), "2026-10-01");
+      assert.match(await page.locator("#days-avg").innerText(), /^고른 기간 평균/);
+      assert.equal(await page.locator('.rec-tabs [aria-pressed="true"]').count(), 0, "직접 고르면 기간 버튼은 꺼짐");
+      assert.deepEqual((await barAt()).size, bar.size, "날짜를 고쳐도 같은 모양");
+      // 시작이 끝보다 늦으면 칸을 떠날 때 순서만 바로잡음
+      await from.fill("2026-10-28"); await page.locator('.rec-period [data-period="to"]').fill("2026-10-20");
+      assert.equal(await page.locator("#days-body tr").last().locator(".day-tg").innerText(), "2026-10-20");
+      await page.locator('.rec-period [data-period="to"]').blur();
+      assert.deepEqual(await dates(), ["2026-10-20", "2026-10-28"]);
+      await page.locator('[data-drange="all"]').click();
+      assert.deepEqual(await dates(), ["2026-09-21", "2026-10-28"]);
       await page.getByRole("tab", { name: "차트" }).click();
       await page.locator("#rec-chart").waitFor();
       assert.deepEqual(await segAt(), onTable, "차트와 일별 표에서 버튼 자리가 다름");
+      await flush("차트");
       await page.getByRole("tab", { name: "일별 표" }).click();
       await page.locator("#days-body tr").first().waitFor();
       assert.equal(await page.locator('.dash-seg [aria-pressed="true"]').getAttribute("aria-label"), "일별 표");
@@ -345,13 +378,6 @@ async function main() {
       // 보도자료·외부 기사 칸은 묶음 수가 아니라 기사 수 (10/22 광학미러 계약 묶음 = 매체 8곳 기사 8개, 2026-11-16)
       const row1022 = page.locator("#days-body tr", { hasText: "2026-10-22" });
       assert.equal(await row1022.locator("td").nth(-3).innerText(), "8");
-      // 등락 고르기: 오른 날만 표에
-      await page.locator('[data-dir="up"]').click();
-      await page.locator("#mv-th").fill("0.01");
-      assert.ok(await page.locator("#days-body tr").count() > 0);
-      assert.ok((await page.locator("#days-body tr td:nth-child(5)").allInnerTexts()).every((t) => t.startsWith("+") && t !== "+0.00%"));
-      await page.locator('[data-dir=""]').click();
-
       // 주요 숫자의 기간 수익률: 네이버처럼 'N개월 수익률' + ▲/▼
       await page.goto(`${base}/#/`);
       await page.locator(".rs-ret").waitFor();
@@ -619,7 +645,7 @@ async function main() {
       await page.locator("#rec-head .rh-box").waitFor();
       await page.waitForFunction(() => window.__recordEntries.length > 0);
       assert.deepEqual(await page.evaluate(() => window.__recordEntries), ["record-chart-entry"]);
-      for (const range of ["1w", "1m", "3m", "1y", "all", "custom"]) {
+      for (const range of ["1w", "1m", "3m", "1y", "all"]) {
         const before = await page.evaluate(() => window.__recordEntries.length);
         await page.locator(`.rec-tabs button[data-range="${range}"]`).click();
         await page.locator("#rec-chart .rc-line").waitFor();
@@ -627,7 +653,8 @@ async function main() {
       }
       await page.locator('[data-period="from"]').fill("2026-10-01");
       await page.locator('[data-period="from"]').blur();
-      await page.waitForFunction(() => window.__recordEntries.length === 8);
+      await page.waitForFunction(() => window.__recordEntries.length === 7);
+      assert.equal((await page.locator("#rec-chart .rc-period").innerText()).replace(/\s+/g, " ").replace(/^\S+ /, ""), "이 기간", "날짜는 위 버튼에만");
       // 기간을 고른 직후, 효과가 시작되기도 전에 다른 다시 그리기(크기 변화 등)가 차트를 갈아 끼워도 효과는 한 번 나와야 함
       // (다시 그리기 예약 → 기간 클릭 → 화면이 한 번도 그려지지 않은 채 예약 시각이 지남)
       await page.evaluate(() => {
@@ -636,10 +663,10 @@ async function main() {
         const end = performance.now() + 300;
         while (performance.now() < end);
       });
-      await page.waitForFunction(() => window.__recordEntries.length === 9);
+      await page.waitForFunction(() => window.__recordEntries.length === 8);
       await page.evaluate(() => window.dispatchEvent(new Event("resize")));
       await page.waitForTimeout(350);
-      assert.equal(await page.evaluate(() => window.__recordEntries.length), 9, "크기 변경에는 효과 반복 없음");
+      assert.equal(await page.evaluate(() => window.__recordEntries.length), 8, "크기 변경에는 효과 반복 없음");
       await page.locator('.rec-tabs button[data-range="1d"]').click();
       await page.locator("#rec-chart :is(.rc-day, .day-nochart)").waitFor();
       assert.equal(await page.locator("#rec-chart .mv-reveal").count(), 0, "1일 차트 나타나기 없음");
@@ -652,7 +679,8 @@ async function main() {
       await page.locator("#rec-chart .rc-day").waitFor();
       assert.equal(await page.locator("#rec-chart .record-chart-entry").count(), 0);
       assert.equal(await page.locator("#rec-chart .rc-day").evaluate((el) => getComputedStyle(el).animationName), "none", "날짜 이동에는 Fade 없음");
-      assert.equal(await page.evaluate(() => window.__recordEntries.length), 9, "1일 전환과 날짜 이동에는 효과 반복 없음");
+      assert.deepEqual(await page.locator(".rec-period input").evaluateAll((e) => e.map((x) => x.value)), ["2026-10-22", "2026-10-22"], "1일은 그날 날짜");
+      assert.equal(await page.evaluate(() => window.__recordEntries.length), 8, "1일 전환과 날짜 이동에는 효과 반복 없음");
       // 뉴스 대시보드: 위 숫자 올라가기, 작은 추이선·월별 추이 선 그리기
       await page.goto(`${base}/#/pivot`);
       await page.locator("#dash-kpi [data-count]").first().waitFor();

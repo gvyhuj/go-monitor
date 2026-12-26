@@ -941,17 +941,18 @@ section.evidence > .d-block:first-of-type { margin-top: 18px; }
 .method { max-width: 860px; }
 /* README 대제목: 누르면 펼치고 접음 (오른쪽 꺾쇠가 돌아감) */
 /* 대시보드 보기 전환 · 달력 */
-.rec-top { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 10px; }
+.rec-top { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; margin-bottom: 10px; }      /* 왼쪽 끝 화면 바꾸기, 오른쪽 끝 날짜·기간 (두 화면이 같은 자리) */
 .rec-top .rec-tabs { margin: 0; min-width: 0; }
-.dash-seg { flex: none; }
+.dash-seg { flex: none; margin-right: auto; }
 .dash-seg.seg a { display: inline-flex; align-items: center; gap: 6px; padding: 6px 14px; font-size: 13.5px; font-weight: 600; color: var(--ink-2); text-decoration: none; white-space: nowrap; }
 .dash-seg svg { width: 15px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
 @media (max-width: 720px) { .rec-top { gap: 8px; } .dash-seg span { display: none; } .dash-seg.seg a { padding: 8px 10px; } .dash-seg svg { width: 18px; height: 20px; }
-  .days-card .days-sum { margin-left: 2px; } .days-card .days-wrap { margin: 0 -20px; } }      /* 폰: 표는 칸 폭을 끝까지 씀 */
+  .rec-top .rec-tabs { flex: 1 1 0; } .rec-top .rec-tabs button { flex: 1 1 auto; padding: 6px 4px; } .rec-top .rec-period { order: 1; flex: 1; } .rec-top .rec-period input { flex: 1; } .rec-period ::-webkit-datetime-edit, .rec-period ::-webkit-date-and-time-value { text-align: center; } .days-sum { order: 2; } .days-card .days-wrap { margin: 0 -20px; } }      /* 폰: 표는 칸 폭을 끝까지 씀 */
 /* 차트 ↔ 일별 표로 바뀌는 동안에만 */
 .vt .rec-card { view-transition-name: rec-card; }
 .vt .dash-seg a[aria-pressed="true"] { view-transition-name: view-on; }
 .vt .rec-top .rec-tabs [aria-pressed="true"] { view-transition-name: range-on; }
+.vt .rec-period { view-transition-name: range-date; }
 .vt::view-transition-group(*), .vt::view-transition-old(*), .vt::view-transition-new(*) { animation-duration: .32s; }
 .cal { padding: 14px 16px 16px; }
 /* 달력·범례 표시: 보도자료 파랑 ● / 공시 주황 ■ / 외부 기사 회색 ▲ (차트 위 표시와 같게). 급등·급락은 칸의 % 숫자로 봄 */
@@ -1284,13 +1285,7 @@ table.pivot tfoot th, table.pivot tfoot td, table.pivot .tot { font-weight: 700;
 .rec-legend { display: flex; flex-wrap: wrap; gap: 14px; margin-top: 6px; font-size: 12.5px; color: var(--ink-2); }
 .rc-day { border: 0; box-shadow: none; padding: 0; margin: 0; }
 .rc-day .day-chart { margin-left: 0; margin-right: 0; }
-.days-controls { flex-wrap: wrap; align-items: center; gap: 8px 12px; margin-bottom: 10px; }
-.days-controls .seg button { padding: 5px 12px; font-size: 13px; }
-.days-controls .mv-th { display: inline-flex; align-items: center; gap: 6px; margin: 0; }
-.days-controls .mv-th span { margin: 0; }
-.days-controls input[type=number] { width: 80px; }
-.days-controls input:disabled { opacity: .45; }
-.days-sum { margin: 0 2px 0 auto; font-size: 13px; color: var(--muted); }
+.days-sum { margin: 0; font-size: 13px; color: var(--muted); white-space: nowrap; }
 .rec-daychart { margin: 4px 0 14px; }
 .key-stats { display: grid; grid-template-columns: repeat(auto-fill, minmax(120px, 1fr)); gap: 8px 16px; margin: 6px 0 12px; padding: 10px 0; border-top: 1px solid var(--line); border-bottom: 1px solid var(--line); }
 .key-stats dt { font-size: 12px; color: var(--muted); }
@@ -1315,8 +1310,12 @@ table.pivot tfoot th, table.pivot tfoot td, table.pivot .tot { font-weight: 700;
   background: repeating-linear-gradient(to bottom, var(--mk-pub) 0 4px, transparent 4px 7px); }
 .rx-pub[hidden] { display: none; }
 .rx-pub-tag { position: absolute; top: 2px; left: 1px; transform: translateX(-50%); padding: 0 7px; border-radius: 999px; background: var(--mk-pub); color: #fff; font-size: 11px; font-weight: 700; line-height: 18px; white-space: nowrap; }
-.rec-period { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: -2px 0 12px; }
-.rec-period input { height: 34px; padding: 0 10px; border: 1px solid var(--line-2); border-radius: 8px; font: inherit; font-size: 14px; background: var(--surface); color: var(--ink); }
+.rec-period { display: inline-flex; align-items: center; gap: 8px; height: 33px; box-sizing: border-box; padding: 0 13px; border: 1px solid var(--line-2); border-radius: 999px; color: var(--muted); }
+.rec-period.on { background: var(--line); }
+.rec-period:focus-within { border-color: var(--navy); }
+.rec-period input { min-width: 0; min-height: 0; height: 100%; padding: 0; border: 0; outline: 0; background: none; font: inherit; font-size: 13.5px; font-weight: 600; color: var(--ink); -webkit-appearance: none; appearance: none; }
+.rec-period ::-webkit-calendar-picker-indicator { margin-left: 4px; opacity: .55; cursor: pointer; }
+@media (pointer: coarse) { .rec-period { gap: 4px; padding: 0 8px; } .rec-period input { width: 94px; } .rec-period ::-webkit-calendar-picker-indicator { display: none; } }      /* 폰: 날짜를 누르면 바로 달력이 뜸 */
 
 .dup-del { margin-left: 6px; font-size: 12px; font-weight: 400; color: var(--muted); }
 .dup-del:hover { color: var(--brand-blue); text-decoration: underline; }
