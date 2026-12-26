@@ -261,7 +261,7 @@ async function main() {
       await page.goto(`${base}/#/days`);
       await page.locator("#days-body tr").first().waitFor();
       assert.equal(await page.locator("#hero").isHidden(), true);
-      assert.equal(await page.locator("#days-sum").innerText(), "28거래일");
+      assert.doesNotMatch(await page.locator(".days-card").innerText(), /거래일/, "거래일 수는 안 적음");
       assert.doesNotMatch(await page.locator("#view").innerText(), /기간 최고|시장 대비|기간 소식|순매수 합계|평균 거래량/);
       assert.equal(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth), 0);
       assert.equal(await page.getByText("엑셀").count(), 0, "일별 표에 엑셀 없음");
@@ -282,8 +282,8 @@ async function main() {
         const names = [...document.querySelectorAll(".rec-top *")].map((x) => getComputedStyle(x).viewTransitionName).filter((x) => x !== "none").sort(); h.classList.remove("vt");
         return { one: p.left >= g.right && p.right <= t.left && p.top < t.bottom && t.top < p.bottom, names, size: [Math.round(p.width), Math.round(p.height), Math.round(b(".rec-top").height)], over: h.scrollWidth - h.clientWidth }; });
       // 폰: 기간 버튼 줄과 날짜 줄의 양 끝이 카드 안쪽 끝과 맞음
-      const edges = () => page.evaluate(() => { const r = (x) => x.getBoundingClientRect(), t = r(document.querySelector(".rec-top")), p = r(document.querySelector(".rec-period")), c = document.querySelector("#days-sum"), n = c && r(c);
-        return [r(document.querySelector(".dash-seg")).left - t.left, t.right - r([...document.querySelectorAll(".rec-top .rec-tabs button")].pop()).right, p.left - t.left, t.right - (n && n.top < p.bottom ? n : p).right].map((x) => Math.round(Math.abs(x))); });
+      const edges = () => page.evaluate(() => { const r = (x) => x.getBoundingClientRect(), t = r(document.querySelector(".rec-top")), p = r(document.querySelector(".rec-period"));
+        return [r(document.querySelector(".dash-seg")).left - t.left, t.right - r([...document.querySelectorAll(".rec-top .rec-tabs button")].pop()).right, p.left - t.left, t.right - p.right].map((x) => Math.round(Math.abs(x))); });
       const flush = async (name) => { if (width <= 700) { const e = await edges(); assert.ok(e.every((x) => x <= 1), `${name} 양 끝 ${e}`); } };
       await flush("일별 표");
       const dates = () => page.locator(".rec-period input").evaluateAll((e) => e.map((x) => x.value));
