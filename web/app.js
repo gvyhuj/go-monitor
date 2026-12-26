@@ -1208,11 +1208,10 @@
       box.innerHTML = `<div class="bento" id="rec-bento"><section class="panel rec-card">
           <div class="rec-top">${viewSeg("recent")}${periodHtml(daily)}<div class="rec-tabs" role="tablist">${[["1d", "1일"], ...REC_RANGES].map(([v, t]) => `<button type="button" data-range="${v}" aria-pressed="${calState.range === v}">${t}</button>`).join("")}</div></div>
           <div id="rec-head"></div>
-          <div class="rec-main"><div class="rec-left"><div id="rec-chart"></div>
+          <div class="rec-main"><div class="rec-left"><div id="rec-chart"></div><section id="rec-day"></section>
             <div class="rec-legend"><span><i class="mk pr"></i>자사 보도자료</span><span><i class="mk disc"></i>주요 공시</span><span><i class="mk ext"></i>외부 기사</span></div></div>
             <aside class="rec-side" id="rec-side"></aside></div>
-        </section></div>
-        <section id="rec-day"></section>`;
+        </section></div>`;
       // 위 카드 줄의 소식 카드를 격자 안으로 옮김 (값은 계속 같은 카드에서 갱신됨).
       // 가격 칸은 차트 칸 머리로, KOSDAQ은 머리 오른쪽으로, 거래량 칸은 오른쪽 '주요 숫자'로 옮겨 숨긴 위 줄에 둠 (급등·급락 칸은 머리의 표시로 대신)
       const grid = $("#rec-bento", box);
@@ -1379,7 +1378,7 @@
     }
 
     // 일별 종가 선 (기간 탭), 선 위에 그날 소식 점, 마우스로 훑으면 그날 숫자
-    function lineChart(H = 280) {
+    function lineChart(H = 190) {
       const el = $("#rec-chart");
       syncPeriod(calState, inRange());
       if (calState.range === "1d") return;          // 1일 탭은 위 칸에 그날 1분 차트 (dayChart)
@@ -1408,7 +1407,7 @@
         <div class="dl-wrap"><svg viewBox="0 0 ${W} ${H}" class="dl-svg rc-svg ${up ? "up" : "down"}" role="img" aria-label="일별 종가">
           <defs><linearGradient id="rc-fill-${up ? "up" : "down"}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" class="rc-f0"/><stop offset="1" class="rc-f1"/></linearGradient></defs>
           ${[lo, (lo + hi) / 2, hi].map((v) => `<line class="dl-grid" x1="${L}" x2="${W - R}" y1="${Y(v)}" y2="${Y(v)}"/><text class="dl-ax" x="${W - R + 6}" y="${Y(v) + 4}">${won(v)}</text>`).join("")}
-          ${rows.map((x, i) => (i % every === 0) ? `<text class="dl-ax" x="${X(i)}" y="${H - 8}" text-anchor="middle">${esc(x.date.slice(5).replace("-", "."))}</text>` : "").join("")}
+          ${rows.map((x, i) => (i % every === 0) ? `<text class="dl-ax" x="${X(i)}" y="${H - 8}" text-anchor="${i || rows.length === 1 ? "middle" : "start"}">${esc(x.date.slice(5).replace("-", "."))}</text>` : "").join("")}
           ${si >= 0 ? `<line class="rc-sel" x1="${X(si)}" x2="${X(si)}" y1="${T}" y2="${H - B}"/>` : ""}
           <path class="rc-area" d="${area}" fill="url(#rc-fill-${up ? "up" : "down"})"/>
           <path class="rc-line ${up ? "up" : "down"}" pathLength="1" d="${path}"/>
@@ -1420,23 +1419,10 @@
           <g class="rc-chip rc-xchip" visibility="hidden"><rect rx="5" height="20"/><text y="14" text-anchor="middle"></text></g>
           <g class="rc-chip rc-ychip" visibility="hidden"><rect rx="5" height="20" width="${R - 4}"/><text x="${(R - 4) / 2}" y="14" text-anchor="middle"></text></g>
           ${rows.map((x, i) => `<rect class="dl-hit" data-i="${i}" x="${X(i) - (W - L - R) / Math.max(1, rows.length - 1) / 2}" y="0" width="${Math.max(6, (W - L - R) / Math.max(1, rows.length - 1))}" height="${H}"/>`).join("")}
-        </svg></div><div class="rc-info"></div>`;
-      // 차트 아래 날짜 정보: 마우스를 올린 날, 아니면 고른 날
-      const info = $(".rc-info", el);
-      const infoFor = (x, hovering) => {
-        const n = news(x.date);
-        const cell = (k, v) => `<div class="ri-cell"><span class="ri-k">${k}</span><span class="ri-v">${v}</span></div>`;
-        info.innerHTML = `<div class="ri-day"><span class="ri-k">${hovering ? "마우스를 올린 날" : "고른 날"}</span><b>${dayLabel(x.date)}</b></div>`
-          + cell("종가", `${won(x.close)}원 <b class="${sgnCls(x.change)}">${x.change == null ? "-" : pct(x.change)}</b>`)
-          + cell("KOSDAQ", `${x.kosdaq_close == null ? "" : `${x.kosdaq_close.toFixed(2)} `}<b class="${sgnCls(x.kosdaq)}">${x.kosdaq == null ? "-" : pct(x.kosdaq)}</b>`)
-          + cell("거래량", `${int(x.volume)}주`)
-          + cell("소식", n.pr || n.disc || n.ext ? [n.pr ? `<span><i class="mk pr"></i>보도자료 <b>${n.pr}</b></span>` : "", n.disc ? `<span><i class="mk disc"></i>공시 <b>${n.disc}</b></span>` : "", n.ext ? `<span><i class="mk ext"></i>외부기사 <b>${n.ext}</b></span>` : ""].filter(Boolean).join(" ") : `<span class="muted">없음</span>`);
-      };
-      const selRowOf = () => rows.find((x) => x.date === calState.sel) || rows[rows.length - 1];
-      infoFor(selRowOf(), false);
+        </svg></div>`;
       // 오른쪽 숫자 칸이 차트보다 길면 그만큼 차트를 키워 다시 그림 (한 번만, 넓은 화면에서)
       const left = el.closest(".rec-left"), side = $("#rec-side");
-      if (H === 280 && left && side && side.offsetHeight && getComputedStyle(left.parentElement).gridTemplateColumns.split(" ").length === 2) {
+      if (H === 190 && left && side && side.offsetHeight && getComputedStyle(left.parentElement).gridTemplateColumns.split(" ").length === 2) {
         const spare = side.getBoundingClientRect().bottom - left.lastElementChild.getBoundingClientRect().bottom;   // 왼쪽 칸은 늘어나 있으므로 마지막 내용 기준
         if (spare > 8) return lineChart(Math.min(560, H + spare));
       }
@@ -1457,10 +1443,9 @@
         chip(ychip, W - R + 2, Y(x.close) - 10, won(x.close), R - 4);
         if (hot) hot.classList.remove("hot");
         hot = $(`.rc-mk[data-i="${i}"]`, svg); if (hot) hot.classList.add("hot");
-        infoFor(x, true);
       });
       svg.addEventListener("mouseleave", () => {
-        infoFor(selRowOf(), false); cross.setAttribute("visibility", "hidden"); dot.setAttribute("cx", -10);
+        cross.setAttribute("visibility", "hidden"); dot.setAttribute("cx", -10);
         hline.setAttribute("visibility", "hidden"); halo.setAttribute("cx", -20); xchip.setAttribute("visibility", "hidden"); ychip.setAttribute("visibility", "hidden");
         if (hot) { hot.classList.remove("hot"); hot = null; }
       });
@@ -1552,21 +1537,19 @@
     function dayHead() {
       const px = price[calState.sel];
       return `<h3>${dayLabel(px.date)} <small class="muted">1분 차트</small></h3>
-          <b class="num ${sgnCls(px.change)}">${px.change == null ? "-" : pct(px.change)}</b><span class="muted">KOSDAQ ${px.kosdaq == null ? "-" : pct(px.kosdaq)}</span>`;
+          <b class="num ${sgnCls(px.change)}">${px.change == null ? "-" : pct(px.change)}</b><span class="muted">KOSDAQ ${px.kosdaq_close == null ? "" : `${px.kosdaq_close.toFixed(2)} `}${px.kosdaq == null ? "-" : pct(px.kosdaq)}</span><span class="muted">거래량 ${int(px.volume)}주</span>`;
     }
     function dayPanel() {
-      $("#rec-day").innerHTML = calState.range === "1d" ? "" : `<section class="panel rec-daycard">
-        <div class="rec-day-head">${dayHead()}</div>
-        <div id="rec-daychart" class="rec-daychart"></div>
-</section>`;
+      $("#rec-day").innerHTML = calState.range === "1d" ? "" : `<div class="rec-day-head">${dayHead()}</div>
+        <div id="rec-daychart" class="rec-daychart"></div>`;
     }
 
-    function render() { shell(); fillDay(); lineChart(); dayPanel(); dayChart(); }
+    function render() { shell(); fillDay(); dayPanel(); lineChart(); dayChart(); }
     function pick(ds) {
       if (!price[ds]) return;
       stopChartEntry();
       calState.sel = ds;
-      fillDay(); lineChart(); dayPanel(); dayChart();
+      fillDay(); dayPanel(); lineChart(); dayChart();
     }
     render();
     box.onclick = async (ev) => {
@@ -1606,7 +1589,7 @@
       chartEntryPending = calState.range !== "1d";
       box.querySelectorAll("[data-range]").forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.range === calState.range)));
       if (calState.range === "1d") { calState.sel = latest; fillDay(); }
-      if (calState.range === "1d" || was === "1d") { if (calState.range !== "1d" && chart) { try { chart.remove(); } catch (_) {} chart = null; } lineChart(); dayPanel(); dayChart(); }
+      if (calState.range === "1d" || was === "1d") { if (calState.range !== "1d" && chart) { try { chart.remove(); } catch (_) {} chart = null; } dayPanel(); lineChart(); dayChart(); }
       else lineChart();
     }
     // 날짜로 가기: 장이 열린 날이면 그날, 아니면 그 전 거래일 (기록 첫날보다 앞이면 첫날)

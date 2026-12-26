@@ -65,10 +65,9 @@ async function main() {
       await page.clock.runFor(16000);
       await page.waitForFunction(() => document.querySelector(".rh-kq").textContent.includes("0.66"));
       await page.waitForTimeout(300);
-      assert.match(await text(".rec-day-head"), /KOSDAQ −0\.66%/);
-      assert.match(await text(".rc-info"), /905\.00 −0\.66%/);
+      assert.match(await text(".rec-day-head"), /KOSDAQ 905\.00 −0\.66%/);
     });
-    // 소식 건수: 일별 표 = 소식 칸 = 차트 아래, 눌러서 간 뉴스 목록에도 그 기사가 있음
+    // 소식 건수: 일별 표 = 소식 칸, 눌러서 간 뉴스 목록에도 그 기사가 있음
     await page.evaluate(() => { location.hash = "#/days"; });
     await page.locator("#days-body tr").first().waitFor();
     const table = Object.fromEntries(await page.locator("#days-body tr").evaluateAll((xs) => xs.map((x) => [x.cells[0].innerText, [10, 12, 11].map((i) => +x.cells[i].innerText || 0)])));
@@ -81,7 +80,6 @@ async function main() {
       await goDay(d);
       await check(`${d} 소식 칸 건수 = 일별 표`, async () => assert.deepEqual((await text("#q-news")).match(/\d+/g).map(Number), table[d]));
       await check(`${d} 소식 칸에 기사가 빠짐없이 모두`, async () => assert.equal(await page.locator("#q-news-list .tn-item").count(), table[d].reduce((x, y) => x + y)));
-      await check(`${d} 차트 아래 건수 = 일별 표`, async () => assert.match(await text(".rc-info"), new RegExp(`보도자료 ${table[d][0]}$`)));
       await check(`${d} 건수를 누르면 그 기사가 목록에`, async () => {
         await page.locator('#q-news [data-go="pr"]').click();
         await page.locator("#art-list li").first().waitFor();

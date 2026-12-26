@@ -42,7 +42,6 @@ async function main() {
       await has(page, ".rs-kv", /고가\s*11,500/);
       await page.locator('[data-range="1m"]').click();
       s.price = 11700; await s.run(40);
-      await has(page, ".rc-info", /11,700원 \+14\.71%/);
       await has(page, ".rec-day-head", "+14.71%");
       await has(page, ".rh-s", /장중 최고 11,700원/);      // 머리와 주요 숫자가 같은 값
       await has(page, ".rs-kv", /고가\s*11,700/);

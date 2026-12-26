@@ -310,6 +310,24 @@ async function main() {
       assert.deepEqual(await dates(), ["2026-09-21", "2026-10-28"]);
       await page.getByRole("tab", { name: "차트" }).click();
       await page.locator("#rec-chart").waitFor();
+      // 기간 차트에서 날짜를 누르면 그날 1분 차트가 바로 아래 칸에서 바뀜. 다른 칸 자리는 그대로 (2026-12-27)
+      await page.locator('[data-range="1w"]').click();
+      const under = () => page.evaluate(() => { const y = (q) => { const r = document.querySelector(q).getBoundingClientRect(); const o = document.querySelector("#rec-chart").getBoundingClientRect().top; return [r.top, r.bottom].map((v) => Math.round(v - o)); };
+        return { chart: y("#rec-chart"), day: y("#rec-day"), news: y("#q-news-card"), head: document.querySelector(".rec-day-head").innerText.replace(/\s+/g, " "),
+          cut: [...document.querySelectorAll(".rc-svg .dl-ax")].find((t) => /^\d\d\.\d\d$/.test(t.textContent)).getBoundingClientRect().left < document.querySelector(".rc-svg").getBoundingClientRect().left }; });
+      const picked = [];
+      for (const i of [1, 2, 3]) {
+        const b = await page.locator(".dl-hit").nth(i).boundingBox(); await page.mouse.click(b.x + b.width / 2, b.y + b.height / 2);
+        await page.locator("#rec-daychart :is(.rc-day, .day-nochart)").waitFor(); picked.push(await under());
+      }
+      for (const u of picked) {
+        assert.ok(u.day[0] >= u.chart[1] && u.day[0] - u.chart[1] < 30 && u.news[0] >= u.day[1], `그날 차트가 기간 차트 바로 아래가 아님 ${JSON.stringify(u)}`);
+        assert.equal(u.cut, false, "차트 첫 날짜 글자가 잘림");
+        assert.match(u.head, /1분 차트 .*KOSDAQ .*거래량 [\d,]+주/);
+        assert.deepEqual([u.chart, u.day], [picked[0].chart, picked[0].day], "날짜를 바꾸면 차트 자리가 움직임");
+      }
+      assert.equal(new Set(picked.map((u) => u.head)).size, 3);
+      await page.locator('[data-range="1d"]').click();
       assert.deepEqual(await segAt(), onTable, "차트와 일별 표에서 버튼 자리가 다름");
       await flush("차트");
       await page.getByRole("tab", { name: "일별 표" }).click();
