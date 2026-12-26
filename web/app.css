@@ -941,17 +941,19 @@ section.evidence > .d-block:first-of-type { margin-top: 18px; }
 .method { max-width: 860px; }
 /* README 대제목: 누르면 펼치고 접음 (오른쪽 꺾쇠가 돌아감) */
 /* 대시보드 보기 전환 · 달력 */
-.rec-top { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 10px; }
+.rec-top { display: flex; align-items: center; gap: 8px 14px; margin-bottom: 10px; }
 .rec-top .rec-tabs { margin: 0; min-width: 0; }
+.dash-seg + .rec-tabs, .days-controls { border-left: 1px solid var(--line-2); padding-left: 10px; }      /* 화면 바꾸기만 상자, 고르기(기간·등락)는 세로 선으로 구분 */
 .dash-seg { flex: none; }
 .dash-seg.seg a { display: inline-flex; align-items: center; gap: 6px; padding: 6px 14px; font-size: 13.5px; font-weight: 600; color: var(--ink-2); text-decoration: none; white-space: nowrap; }
 .dash-seg svg { width: 15px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+@media (max-width: 1240px) { .days-card .rec-top { flex-wrap: wrap; } .days-card .days-controls { flex-basis: 100%; margin: 0; border: 0; padding: 0; } }      /* 한 줄에 안 들어가면 등락 고르기는 다음 줄 */
 @media (max-width: 720px) { .rec-top { gap: 8px; } .dash-seg span { display: none; } .dash-seg.seg a { padding: 8px 10px; } .dash-seg svg { width: 18px; height: 20px; }
-  .days-card .days-sum { margin-left: 2px; } .days-card .days-wrap { margin: 0 -20px; } }      /* 폰: 표는 칸 폭을 끝까지 씀 */
+  .dash-seg + .rec-tabs { flex: 1 1 0; border: 0; padding: 0; } .days-sum { order: 1; } .days-card .days-wrap { margin: 0 -20px; } }      /* 폰: 표는 칸 폭을 끝까지 씀 */
 /* 차트 ↔ 일별 표로 바뀌는 동안에만 */
 .vt .rec-card { view-transition-name: rec-card; }
 .vt .dash-seg a[aria-pressed="true"] { view-transition-name: view-on; }
-.vt .rec-top .rec-tabs [aria-pressed="true"] { view-transition-name: range-on; }
+.vt .dash-seg + .rec-tabs [aria-pressed="true"] { view-transition-name: range-on; }
 .vt::view-transition-group(*), .vt::view-transition-old(*), .vt::view-transition-new(*) { animation-duration: .32s; }
 .cal { padding: 14px 16px 16px; }
 /* 달력·범례 표시: 보도자료 파랑 ● / 공시 주황 ■ / 외부 기사 회색 ▲ (차트 위 표시와 같게). 급등·급락은 칸의 % 숫자로 봄 */
@@ -1284,13 +1286,16 @@ table.pivot tfoot th, table.pivot tfoot td, table.pivot .tot { font-weight: 700;
 .rec-legend { display: flex; flex-wrap: wrap; gap: 14px; margin-top: 6px; font-size: 12.5px; color: var(--ink-2); }
 .rc-day { border: 0; box-shadow: none; padding: 0; margin: 0; }
 .rc-day .day-chart { margin-left: 0; margin-right: 0; }
-.days-controls { flex-wrap: wrap; align-items: center; gap: 8px 12px; margin-bottom: 10px; }
-.days-controls .seg button { padding: 5px 12px; font-size: 13px; }
-.days-controls .mv-th { display: inline-flex; align-items: center; gap: 6px; margin: 0; }
+.days-controls { display: flex; align-items: center; gap: 8px; margin-left: auto; }
+.days-controls [data-dir="up"]::before { content: "▲"; margin-right: 4px; font-size: 10px; color: var(--up); }
+.days-controls [data-dir="down"]::before { content: "▼"; margin-right: 4px; font-size: 10px; color: var(--down); }
+.days-controls [data-dir="up"][aria-pressed="true"] { color: var(--up); }
+.days-controls [data-dir="down"][aria-pressed="true"] { color: var(--down); }
+.days-controls .mv-th { display: inline-flex; align-items: center; gap: 6px; margin: 0; white-space: nowrap; }
 .days-controls .mv-th span { margin: 0; }
-.days-controls input[type=number] { width: 80px; }
+.days-controls input[type=number] { width: 56px; height: 32px; padding: 4px 8px; }
 .days-controls input:disabled { opacity: .45; }
-.days-sum { margin: 0 2px 0 auto; font-size: 13px; color: var(--muted); }
+.days-sum { margin: 0; font-size: 13px; color: var(--muted); white-space: nowrap; }
 .rec-daychart { margin: 4px 0 14px; }
 .key-stats { display: grid; grid-template-columns: repeat(auto-fill, minmax(120px, 1fr)); gap: 8px 16px; margin: 6px 0 12px; padding: 10px 0; border-top: 1px solid var(--line); border-bottom: 1px solid var(--line); }
 .key-stats dt { font-size: 12px; color: var(--muted); }

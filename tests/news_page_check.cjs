@@ -271,11 +271,19 @@ async function main() {
           .map((q) => { const r = document.querySelector(q).getBoundingClientRect(); return Math.round(r.top + r.height / 2); }));
         assert.ok(Math.max(...mids) - Math.min(...mids) <= 1, `세로 가운데 ${mids.join(", ")}`);
       }
-      // [차트][일별 표]는 따로 한 줄을 쓰지 않고 기간 버튼 줄 오른쪽 끝에. 두 화면에서 같은 자리라 마우스를 옮기지 않고 오감 (2026-12-25)
+      // [차트][일별 표]는 따로 한 줄을 쓰지 않고 기간 버튼 줄 왼쪽 끝에. 두 화면에서 같은 자리라 마우스를 옮기지 않고 오감 (2026-12-26)
       const segAt = async () => { await page.locator(".dash-seg").waitFor(); return page.evaluate(() => { const r = document.querySelector(".dash-seg").getBoundingClientRect(), t = document.querySelector(".rec-top .rec-tabs").getBoundingClientRect(), c = document.querySelector(".rec-card").getBoundingClientRect();
-        return { at: [Math.round(r.right), Math.round(r.top)], card: Math.round(c.top), row: r.top < t.bottom && t.top < r.bottom && r.left >= t.right, end: Math.round(c.right - r.right) < 30, first: document.querySelector("main .wrap").firstElementChild.firstElementChild.getBoundingClientRect().top >= c.top - 1 }; }); };
+        return { at: [Math.round(r.left), Math.round(r.top)], card: Math.round(c.top), row: r.top < t.bottom && t.top < r.bottom && r.right <= t.left, end: Math.round(r.left - c.left) < 30, first: document.querySelector("main .wrap").firstElementChild.firstElementChild.getBoundingClientRect().top >= c.top - 1 }; }); };
       const onTable = await segAt();
       assert.ok(onTable.row && onTable.end && onTable.first, JSON.stringify(onTable));
+      // 고른 기간의 날짜는 '기간 지정' 옆, 넓은 화면이면 등락 고르기까지 한 줄. 화면이 바뀌는 효과의 이름은 한 곳에만 (둘이면 효과가 안 나옴)
+      const bar = await page.evaluate(() => { const b = (q) => document.querySelector(q).getBoundingClientRect(), t = b('[data-drange="custom"]'), s = b("#days-sum"), d = b(".days-controls"), h = document.documentElement; h.classList.add("vt");
+        const names = [...document.querySelectorAll(".rec-top *")].map((x) => getComputedStyle(x).viewTransitionName).filter((x) => x !== "none").sort(); h.classList.remove("vt");
+        return { beside: s.left >= t.right && s.left - t.right < 40 && s.top < t.bottom && t.top < s.bottom, one: d.left >= s.right && d.top < s.bottom, names, text: document.querySelector(".days-controls").innerText.replace(/\s+/g, " ").trim() }; });
+      if (width > 700) assert.ok(bar.beside, JSON.stringify(bar));
+      if (width > 1240) assert.ok(bar.one, JSON.stringify(bar));
+      assert.deepEqual(bar.names, ["range-on", "view-on"]);
+      assert.equal(bar.text, "모든 날 오른 날 내린 날 기준 (%)");
       await page.getByRole("tab", { name: "차트" }).click();
       await page.locator("#rec-chart").waitFor();
       assert.deepEqual(await segAt(), onTable, "차트와 일별 표에서 버튼 자리가 다름");

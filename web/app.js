@@ -1034,10 +1034,10 @@
     const net = (v) => (v == null ? "-" : `<span class="${sgnCls(v)}">${v > 0 ? "+" : ""}${Math.round(v).toLocaleString("ko-KR")}</span>`);
     const hit = (ch) => !daysState.dir || (ch != null && (daysState.dir === "up" ? ch > 0 && ch >= daysState.th / 100 : ch < 0 && ch <= -daysState.th / 100));
     const inRange = () => spanRows(daily, daysState);
-    box.innerHTML = `<section class="panel rec-card days-card"><div class="rec-top"><div class="rec-tabs" role="tablist">${[...REC_RANGES, ["custom", "기간 지정"]].map(([v, t]) => `<button type="button" data-drange="${v}" aria-pressed="${daysState.range === v}">${t}</button>`).join("")}</div>${viewSeg("days")}</div>
+    box.innerHTML = `<section class="panel rec-card days-card"><div class="rec-top">${viewSeg("days")}<div class="rec-tabs" role="tablist">${[...REC_RANGES, ["custom", "기간 지정"]].map(([v, t]) => `<button type="button" data-drange="${v}" aria-pressed="${daysState.range === v}">${t}</button>`).join("")}</div><p id="days-sum" class="days-sum"></p>
+        <div class="days-controls"><div class="rec-tabs" role="group" aria-label="등락 고르기">${[["", "모든 날"], ["up", "오른 날"], ["down", "내린 날"]].map(([v, t]) => `<button type="button" data-dir="${v}" aria-pressed="${daysState.dir === v}">${t}</button>`).join("")}</div>
+        <label class="field mv-th"><span>기준 (%)</span><input type="number" id="mv-th" min="0" step="0.5" value="${esc(String(daysState.th))}"${daysState.dir ? "" : " disabled"}></label></div></div>
         ${periodHtml(daily, daysState, "data-dperiod")}
-        <div class="controls days-controls"><span class="muted">등락 고르기</span><div class="seg" role="group" aria-label="등락 고르기">${[["", "끄기"], ["up", "오른 날"], ["down", "내린 날"]].map(([v, t]) => `<button type="button" data-dir="${v}" aria-pressed="${daysState.dir === v}">${t}</button>`).join("")}</div>
-        <label class="field mv-th"><span>기준 (%)</span><input type="number" id="mv-th" min="0" step="0.5" value="${esc(String(daysState.th))}"${daysState.dir ? "" : " disabled"}></label><p id="days-sum" class="days-sum"></p></div>
       <div class="table-wrap days-wrap"><table class="days-table"><thead><tr>
         <th>날짜</th><th>고가</th><th>저가</th><th>종가</th><th>등락</th><th>거래량</th><th>거래대금 <small>(억)</small></th>
         ${["외국인", "기관", "개인"].map((k) => `<th>${k} <small>(순매수)</small></th>`).join("")}<th>보도자료</th><th>외부 기사</th><th>주요 공시</th></tr></thead><tbody id="days-avg"></tbody><tbody id="days-body"></tbody></table></div></section>`;
@@ -1216,7 +1216,7 @@
     const st = {};
     function shell() {
       box.innerHTML = `<div class="bento" id="rec-bento"><section class="panel rec-card">
-          <div class="rec-top"><div class="rec-tabs" role="tablist">${[["1d", "1일"], ...REC_RANGES, ["custom", "기간 지정"]].map(([v, t]) => `<button type="button" data-range="${v}" aria-pressed="${calState.range === v}">${t}</button>`).join("")}</div>${viewSeg("recent")}</div>
+          <div class="rec-top">${viewSeg("recent")}<div class="rec-tabs" role="tablist">${[["1d", "1일"], ...REC_RANGES, ["custom", "기간 지정"]].map(([v, t]) => `<button type="button" data-range="${v}" aria-pressed="${calState.range === v}">${t}</button>`).join("")}</div></div>
           ${periodHtml(daily, calState, "data-period")}
           <div id="rec-head"></div>
           <div class="rec-main"><div class="rec-left"><div id="rec-chart"></div>
