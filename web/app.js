@@ -1033,7 +1033,7 @@
     const won = (v) => (v == null ? "-" : Math.round(v).toLocaleString("ko-KR"));
     const net = (v) => (v == null ? "-" : `<span class="${sgnCls(v)}">${v > 0 ? "+" : ""}${Math.round(v).toLocaleString("ko-KR")}</span>`);
     const inRange = () => spanRows(daily, daysState);
-    box.innerHTML = `<section class="panel rec-card days-card"><div class="rec-top">${viewSeg("days")}<span id="days-sum" class="days-sum"></span>${periodHtml(daily)}
+    box.innerHTML = `<section class="panel rec-card days-card"><div class="rec-top">${viewSeg("days")}${periodHtml(daily)}
         <div class="rec-tabs" role="tablist">${REC_RANGES.map(([v, t]) => `<button type="button" data-drange="${v}" aria-pressed="${daysState.range === v}">${t}</button>`).join("")}</div></div>
       <div class="table-wrap days-wrap"><table class="days-table"><thead><tr>
         <th>날짜</th><th>고가</th><th>저가</th><th>종가</th><th>등락</th><th>거래량</th><th>거래대금 <small>(억)</small></th>
@@ -1056,12 +1056,11 @@
       syncPeriod(daysState, span);
       if (!span.length) {
         rows = [];
-        $("#days-sum").textContent = $("#days-avg").innerHTML = "";
+        $("#days-avg").innerHTML = "";
         $("#days-body").innerHTML = `<tr><td colspan="13" class="muted">고른 기간에 거래일이 없습니다.</td></tr>`;
         return;
       }
       rows = [...span].reverse();
-      $("#days-sum").textContent = `${span.length}거래일`;
       $("#days-avg").innerHTML = avgRow(span);
       $("#days-body").innerHTML = rows.map((x) => `<tr><td><button type="button" class="day-tg" data-day="${esc(x.date)}" aria-expanded="${openDays.has(x.date)}">${esc(x.date)}</button></td>
           <td class="num">${won(x.high)}</td><td class="num">${won(x.low)}</td><td class="num">${won(x.close)}</td>
