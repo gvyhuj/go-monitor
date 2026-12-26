@@ -1033,7 +1033,8 @@
     const won = (v) => (v == null ? "-" : Math.round(v).toLocaleString("ko-KR"));
     const net = (v) => (v == null ? "-" : `<span class="${sgnCls(v)}">${v > 0 ? "+" : ""}${Math.round(v).toLocaleString("ko-KR")}</span>`);
     const inRange = () => spanRows(daily, daysState);
-    box.innerHTML = `<section class="panel rec-card days-card"><div class="rec-top">${viewSeg("days")}<div class="rec-tabs" role="tablist">${REC_RANGES.map(([v, t]) => `<button type="button" data-drange="${v}" aria-pressed="${daysState.range === v}">${t}</button>`).join("")}</div>${periodHtml(daily)}</div>
+    box.innerHTML = `<section class="panel rec-card days-card"><div class="rec-top">${viewSeg("days")}<span id="days-sum" class="days-sum"></span>${periodHtml(daily)}
+        <div class="rec-tabs" role="tablist">${REC_RANGES.map(([v, t]) => `<button type="button" data-drange="${v}" aria-pressed="${daysState.range === v}">${t}</button>`).join("")}</div></div>
       <div class="table-wrap days-wrap"><table class="days-table"><thead><tr>
         <th>날짜</th><th>고가</th><th>저가</th><th>종가</th><th>등락</th><th>거래량</th><th>거래대금 <small>(억)</small></th>
         ${["외국인", "기관", "개인"].map((k) => `<th>${k} <small>(순매수)</small></th>`).join("")}<th>보도자료</th><th>외부 기사</th><th>주요 공시</th></tr></thead><tbody id="days-avg"></tbody><tbody id="days-body"></tbody></table></div></section>`;
@@ -1043,7 +1044,7 @@
       const done = span.filter((x) => !x.live);
       const avg = (f) => { const v = done.map(f).filter((n) => n != null); return v.length ? v.reduce((t, n) => t + n, 0) / v.length : null; };
       const name = daysState.range === "custom" ? "고른 기간" : REC_RANGES.find((r) => r[0] === daysState.range)[1], move = avg((x) => (x.change == null ? null : Math.abs(x.change)));
-      return `<tr><td colspan="4">${name} 평균 <small>(${done.length}거래일)</small></td><td class="num">${move == null ? "-" : `±${(move * 100).toFixed(2)}%`}</td><td class="num">${won(avg((x) => x.volume))}</td><td class="num">${eok(avg((x) => x.value))}</td>
+      return `<tr><td colspan="4">${name} 평균</td><td class="num">${move == null ? "-" : `±${(move * 100).toFixed(2)}%`}</td><td class="num">${won(avg((x) => x.volume))}</td><td class="num">${eok(avg((x) => x.value))}</td>
           ${["foreign", "organ", "individual"].map((k) => `<td class="num">${net(avg((x) => x[k]))}</td>`).join("")}
           ${[prN, extN, discN].map((m) => `<td class="num">${done.length ? avg((x) => m[x.date] || 0).toFixed(1) : "-"}</td>`).join("")}</tr>`;
     };
@@ -1055,11 +1056,12 @@
       syncPeriod(daysState, span);
       if (!span.length) {
         rows = [];
-        $("#days-avg").innerHTML = "";
+        $("#days-sum").textContent = $("#days-avg").innerHTML = "";
         $("#days-body").innerHTML = `<tr><td colspan="13" class="muted">고른 기간에 거래일이 없습니다.</td></tr>`;
         return;
       }
       rows = [...span].reverse();
+      $("#days-sum").textContent = `${span.length}거래일`;
       $("#days-avg").innerHTML = avgRow(span);
       $("#days-body").innerHTML = rows.map((x) => `<tr><td><button type="button" class="day-tg" data-day="${esc(x.date)}" aria-expanded="${openDays.has(x.date)}">${esc(x.date)}</button></td>
           <td class="num">${won(x.high)}</td><td class="num">${won(x.low)}</td><td class="num">${won(x.close)}</td>
@@ -1205,7 +1207,7 @@
     const st = {};
     function shell() {
       box.innerHTML = `<div class="bento" id="rec-bento"><section class="panel rec-card">
-          <div class="rec-top">${viewSeg("recent")}<div class="rec-tabs" role="tablist">${[["1d", "1일"], ...REC_RANGES].map(([v, t]) => `<button type="button" data-range="${v}" aria-pressed="${calState.range === v}">${t}</button>`).join("")}</div>${periodHtml(daily)}</div>
+          <div class="rec-top">${viewSeg("recent")}${periodHtml(daily)}<div class="rec-tabs" role="tablist">${[["1d", "1일"], ...REC_RANGES].map(([v, t]) => `<button type="button" data-range="${v}" aria-pressed="${calState.range === v}">${t}</button>`).join("")}</div></div>
           <div id="rec-head"></div>
           <div class="rec-main"><div class="rec-left"><div id="rec-chart"></div>
             <div class="rec-legend"><span><i class="mk pr"></i>자사 보도자료</span><span><i class="mk disc"></i>주요 공시</span><span><i class="mk ext"></i>외부 기사</span></div></div>
