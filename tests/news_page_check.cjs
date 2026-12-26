@@ -261,7 +261,7 @@ async function main() {
       await page.goto(`${base}/#/days`);
       await page.locator("#days-body tr").first().waitFor();
       assert.equal(await page.locator("#hero").isHidden(), true);
-      assert.equal(await page.locator("#days-sum").innerText(), "28거래일");
+      assert.equal((await page.locator("#days-avg td").first().innerText()).replace(/\s+/g, " "), "전체 평균 (28거래일)");
       assert.doesNotMatch(await page.locator("#view").innerText(), /기간 최고|시장 대비|기간 소식|순매수 합계|평균 거래량/);
       assert.equal(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth), 0);
       assert.equal(await page.getByText("엑셀").count(), 0, "일별 표에 엑셀 없음");
@@ -273,17 +273,17 @@ async function main() {
       }
       // [차트][일별 표]는 따로 한 줄을 쓰지 않고 기간 버튼 줄 왼쪽 끝에. 두 화면에서 같은 자리라 마우스를 옮기지 않고 오감 (2026-12-26)
       const segAt = async () => { await page.locator(".dash-seg").waitFor(); return page.evaluate(() => { const r = document.querySelector(".dash-seg").getBoundingClientRect(), t = document.querySelector(".rec-top .rec-tabs").getBoundingClientRect(), c = document.querySelector(".rec-card").getBoundingClientRect();
-        return { at: [Math.round(r.left), Math.round(r.top)], card: Math.round(c.top), row: r.top < t.bottom && t.top < r.bottom && r.right <= t.left, tabs: innerWidth > 700 ? Math.round(t.right) : 0, end: Math.round(r.left - c.left) < 30, first: document.querySelector("main .wrap").firstElementChild.firstElementChild.getBoundingClientRect().top >= c.top - 1 }; }); };
+        return { at: [Math.round(r.left), Math.round(r.top)], card: Math.round(c.top), row: r.top < t.bottom && t.top < r.bottom && r.right <= t.left, date: Object.values(document.querySelector(".rec-period").getBoundingClientRect().toJSON()).map(Math.round), end: Math.round(r.left - c.left) < 30, first: document.querySelector("main .wrap").firstElementChild.firstElementChild.getBoundingClientRect().top >= c.top - 1 }; }); };
       const onTable = await segAt();
       assert.ok(onTable.row && onTable.end && onTable.first, JSON.stringify(onTable));
       // 고른 기간의 날짜는 늘 같은 버튼 안에 보이고 그 자리에서 고침. '기간 지정'·등락 고르기는 없음 (2026-12-26)
       // 화면이 바뀌는 효과의 이름은 한 곳에만 (둘이면 효과가 안 나옴)
       const barAt = () => page.evaluate(() => { const b = (q) => document.querySelector(q).getBoundingClientRect(), t = b(".rec-top .rec-tabs"), p = b(".rec-period"), g = b(".dash-seg"), h = document.documentElement; h.classList.add("vt");
         const names = [...document.querySelectorAll(".rec-top *")].map((x) => getComputedStyle(x).viewTransitionName).filter((x) => x !== "none").sort(); h.classList.remove("vt");
-        return { one: p.left >= g.right && p.right <= t.left && p.top < t.bottom && t.top < p.bottom, names, size: [Math.round(p.width), Math.round(p.height), Math.round(b(".rec-top").height)], over: h.scrollWidth - h.clientWidth }; });
+        return { one: t.left >= g.right && t.right <= p.left && p.top < t.bottom && t.top < p.bottom, names, size: [Math.round(p.width), Math.round(p.height), Math.round(b(".rec-top").height)], over: h.scrollWidth - h.clientWidth }; });
       // 폰: 기간 버튼 줄과 날짜 줄의 양 끝이 카드 안쪽 끝과 맞음
-      const edges = () => page.evaluate(() => { const r = (x) => x.getBoundingClientRect(), t = r(document.querySelector(".rec-top")), p = r(document.querySelector(".rec-period")), c = document.querySelector("#days-sum"), n = c && r(c);
-        return [r(document.querySelector(".dash-seg")).left - t.left, t.right - r([...document.querySelectorAll(".rec-top .rec-tabs button")].pop()).right, p.left - t.left, t.right - (n && n.top < p.bottom ? n : p).right].map((x) => Math.round(Math.abs(x))); });
+      const edges = () => page.evaluate(() => { const r = (x) => x.getBoundingClientRect(), t = r(document.querySelector(".rec-top")), p = r(document.querySelector(".rec-period")), last = r([...document.querySelectorAll(".rec-top .rec-tabs button")].pop());
+        return [r(document.querySelector(".dash-seg")).left - t.left, t.right - last.right, p.left - t.left, t.right - p.right].map((x) => Math.round(Math.abs(x))); });
       const flush = async (name) => { if (width <= 700) { const e = await edges(); assert.ok(e.every((x) => x <= 1), `${name} 양 끝 ${e}`); } };
       await flush("일별 표");
       const dates = () => page.locator(".rec-period input").evaluateAll((e) => e.map((x) => x.value));
@@ -336,11 +336,11 @@ async function main() {
         const cs = [...document.querySelectorAll("#days-avg td")], got = cs.slice(1).map((c) => num(c.textContent.replace("±", "")));
         return { name: cs[0].textContent, text: cs.slice(1).map((c) => c.textContent), bad: want.map((w, i) => [w, got[i]]).filter(([w, g], i) => (w == null ? g != null : g == null || Math.abs(w - g) > (i === 1 || (i > 2 && i < 6) ? 0.51 : 0.06))) }; });
       const avgAll = await avgOf();
-      assert.equal(avgAll.name, "전체 평균");
+      assert.equal(avgAll.name, "전체 평균 (28거래일)");
       assert.deepEqual(avgAll.bad, [], "평균 줄이 아래 날짜들의 평균과 다름");
       await page.locator('[data-drange="1w"]').click();
       const avg1w = await avgOf();
-      assert.equal(avg1w.name, "1주 평균");
+      assert.equal(avg1w.name, "1주 평균 (5거래일)");
       assert.deepEqual(avg1w.bad, []);
       assert.notDeepEqual(avg1w.text, avgAll.text);
       await page.locator('[data-drange="all"]').click();
