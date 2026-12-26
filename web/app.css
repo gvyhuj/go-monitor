@@ -1281,6 +1281,16 @@ table.pivot tfoot th, table.pivot tfoot td, table.pivot .tot { font-weight: 700;
 .rec-day-head h3 { margin: 0; font-size: 16px; }
 .rec-day-head b { font-size: 18px; }
 .rec-day-head span { font-size: 13.5px; }
+.rc-hover { display: flex; gap: 14px; margin-left: auto; font-size: 13px; color: var(--muted); white-space: nowrap; font-variant-numeric: tabular-nums; }
+.rc-hover b { font-size: inherit; }
+.rc-hover b:not([class]) { color: var(--ink); }
+.rc-hover .mk { margin: 0 3px 0 4px; }
+@media (max-width: 1240px) {   /* 자리가 모자라면 마우스를 올린 동안만 '이 기간'을 가리고 한 줄을 다 씀 */
+  .rc-head { position: relative; }
+  .rc-hover { position: absolute; right: 0; gap: 9px; font-size: 12px; }
+  .rc-head:has(.rc-hover:not(:empty)) .rc-period { visibility: hidden; }
+}
+@media (max-width: 720px) { .rc-hover { display: none; } }   /* 폰은 누르면 바로 아래에 같은 숫자가 나옴 */
 #rec-hits { margin-top: 8px; }
 
 /* 기사 상세: 발표 직후 그래프 */

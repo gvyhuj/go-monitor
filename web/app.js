@@ -1403,7 +1403,7 @@
       }).join("");
       const si = rows.findIndex((x) => x.date === calState.sel);
       const chg = rows[rows.length - 1].close / first - 1;
-      el.innerHTML = `<div class="rc-head"><span class="rc-period"><b class="${sgnCls(chg)}">${pct(chg)}</b><span class="muted">이 기간</span></span></div>
+      el.innerHTML = `<div class="rc-head"><span class="rc-period"><b class="${sgnCls(chg)}">${pct(chg)}</b><span class="muted">이 기간</span></span><span class="rc-hover"></span></div>
         <div class="dl-wrap"><svg viewBox="0 0 ${W} ${H}" class="dl-svg rc-svg ${up ? "up" : "down"}" role="img" aria-label="일별 종가">
           <defs><linearGradient id="rc-fill-${up ? "up" : "down"}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" class="rc-f0"/><stop offset="1" class="rc-f1"/></linearGradient></defs>
           ${[lo, (lo + hi) / 2, hi].map((v) => `<line class="dl-grid" x1="${L}" x2="${W - R}" y1="${Y(v)}" y2="${Y(v)}"/><text class="dl-ax" x="${W - R + 6}" y="${Y(v) + 4}">${won(v)}</text>`).join("")}
@@ -1420,6 +1420,13 @@
           <g class="rc-chip rc-ychip" visibility="hidden"><rect rx="5" height="20" width="${R - 4}"/><text x="${(R - 4) / 2}" y="14" text-anchor="middle"></text></g>
           ${rows.map((x, i) => `<rect class="dl-hit" data-i="${i}" x="${X(i) - (W - L - R) / Math.max(1, rows.length - 1) / 2}" y="0" width="${Math.max(6, (W - L - R) / Math.max(1, rows.length - 1))}" height="${H}"/>`).join("")}
         </svg></div>`;
+      // 마우스를 올린 날의 숫자: 차트 바로 위 줄 오른쪽 (누르면 아래에 그날 차트)
+      const info = $(".rc-hover", el);
+      const infoFor = (x) => {
+        const n = news(x.date), mk = [["pr", n.pr], ["disc", n.disc], ["ext", n.ext]].filter(([, c]) => c).map(([k, c]) => `<i class="mk ${k}"></i>${c}`).join(" ");
+        info.innerHTML = `<b>${dayLabel(x.date)}</b><span>종가 <b>${won(x.close)}원</b> <b class="${sgnCls(x.change)}">${x.change == null ? "-" : pct(x.change)}</b></span>
+          <span>KOSDAQ ${x.kosdaq_close == null ? "" : x.kosdaq_close.toFixed(2)} <b class="${sgnCls(x.kosdaq)}">${x.kosdaq == null ? "-" : pct(x.kosdaq)}</b></span><span>거래량 <b>${int(x.volume)}주</b></span><span>소식 ${mk || "없음"}</span>`;
+      };
       // 오른쪽 숫자 칸이 차트보다 길면 그만큼 차트를 키워 다시 그림 (한 번만, 넓은 화면에서)
       const left = el.closest(".rec-left"), side = $("#rec-side");
       if (H === 190 && left && side && side.offsetHeight && getComputedStyle(left.parentElement).gridTemplateColumns.split(" ").length === 2) {
@@ -1443,9 +1450,10 @@
         chip(ychip, W - R + 2, Y(x.close) - 10, won(x.close), R - 4);
         if (hot) hot.classList.remove("hot");
         hot = $(`.rc-mk[data-i="${i}"]`, svg); if (hot) hot.classList.add("hot");
+        infoFor(x);
       });
       svg.addEventListener("mouseleave", () => {
-        cross.setAttribute("visibility", "hidden"); dot.setAttribute("cx", -10);
+        info.innerHTML = ""; cross.setAttribute("visibility", "hidden"); dot.setAttribute("cx", -10);
         hline.setAttribute("visibility", "hidden"); halo.setAttribute("cx", -20); xchip.setAttribute("visibility", "hidden"); ychip.setAttribute("visibility", "hidden");
         if (hot) { hot.classList.remove("hot"); hot = null; }
       });

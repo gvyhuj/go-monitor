@@ -327,6 +327,21 @@ async function main() {
         assert.deepEqual([u.chart, u.day], [picked[0].chart, picked[0].day], "날짜를 바꾸면 차트 자리가 움직임");
       }
       assert.equal(new Set(picked.map((u) => u.head)).size, 3);
+      // 누르지 않고 마우스만 올려도 그날 숫자가 모두 나오고, 화면은 움직이지 않음 (2026-12-27)
+      await page.mouse.move(2, 2);
+      const still = await under(), first = await page.locator(".rc-svg .dl-hit").first().boundingBox();
+      await page.mouse.move(first.x + first.width / 2, first.y + first.height / 2);
+      const tip = (await page.locator(".rc-hover").innerText()).replace(/\s+/g, " ");
+      assert.match(tip, /10월 22일 \(목\) ?종가 [\d,]+원 [+−][\d.]+% ?KOSDAQ [\d.]+ [+−][\d.]+% ?거래량 [\d,]+주 ?소식 \d/);
+      assert.deepEqual(await under(), still, "마우스를 올리면 자리가 움직임");
+      for (const w of [1440, 1241, 1101, 981, 800]) {
+        await page.setViewportSize({ width: w, height: 900 }); await page.waitForTimeout(400);
+        const h = await page.locator(".rc-svg .dl-hit").first().boundingBox(); await page.mouse.move(2, 2); await page.mouse.move(h.x + h.width / 2, h.y + h.height / 2 + 5);
+        assert.ok(await page.evaluate(() => { const r = (q) => document.querySelector(q).getBoundingClientRect(), t = r(".rc-hover"), p = r(".rc-period"); return t.height > 0 && t.height < 30 && t.left > (getComputedStyle(document.querySelector(".rc-period")).visibility === "hidden" ? r("#rec-chart").left - 1 : p.right) && t.right <= r("#rec-chart").right + 1; }), `폭 ${w}에서 숫자 줄이 넘침`);
+      }
+      await page.mouse.move(2, 2);
+      assert.equal(await page.locator(".rc-hover").innerText(), "");
+      await page.setViewportSize({ width, height }); await page.waitForTimeout(400);
       await page.locator('[data-range="1d"]').click();
       assert.deepEqual(await segAt(), onTable, "차트와 일별 표에서 버튼 자리가 다름");
       await flush("차트");
