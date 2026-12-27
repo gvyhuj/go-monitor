@@ -168,7 +168,23 @@ async function main() {
     await page.locator("#hero").waitFor();
     assert.equal(await page.getByPlaceholder("비밀번호", { exact: true }).count(), 0);
     assert.match(page.url(), /#\/$/);
+    // 새로고침돼도 고른 조건·정렬·검색어·보던 위치가 그대로 남음
+    await page.locator('.tabs a[data-route="pr"]').click();
+    await page.locator("#art-list button[data-id]").first().waitFor();
+    await search.fill("신규 설비");
+    const sorting = page.locator("#art-sort"), other = await sorting.evaluate((x) => [...x.options].map((o) => o.value).find((v) => v !== x.value));
+    await sorting.selectOption(other);
+    await page.evaluate(() => { document.activeElement.blur(); document.body.style.minHeight = "3000px"; window.scrollTo(0, 40); });
+    design = "design2b";
+    await page.clock.fastForward(61000);
+    await page.evaluate(() => window.dispatchEvent(new Event("focus")));
+    await until("design2b", "돌아왔을 때 새 디자인으로 바뀌지 않음");
+    await page.locator("#art-list button[data-id]").first().waitFor();
+    assert.equal(await search.inputValue(), "신규 설비", "새로고침 뒤 검색어가 사라짐");
+    assert.equal(await sorting.inputValue(), other, "새로고침 뒤 정렬이 처음으로 돌아감");
+    assert.equal(await page.locator("#art-list button[data-id]").count(), 1);
     // 켜 둔 채 5분 넘게 만지지 않은 화면도 스스로 바뀌고, 같은 판이면 다시 새로고침하지 않음
+    await page.locator('.tabs a[data-route="dash"]').click();
     design = "design3";
     await page.clock.fastForward(301000);
     await page.clock.fastForward(301000);
