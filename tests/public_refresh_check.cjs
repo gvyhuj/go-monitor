@@ -35,13 +35,14 @@ async function main() {
   const { root, cleanup } = await siteRoot();
   const key = crypto.pbkdf2Sync(PASSWORD, SALT, 200000, 32, "sha256");
   // revision 0 = first publication; each later revision is a new publication with a visible detail change.
-  let revision = 0, liveRequests = 0;
+  let revision = 0, liveRequests = 0, design = "";
   const server = http.createServer(async (request, response) => {
     try {
       const pathname = decodeURIComponent(new URL(request.url, "http://localhost").pathname);
       const filename = path.resolve(root, `.${pathname}${pathname.endsWith("/") ? "index.html" : ""}`);
       if (!filename.startsWith(root + path.sep)) throw new Error("잘못된 경로");
       let content = await fs.readFile(filename);
+      if (design && filename.endsWith("index.html")) content = Buffer.from(content.toString().replace(/(app\.(?:js|css)\?v=)\w+/g, `$1${design}`));
       if (["/d/live.bin", "/d/article_details.bin"].includes(pathname)) {
         const decoder = crypto.createDecipheriv("aes-256-gcm", key, content.subarray(0, 12));
         decoder.setAuthTag(content.subarray(-16));
@@ -152,8 +153,51 @@ async function main() {
     await detail.getByText("배포 4").first().waitFor();
     assert.equal(await selected(), SECOND);
 
+    // 6. 새 디자인(화면 파일의 판 번호)이 올라오면: 입력 중에는 기다리고, 화면을 옮기면 스스로 새로 받음 (다시 로그인하지 않고 주소도 그대로)
+    const loaded = () => page.locator('script[src*="app.js?v="]').getAttribute("src");
+    const until = async (want, why) => { for (let i = 0; i < 60 && !(await loaded().catch(() => "")).endsWith(want); i++) await page.waitForTimeout(50); assert.ok((await loaded()).endsWith(want), why); };
+    design = "design2";
+    await search.click();
+    await page.clock.fastForward(61000);
+    await page.evaluate(() => window.dispatchEvent(new Event("focus")));
+    await page.waitForTimeout(500);
+    assert.equal((await loaded()).endsWith("design2"), false, "입력 중에 새로고침됨");
+    await page.clock.fastForward(61000);
+    await page.locator('.tabs a[data-route="dash"]').click();
+    await until("design2", "새 디자인이 올라왔는데 화면을 옮겨도 예전 화면 그대로임");
+    await page.locator("#hero").waitFor();
+    assert.equal(await page.getByPlaceholder("비밀번호", { exact: true }).count(), 0);
+    assert.match(page.url(), /#\/$/);
+    // 새로고침돼도 고른 조건·정렬·검색어·보던 위치가 그대로 남음
+    await page.locator('.tabs a[data-route="pr"]').click();
+    await page.locator("#art-list button[data-id]").first().waitFor();
+    await search.fill("신규 설비");
+    const sorting = page.locator("#art-sort"), other = await sorting.evaluate((x) => [...x.options].map((o) => o.value).find((v) => v !== x.value));
+    await sorting.selectOption(other);
+    await page.evaluate(() => { document.activeElement.blur(); document.body.style.minHeight = "3000px"; window.scrollTo(0, 40); });
+    design = "design2b";
+    await page.clock.fastForward(61000);
+    await page.evaluate(() => window.dispatchEvent(new Event("focus")));
+    await until("design2b", "돌아왔을 때 새 디자인으로 바뀌지 않음");
+    await page.locator("#art-list button[data-id]").first().waitFor();
+    assert.equal(await search.inputValue(), "신규 설비", "새로고침 뒤 검색어가 사라짐");
+    assert.equal(await sorting.inputValue(), other, "새로고침 뒤 정렬이 처음으로 돌아감");
+    assert.equal(await page.locator("#art-list button[data-id]").count(), 1);
+    // 켜 둔 채 5분 넘게 만지지 않은 화면도 스스로 바뀌고, 같은 판이면 다시 새로고침하지 않음
+    await page.locator('.tabs a[data-route="dash"]').click();
+    design = "design3";
+    await page.clock.fastForward(301000);
+    await page.clock.fastForward(301000);
+    await until("design3", "켜 둔 화면이 새 디자인으로 바뀌지 않음");
+    await page.locator("#hero").waitFor();
+    await page.evaluate(() => { window.__same = true; });
+    await page.clock.fastForward(301000);
+    await page.clock.fastForward(301000);
+    await page.waitForTimeout(500);
+    assert.equal(await page.evaluate(() => window.__same), true, "바뀐 것이 없는데 새로고침됨");
+
     assert.deepEqual(errors, []);
-    console.log("기사 화면 자동 갱신 검증 통과: 새 배포 반영 · 입력 중 보류 · 선택 유지 · 변경 없을 때 유지");
+    console.log("기사 화면 자동 갱신 검증 통과: 새 배포 반영 · 입력 중 보류 · 선택 유지 · 변경 없을 때 유지 · 새 디자인 자동 반영");
   } finally {
     await browser.close();
     await new Promise((resolve) => server.close(resolve));

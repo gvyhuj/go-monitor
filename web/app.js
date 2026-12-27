@@ -3714,6 +3714,41 @@
     else { document.title = "주가 모니터"; await pageDashboard(); }
   }
 
+  // 새 디자인이 올라왔는지 확인해 스스로 새로고침 (메뉴를 옮겨도 페이지를 새로 받지 않는 구조라 그냥 두면 예전 화면이 남음)
+  // 고른 기간·날짜·조건·정렬·검색어와 보던 위치는 넘겨줌
+  const PICKS = { calState, daysState, artState, reactState, pivotState };
+  function restoreView() {
+    try {
+      const v = JSON.parse(sessionStorage.getItem("go_view"), (k, x) => x && x.set ? new Set(x.set) : x);
+      sessionStorage.removeItem("go_view");
+      if (!v) return 0;
+      for (const k of Object.keys(PICKS)) Object.assign(PICKS[k], v.picks[k]);
+      return v.y;
+    } catch (_) { return 0; }
+  }
+  function watchDesign() {
+    const mine = document.querySelector('script[src*="app.js?v="]');
+    if (!mine) return;
+    let last = Date.now(), touched = last;
+    const check = async () => {
+      if (document.hidden || Date.now() - last < 60000) return;
+      last = Date.now();
+      try {
+        const res = await fetch(location.pathname, { cache: "reload" });
+        const m = res.ok && (await res.text()).match(/app\.js\?v=\w+/);
+        if (!m || m[0] === mine.getAttribute("src") || sessionStorage.getItem("go_design") === m[0]) return;       // 같은 판으로 두 번 새로고침하지 않음
+        if (document.querySelector("input:focus, textarea:focus, dialog[open], [data-time-form]:not([hidden]), #pr-form:not([hidden]), #merge-list:not([hidden]), #art-bulk:not([hidden])")) return;
+        sessionStorage.setItem("go_design", m[0]);
+        sessionStorage.setItem("go_view", JSON.stringify({ y: window.scrollY, picks: PICKS }, (k, v) => v instanceof Set ? { set: [...v] } : v));
+        location.reload();
+      } catch (_) {}
+    };
+    for (const ev of ["pointerdown", "keydown", "wheel", "touchmove"]) window.addEventListener(ev, () => { touched = Date.now(); }, { passive: true });
+    for (const ev of ["hashchange", "focus"]) window.addEventListener(ev, check);
+    document.addEventListener("visibilitychange", check);
+    setInterval(() => { if (Date.now() - touched >= 300000) check(); }, 300000);        // 켜 둔 화면: 5분 넘게 만지지 않았을 때만
+  }
+
   // 차트 ↔ 일별 표: 칸은 그대로 두고 내용이 겹치며 바뀜, 고른 표시는 옆으로 미끄러짐. 자료가 늦으면 0.4초만 기다리고 화면을 풀어 줌
   const isDash = () => /^#?\/?(days)?$/.test(location.hash);
   let wasDash = isDash(), vt = null;
@@ -3735,7 +3770,8 @@
   (STATIC ? ensureLogin() : Promise.resolve()).then(() => {
     // 처음 그리기 전에 실시간 값을 먼저 받아 둠 (정기 실행 때의 지난 값이 잠깐 보였다 바뀌지 않게). 장중이 아니거나 1.5초 안에 안 오면 그냥 그림
     // 첫 화면은 실시간 값을 기다리지 않고 바로 그림 (중계는 한투를 1초 간격으로 4번 물어 3초 넘게 걸릴 수 있음). 값이 오면 숫자만 바뀜
-    refreshStatus().then(() => { relayTick(); return route(); });
+    const y = restoreView();
+    refreshStatus().then(() => { relayTick(); return route(); }).then(() => { if (y) window.scrollTo(0, y); });
     setInterval(refreshStatus, STATIC ? 30000 : 10000);
     setInterval(relayTick, 15000);        // 장중에만 실제로 물음 (계정 보호: 15초 간격, 중계도 15초에 한 번까지만 한투를 부름)
     let resuming = false;
@@ -3748,6 +3784,7 @@
     };
     document.addEventListener("visibilitychange", resume);
     window.addEventListener("focus", resume);
+    if (STATIC) watchDesign();
     window.addEventListener("pageshow", (ev) => { if (ev.persisted) resume(); });
   });
 })();
