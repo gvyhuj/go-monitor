@@ -1058,15 +1058,19 @@
     const won = (v) => (v == null ? "-" : Math.round(v).toLocaleString("ko-KR"));
     const net = (v) => (v == null ? "-" : `<span class="${sgnCls(v)}">${v > 0 ? "+" : ""}${Math.round(v).toLocaleString("ko-KR")}</span>`);
     const inRange = () => spanRows(daily, daysState);
+    // 제목 [이름, 단위, 정렬할 값]: 누르면 큰 값부터, 한 번 더 누르면 작은 값부터
+    const DAY_COLS = [["날짜", "", (x) => Date.parse(x.date)], ["고가", "", (x) => x.high], ["저가", "", (x) => x.low], ["종가", "", (x) => x.close], ["등락", "", (x) => x.change],
+      ["거래량", "", (x) => x.volume], ["거래대금", "억", (x) => x.value], ["외국인", "순매수", (x) => x.foreign], ["기관", "순매수", (x) => x.organ], ["개인", "순매수", (x) => x.individual],
+      ["보도자료", "", (x) => prN[x.date] || 0], ["외부 기사", "", (x) => extN[x.date] || 0], ["주요 공시", "", (x) => discN[x.date] || 0]];
     box.innerHTML = `<section class="panel rec-card days-card"><div class="rec-top">${viewSeg("days")}${periodHtml(daily)}
         <div class="rec-tabs" role="tablist">${REC_RANGES.map(([v, t]) => `<button type="button" data-drange="${v}" aria-pressed="${daysState.range === v}">${t}</button>`).join("")}</div></div>
       <div class="days-head" aria-hidden="true"><div><table class="days-table"></table></div></div>
       <div class="table-wrap days-wrap"><table class="days-table"><thead><tr>
-        <th>날짜</th><th>고가</th><th>저가</th><th>종가</th><th>등락</th><th>거래량</th><th>거래대금 <small>(억)</small></th>
-        ${["외국인", "기관", "개인"].map((k) => `<th>${k} <small>(순매수)</small></th>`).join("")}<th>보도자료</th><th>외부 기사</th><th>주요 공시</th></tr></thead><tbody id="days-avg"></tbody><tbody id="days-body"></tbody></table></div></section>`;
+        ${DAY_COLS.map(([t, u], i) => `<th><button type="button" data-sort="${i}">${t}${u ? ` <small>(${u})</small>` : ""}</button></th>`).join("")}</tr></thead><tbody id="days-avg"></tbody><tbody id="days-body"></tbody></table></div></section>`;
     // 아래로 내려도 남는 제목 줄: 표는 좌우로 미는 칸 안이라 화면에 고정되지 않아, 같은 제목 줄을 표 위에 겹쳐 두고 칸 너비·좌우 위치를 맞춤
     const wrap = $(".days-wrap", box), pin = $(".days-head > div", box), ths = [...wrap.querySelectorAll("thead th")];
     pin.firstChild.append(wrap.querySelector("thead").cloneNode(true));
+    pin.querySelectorAll("button").forEach((b) => { b.tabIndex = -1; });
     const fitHead = () => {
       pin.firstChild.style.width = `${wrap.firstChild.getBoundingClientRect().width}px`;
       pin.querySelectorAll("th").forEach((t, i) => { t.style.width = `${ths[i].getBoundingClientRect().width}px`; });
@@ -1097,7 +1101,9 @@
         $("#days-body").innerHTML = `<tr><td colspan="13" class="muted">고른 기간에 거래일이 없습니다.</td></tr>`;
         return;
       }
-      rows = [...span].reverse();
+      const val = DAY_COLS[daysState.sort][2];
+      rows = [...span].reverse().sort((a, b) => { const p = val(a), q = val(b); return (p == null) - (q == null) || (daysState.asc ? p - q : q - p); });
+      box.querySelectorAll("[data-sort]").forEach((b) => { const th = b.parentNode; if (+b.dataset.sort === daysState.sort) th.setAttribute("aria-sort", daysState.asc ? "ascending" : "descending"); else th.removeAttribute("aria-sort"); });
       $("#days-avg").innerHTML = avgRow(span);
       $("#days-body").innerHTML = rows.map((x) => `<tr><td><button type="button" class="day-tg" data-day="${esc(x.date)}" aria-expanded="${openDays.has(x.date)}">${esc(x.date)}</button></td>
           <td class="num">${won(x.high)}</td><td class="num">${won(x.low)}</td><td class="num">${won(x.close)}</td>
@@ -1116,6 +1122,16 @@
         const d = tg.dataset.day, tr = tg.closest("tr"), open = !openDays.delete(d);
         if (open) { openDays.add(d); tr.insertAdjacentHTML("afterend", moreRow(rows.find((x) => x.date === d))); } else tr.nextElementSibling.remove();
         tg.setAttribute("aria-expanded", String(open)); return;
+      }
+      const st = ev.target.closest("[data-sort]");
+      if (st) {
+        const i = +st.dataset.sort;
+        daysState.asc = daysState.sort === i && !daysState.asc;
+        daysState.sort = i;
+        draw();
+        const top = wrap.getBoundingClientRect().top;
+        if (top < 0) window.scrollBy(0, top);      // 내려 둔 채 눌렀으면 정렬한 표의 처음부터
+        return;
       }
       const rb = ev.target.closest("[data-drange]");
       if (rb) {
@@ -1143,7 +1159,7 @@
   // 주가 기록 (로빈후드·토스 종목 화면 참고): 기간 탭이 있는 큰 차트가 주인공, 선 위에 그날 소식 점,
   // 아래 고른 날 요약 + 그날 1분 차트(구간 골라 원인 묻기). 날마다 등락은 [일별 표]
   const calState = { range: "1d", sel: null, day: false, from: "", to: "" };      // day: 기간 차트에서 날짜를 눌러 그날 차트를 보는 중
-  const daysState = { range: "all", from: "", to: "" };   // 일별 표
+  const daysState = { range: "all", from: "", to: "", sort: 0, asc: false };   // 일별 표
   const MAIN_DISC = new Set(["A", "B", "C", "I", "K"]);       // 정기(실적)·주요사항·발행·거래소 공시·거래소 조치
   const REC_RANGES = [["1w", "1주", 5], ["1m", "1달", 22], ["3m", "3달", 66], ["1y", "1년", 250], ["all", "전체", 1e9]];
   // 보고 있는 기간의 시작·끝 날짜 버튼: 늘 보이고 그 자리에서 고침 (야후 파이낸스 과거 데이터 날짜 버튼, StockAnalysis 차트 날짜 참고)
