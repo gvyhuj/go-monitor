@@ -111,6 +111,35 @@ async function main() {
     assert.deepEqual(await col(0), dates);
     await p2.locator(".days-head th", { hasText: "날짜" }).click();
     assert.deepEqual(await col(0), [...dates].reverse());
+    // 폰: 제목 줄 위에서 밀어도 표가 옆으로 넘어가고, 고정된 제목을 눌러 정렬도 됨 (2026-12-28: 고정한 제목이 손가락을 가로막았음)
+    const p3 = await (await browser.newContext({ viewport: { width: 390, height: 700 }, hasTouch: true, isMobile: true })).newPage(), wrong = [];
+    await p3.clock.setFixedTime(new Date("2026-10-29T09:41:20+09:00"));
+    await p3.goto(`http://127.0.0.1:${server.address().port}/#/days`);
+    await p3.getByPlaceholder("비밀번호", { exact: true }).fill("public-site-password");
+    await p3.getByRole("button", { name: "들어가기", exact: true }).click();
+    await p3.locator("#days-body tr").first().waitFor();
+    const cdp = await p3.context().newCDPSession(p3), touch = (type, x, y) => cdp.send("Input.dispatchTouchEvent", { type, touchPoints: x == null ? [] : [{ x, y }] });
+    for (const top of [0, 500]) for (const where of ["#days-body tr:nth-child(4)", ".days-head > div"]) {
+      await p3.evaluate((t) => { document.querySelector(".days-wrap").scrollLeft = 0; scrollTo(0, t); }, top);
+      const y = where.startsWith("#") && top ? 300 : await p3.evaluate((q) => { const r = document.querySelector(q).getBoundingClientRect(); return r.top + r.height / 2; }, where);
+      await touch("touchStart", 300, y);
+      for (let i = 1; i <= 10; i++) await touch("touchMove", 300 - i * 15, y);
+      await touch("touchEnd");
+      const moved = await p3.waitForFunction(() => document.querySelector(".days-wrap").scrollLeft > 80, null, { timeout: 1500 }).catch(() => null);
+      if (!moved) wrong.push(`${top}px 내린 곳 ${where}: 옆으로 안 밀림`);
+    }
+    await p3.waitForTimeout(800);      // 민 표가 관성으로 움직이는 동안 누르면 멈추기만 함 (폰도 같음)
+    await p3.evaluate(() => { document.querySelector(".days-wrap").scrollLeft = 0; scrollTo(0, 500); });
+    await p3.waitForTimeout(200);
+    const at = await p3.evaluate(() => { const r = [...document.querySelectorAll(".days-head th")].find((t) => t.textContent.startsWith("종가")).getBoundingClientRect(); return [r.right - 15, r.top + 15]; });
+    await p3.touchscreen.tap(...at);
+    if (await p3.locator(".days-wrap thead th", { hasText: "종가" }).getAttribute("aria-sort") !== "descending") wrong.push("고정된 제목을 눌러도 정렬 안 됨");
+    if (await p3.locator(".day-more").count()) wrong.push("제목 아래 가려진 날짜가 눌림");
+    // 아이폰은 날짜 칸이 좁아 기간 버튼(1주~전체)과 한 줄에 끼면서 버튼이 눌려 안 보였음
+    await p3.addStyleTag({ content: ".rec-period input { min-width: 0 !important; width: 90px !important; flex: none !important; }" });
+    const tabs = await p3.evaluate(() => { const t = document.querySelector(".rec-top .rec-tabs"); return [t.clientWidth, t.scrollWidth]; });
+    if (tabs[0] < tabs[1]) wrong.push(`기간 버튼이 잘림 ${tabs}`);
+    assert.deepEqual(wrong, []);
     console.log("일별 표 장중 오늘 줄 검증 통과: 바로 열어도 보임 · 열어 둔 동안 저절로 새 값 · 제목 줄 고정 · 제목 눌러 정렬");
   } finally { await browser.close(); server.close(); await fs.rm(dir, { recursive: true, force: true }); }
 }

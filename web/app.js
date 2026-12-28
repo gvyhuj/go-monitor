@@ -1114,18 +1114,25 @@
           <td class="num">${prN[x.date] || ""}</td><td class="num">${extN[x.date] || ""}</td><td class="num">${discN[x.date] || ""}</td></tr>${openDays.has(x.date) ? moreRow(x) : ""}`).join("");
     }
     draw();
+    // 폰에서는 고정된 제목 줄이 누름을 아래로 흘려보내므로, 누른 자리에 있는 제목을 찾음
+    const headAt = (ev) => {
+      const { top, bottom } = pin.getBoundingClientRect();
+      return ev.detail && ev.clientY >= top && ev.clientY < bottom
+        ? [...pin.querySelectorAll("[data-sort]")].find((b) => { const r = b.parentNode.getBoundingClientRect(); return ev.clientX >= r.left && ev.clientX < r.right; }) : null;
+    };
     box.onclick = (ev) => {
-      const a = ev.target.closest("[data-day-chart]");
+      const st = ev.target.closest("[data-sort]") || headAt(ev);
+      const a = !st && ev.target.closest("[data-day-chart]");
       if (a) { calState.sel = a.dataset.dayChart; calState.day = true; return; }
-      const tg = ev.target.closest(".day-tg");
+      const tg = !st && ev.target.closest(".day-tg");
       if (tg) {           // 날짜: 바로 아래에 그날 투자자별 매매·증권사 창구를 펼치고 접음
         // 그 줄 아래만 넣고 뺌: 표를 통째로 다시 그리면 휴대폰에서 화면이 맨 위로 올라감
         const d = tg.dataset.day, tr = tg.closest("tr"), open = !openDays.delete(d);
         if (open) { openDays.add(d); tr.insertAdjacentHTML("afterend", moreRow(rows.find((x) => x.date === d))); } else tr.nextElementSibling.remove();
         tg.setAttribute("aria-expanded", String(open)); return;
       }
-      const st = ev.target.closest("[data-sort]");
       if (st) {
+        ev.preventDefault();      // 제목에 가려진 링크로 넘어가지 않게
         const i = +st.dataset.sort;
         daysState.asc = daysState.sort === i && !daysState.asc;
         daysState.sort = i;

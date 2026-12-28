@@ -946,7 +946,7 @@ section.evidence > .d-block:first-of-type { margin-top: 18px; }
 .dash-seg.seg a { display: inline-flex; align-items: center; gap: 6px; padding: 6px 14px; font-size: 13.5px; font-weight: 600; color: var(--ink-2); text-decoration: none; white-space: nowrap; }
 .dash-seg svg { width: 15px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
 @media (max-width: 720px) { .rec-top { gap: 8px; } .dash-seg span { display: none; } .dash-seg.seg a { padding: 8px 10px; } .dash-seg svg { width: 18px; height: 20px; }
-  .rec-top .rec-tabs { flex: 1 1 0; } .rec-top .rec-tabs button { flex: 1 1 auto; padding: 6px 4px; } .rec-top .rec-period { order: 1; flex: 1; } .rec-top .rec-period input { flex: 1; } .rec-period ::-webkit-datetime-edit, .rec-period ::-webkit-date-and-time-value { text-align: center; } .days-card :is(.days-wrap, .days-head) { margin: 0 -20px; } }      /* 폰: 표는 칸 폭을 끝까지 씀 */
+  .rec-top .rec-tabs { flex: 1 1 0; } .rec-top .rec-tabs button { flex: 1 1 auto; padding: 6px 4px; } .rec-top .rec-period { order: 1; flex: 1 0 100%; } .rec-top .rec-period input { flex: 1; } .rec-period ::-webkit-datetime-edit, .rec-period ::-webkit-date-and-time-value { text-align: center; } .days-card :is(.days-wrap, .days-head) { margin: 0 -20px; } }      /* 폰: 표는 칸 폭을 끝까지 씀 */
 /* 차트 ↔ 일별 표로 바뀌는 동안에만 */
 .vt .rec-card { view-transition-name: rec-card; }
 .vt .dash-seg a[aria-pressed="true"] { view-transition-name: view-on; }
@@ -1030,6 +1030,7 @@ table.pivot tfoot th, table.pivot tfoot td, table.pivot .tot { font-weight: 700;
 .days-table th:first-child[aria-sort] button::after { position: static; display: inline-block; margin-left: 4px; transform: translateY(-1px); }
 .days-head { position: sticky; top: 0; z-index: 4; height: 0; }
 .days-head > div { overflow: hidden; }
+@media (pointer: coarse) { .days-head { pointer-events: none; } }      /* 손가락: 밀기는 아래 표가 바로 받고, 누르기는 자리로 찾음 (app.js) */
 .days-head table { table-layout: fixed; }
 .days-head th { box-sizing: border-box; }
 .days-table .day-more > td { padding: 0; background: var(--canvas); white-space: normal; }
