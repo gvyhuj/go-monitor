@@ -339,6 +339,8 @@ def sync_articles(code: str, pages: int = 1) -> int:
                 raise
             break
         if not items:
+            if p == 1:           # 지난 기사가 늘 나오는 목록이라 비어 있으면 형식 변경 등 고장 (성공으로 치면 멈춘 줄 모름)
+                raise naver.DataSourceError("종목 뉴스 목록이 비어 있음")
             break
         n += _save(code, items, "naver")
     group_stories(code)

@@ -4,6 +4,7 @@
 #   그리고 8시간 넘게 성공하지 못했으면 실패로 표시
 #   (자동 실행 자체가 멈추면 그 안의 멈춤 알림도 못 보내므로, 밖에서 확인)
 # - 매주 월요일: 최신·주간 백업을 실제로 풀어 열어 보고, 핵심 표가 차 있고 최근 자료까지 있는지 확인
+#   통과한 최신 백업은 GitHub 밖(Cloudflare KV)에도 사본을 둠 (offsite_backup.py)
 # 실패하면 GitHub이 저장소 주인에게 메일로 알림 (GitHub 알림 설정의 Actions 메일)
 # 공개 저장소라 실행 기록도 공개 → 표별 줄 수·마지막 날짜만 남기고 값은 찍지 않음
 
@@ -77,3 +78,10 @@ jobs:
           ls -la bk
       - name: 풀어서 열어 보기
         run: python check_backup.py bk/*.enc | tee -a "$GITHUB_STEP_SUMMARY"; exit ${PIPESTATUS[0]}
+      - name: GitHub 밖 사본 (Cloudflare KV, 복원 시험을 통과한 것만 올리고 다시 받아 열어 봄)
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: |
+          python offsite_backup.py push bk/monitor.db.enc offsite | tee -a "$GITHUB_STEP_SUMMARY"; [ "${PIPESTATUS[0]}" = 0 ]
+          GO_DATA_KEY= python check_backup.py offsite/monitor.db.enc
