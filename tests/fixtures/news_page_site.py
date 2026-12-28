@@ -98,6 +98,9 @@ def main(out: Path) -> None:
             conn.executemany("INSERT INTO events(symbol,start_ts,last_ts,event_type,direction,peak_return_5m,peak_ts,status,tier,detection_rule) VALUES(?,?,?,?,?,?,?,?,?,?)",
                              [(SYMBOL, f"2026-10-29T{a}", f"2026-10-29T{b}", "price", "down", r, f"2026-10-29T{b}", "closed", "관찰", "시험")
                               for a, b, r in (("09:00", "09:01", -0.031), ("09:01", "09:03", -0.032), ("09:03", "09:05", -0.033))])
+        if os.environ.get("GO_FIXTURE_LIVE_UP"):      # 이미 기록된 상승이 더 오르는 중인 모양
+            conn.execute("INSERT INTO events(symbol,start_ts,last_ts,event_type,direction,peak_return_5m,peak_ts,status,tier,detection_rule) "
+                         "VALUES(?,?,?,'intraday','up',0.05,?,'open','관찰','시험')", (SYMBOL, "2026-10-29T09:01", "2026-10-29T09:30", "2026-10-29T09:30"))
         if os.environ.get("GO_FIXTURE_LIVE_DAY"):     # 오늘 09:25 기사: 1시간 뒤 값은 아직 없음
             conn.execute("INSERT INTO articles(id,symbol,ts,office,title,url,category,mention,story,first_seen) VALUES (?,?,?,?,?,?,?,?,?,?)",
                          ("2901", SYMBOL, "2026-10-29T09:25", "검증통신", "오늘 나온 기사", "https://example.org/2901", "회사 발표", "제목", "2901", "2026-10-29T09:26"))

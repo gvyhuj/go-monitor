@@ -969,6 +969,8 @@ section.evidence > .d-block:first-of-type { margin-top: 18px; }
 .mv span { color: var(--ink-2); }
 .mv .muted { color: var(--muted); }
 .mv:hover b { text-decoration: underline; text-underline-offset: 3px; }
+.mv.now { cursor: default; }
+.mv.now b { text-decoration: none; }
 .mv-more summary { list-style: none; padding: 3px 0; font-size: 13.5px; font-weight: 600; color: var(--brand-blue); cursor: pointer; }
 .mv-more summary::-webkit-details-marker { display: none; }
 .mv-more summary::after { content: "▾"; margin-left: 4px; }
