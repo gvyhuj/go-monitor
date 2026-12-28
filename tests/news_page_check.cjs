@@ -354,13 +354,13 @@ async function main() {
       await page.waitForFunction(() => !document.documentElement.classList.contains("vt"));
       // 숫자 칸은 제목 칸과 같은 오른쪽 끝에 맞춤 (날짜만 왼쪽)
       assert.deepEqual(await page.evaluate(() => {
-        const ths = [...document.querySelectorAll(".days-table thead th")], tds = [...document.querySelectorAll("#days-body tr:first-child td")];
+        const ths = [...document.querySelectorAll(".days-wrap thead th")], tds = [...document.querySelectorAll("#days-body tr:first-child td")];
         return ths.slice(1).map((th, i) => { const c = document.createRange(); c.selectNodeContents(tds[i + 1]); const t = c.getBoundingClientRect(), h = document.createRange(); h.selectNodeContents(th);
           return !tds[i + 1].textContent.trim() || Math.abs(t.right - h.getBoundingClientRect().right) < 2; }).filter((ok) => !ok).length;
       }), 0, "숫자와 제목의 오른쪽 끝이 다름");
       // 제목은 한 줄: 외국인·기관·개인 옆에 작은 (순매수), KOSDAQ 자리에는 거래대금 (2026-12-25)
-      assert.equal(await page.locator(".days-table thead tr").count(), 1);
-      assert.deepEqual(await page.locator(".days-table thead th").allTextContents(), ["날짜", "고가", "저가", "종가", "등락", "거래량", "거래대금 (억)",
+      assert.equal(await page.locator(".days-wrap thead tr").count(), 1);
+      assert.deepEqual(await page.locator(".days-wrap thead th").allTextContents(), ["날짜", "고가", "저가", "종가", "등락", "거래량", "거래대금 (억)",
         "외국인 (순매수)", "기관 (순매수)", "개인 (순매수)", "보도자료", "외부 기사", "주요 공시"]);
       assert.equal(await page.locator("#days-body tr").first().locator("td").nth(6).innerText(), "391.7");
       // 표 첫 줄은 고른 기간의 하루 평균: 기간을 바꾸면 이름과 숫자도 그 기간 것 (소식도 평균 건수, 2026-12-25)
