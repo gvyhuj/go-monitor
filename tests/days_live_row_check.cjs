@@ -66,6 +66,9 @@ async function main() {
       return [n(document.querySelector("#days-avg tr").cells[2]), Math.round(v.reduce((a, b) => a + b, 0) / v.length)]; });
     assert.equal(avgVol, want);
     assert.equal(td[1], "11,000", "고가가 현재가보다 낮지 않음");
+    // 장중 외국인·기관은 추정치라고 적어 보이고, 기간 평균에는 넣지 않음 (2026-12-28)
+    assert.deepEqual([td[7], td[8], td[9]].map((t) => t.replace(/\s+/g, " ")), ["추정 +8,000", "추정 -1,200", "-"]);
+    assert.doesNotMatch(await p2.locator("#days-avg").innerText(), /8,000|추정/);
     // 아래로 내려도 제목 줄은 화면 맨 위에 남고, 좌우로 밀면 칸과 함께 움직임 (2026-12-28)
     for (const [w, h] of [[1440, 500], [390, 600]]) {
       await p2.setViewportSize({ width: w, height: h });

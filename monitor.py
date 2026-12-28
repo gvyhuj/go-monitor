@@ -161,6 +161,9 @@ class Collector:
             if minute != self.last_trader_minute:
                 self.last_trader_minute = minute
                 self._safe("거래원", feed.snapshot_traders, self.code, now)
+            from core import kis
+            if kis.enabled() and self.traded_today(today) and feed.investor_est_due(self.code, now):
+                self.log.info("외국인·기관 추정: 받은 집계 %s", self._safe("외국인·기관 추정", feed.sync_investor_est, self.code, now))
             if now - self.last_news_at >= timedelta(minutes=5):
                 self.last_news_at = now
                 self._safe("뉴스", feed.sync_news, self.code)
