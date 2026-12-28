@@ -83,7 +83,32 @@ async function main() {
       }
       assert.ok((await look(0, 0)).every((g) => g.off < 2));
     }
-    console.log("일별 표 장중 오늘 줄 검증 통과: 바로 열어도 보임 · 열어 둔 동안 저절로 새 값 · 제목 줄 고정");
+    // 제목을 누르면 그 칸 기준으로 큰 값부터, 한 번 더 누르면 작은 값부터. 빈칸(-)은 늘 맨 뒤 (2026-12-28)
+    await p2.setViewportSize({ width: 1440, height: 500 });
+    await p2.evaluate(() => scrollTo(0, 0));
+    const col = (i) => p2.evaluate((n) => [...document.querySelectorAll("#days-body tr:not(.day-more)")].map((r) => r.cells[n].textContent.trim()), i);
+    const nums = (list) => list.map((t) => (t === "-" ? null : parseFloat(t.replace(/[,%+]/g, "").replace("−", "-")) || 0));
+    const ordered = (list, dir) => { const v = nums(list), k = v.filter((n) => n != null); return v.slice(0, k.length).every((n, i) => n != null && (!i || dir * (n - v[i - 1]) >= 0)); };
+    const headOf = (t) => p2.locator(".days-wrap thead th", { hasText: t }), widths = () => p2.evaluate(() => [...document.querySelectorAll(".days-wrap thead th")].map((t) => Math.round(t.getBoundingClientRect().width)));
+    const dates = await col(0), wide = await widths();
+    for (const [name, i] of [["고가", 1], ["등락", 4], ["거래량", 5], ["보도자료", 10], ["주요 공시", 12]]) {
+      await p2.locator(".days-head th", { hasText: name }).click();
+      assert.ok(ordered(await col(i), -1), `${name}: 큰 값부터가 아님`);
+      assert.equal(await headOf(name).getAttribute("aria-sort"), "descending");
+      await p2.locator(".days-head th", { hasText: name }).click();
+      assert.ok(ordered(await col(i), 1), `${name}: 작은 값부터가 아님`);
+      assert.equal(await headOf(name).getAttribute("aria-sort"), "ascending");
+    }
+    assert.deepEqual(await widths(), wide, "정렬 표시 때문에 칸이 움직이지 않음");
+    // 내려 둔 채 고정된 제목을 누르면 정렬한 표의 처음부터 보임
+    await p2.evaluate(() => scrollTo(0, 600));
+    await p2.locator(".days-head th", { hasText: "등락" }).click();
+    assert.ok(await p2.evaluate(() => { const r = document.querySelector("#days-avg tr").getBoundingClientRect(); return r.top >= 0 && r.top < 200; }), "정렬 뒤 맨 윗줄이 보임");
+    await p2.locator(".days-head th", { hasText: "날짜" }).click();
+    assert.deepEqual(await col(0), dates);
+    await p2.locator(".days-head th", { hasText: "날짜" }).click();
+    assert.deepEqual(await col(0), [...dates].reverse());
+    console.log("일별 표 장중 오늘 줄 검증 통과: 바로 열어도 보임 · 열어 둔 동안 저절로 새 값 · 제목 줄 고정 · 제목 눌러 정렬");
   } finally { await browser.close(); server.close(); await fs.rm(dir, { recursive: true, force: true }); }
 }
 main().catch((e) => { console.error(e); process.exit(1); });

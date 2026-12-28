@@ -1022,6 +1022,12 @@ table.pivot tfoot th, table.pivot tfoot td, table.pivot .tot { font-weight: 700;
 .day-tg[aria-expanded="true"]::after { transform: rotate(180deg); }
 /* 날짜를 누르면 펼쳐지는 칸: 휴대폰에서 표를 옆으로 밀어도 화면 폭에 맞춰 제자리에 */
 .days-wrap { container-type: inline-size; }
+.days-table th button { position: relative; width: 100%; margin: -6px 0; padding: 6px 0; border: 0; background: none; color: inherit; font: inherit; text-align: inherit; cursor: pointer; }
+.days-table th button:hover { text-decoration: underline; text-underline-offset: 3px; }
+.days-table th[aria-sort] { color: var(--brand-blue); }
+.days-table th[aria-sort] button::after { content: "▼"; position: absolute; top: 50%; right: -9px; transform: translateY(-50%); font-size: 8px; }
+.days-table th[aria-sort="ascending"] button::after { content: "▲"; }
+.days-table th:first-child[aria-sort] button::after { position: static; display: inline-block; margin-left: 4px; transform: translateY(-1px); }
 .days-head { position: sticky; top: 0; z-index: 4; height: 0; }
 .days-head > div { overflow: hidden; }
 .days-head table { table-layout: fixed; }
