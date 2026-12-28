@@ -495,7 +495,7 @@
       };
       const ring = mk("button", "ev-ring"), tag = mk("button", "ev-tag");
       ring.type = tag.type = "button";
-      ring.setAttribute("aria-label", `${pct(e.peak_return_5m, 1)} 원인 분석 열기`);
+      ring.setAttribute("aria-label", `${pct(e.peak_return_5m, 1)} ${e.now ? "진행 중" : "원인 분석 열기"}`);
       tag.textContent = pct(e.peak_return_5m, 1);
       tag.style.color = ring.style.borderColor = color;
       return { tag, ring, t, px: b ? b.c : null, up: e.direction === "up" };
@@ -879,6 +879,31 @@
       return [...m.values()].sort((a, b) => (a.t < b.t ? -1 : 1));
     };
     return { ...d, bars: merge(d.bars, RELAY.bars), kosdaq: merge(d.kosdaq, RELAY.kq) };
+  }
+
+  /** 아직 기록되지 않은 장중 급등·급락을 받은 1분봉으로 바로 찾음 (기록은 5분 유지된 뒤 정기 수집 때 생김: core/detector.py intraday_events와 같은 기준).
+   *  이미 기록된 움직임이 더 이어지면 그 기록의 값만 새로 하고, 아니면 now 표시를 단 임시 항목을 더함. 움직임의 40% 넘게 되돌아가면 사라짐 */
+  function withLiveMoves(events, bars, prevClose, date) {
+    const r = STATUS && STATUS.rules, live = liveFor(date), rows = bars.filter((b) => b.v > 0), end = rows[rows.length - 1];
+    if (!r || !live || !live.open || !end || end.t.slice(11) >= "15:20") return events;
+    const th = r.watch_pct / 100, from = toTime(end.t) - r.window_min * 60;
+    const mid = (i) => { const x = rows.slice(Math.max(0, i - 1), i + 2).map((b) => b.c).sort((a, b) => a - b); return x.length > 2 ? x[1] : (x[0] + x[x.length - 1]) / 2; };   // 체결 한 건으로 튄 값은 뺌
+    const p = rows.map((b, i) => ({ t: b.t, c: i === rows.length - 1 ? b.c : mid(i) }));
+    if (prevClose) p.unshift({ t: `${date}T08:59`, c: prevClose });
+    const win = p.filter((x) => toTime(x.t) >= from), last = win[win.length - 1];
+    let out = events;
+    for (const [dir, s] of [["up", 1], ["down", -1]]) {
+      const far = (list, k) => list.reduce((m, x) => (k * (x.c - m.c) > 0 ? x : m));
+      const a = far(win, -s), k = far(win.slice(win.indexOf(a)), s), move = k.c / a.c - 1;
+      if (s * move < th || s * (last.c / a.c - 1) < 0.6 * th) continue;
+      const old = out.find((e) => !isDaily(e) && e.tier !== "요청" && e.direction === dir && e.last_ts >= a.t);
+      const tier = (m) => (Math.abs(m) >= r.move_pct / 100 ? "일반" : "관찰");
+      if (old) {
+        const top = p.find((x) => x.t === old.peak_ts), m = top && k.t > old.peak_ts ? k.c / top.c * (1 + old.peak_return_5m) - 1 : 0;
+        if (s * m > s * old.peak_return_5m) out = out.map((e) => (e === old ? { ...e, peak_ts: k.t, last_ts: last.t, peak_return_5m: m, tier: tier(m) } : e));
+      } else out = [...out, { now: true, direction: dir, start_ts: a.t, last_ts: last.t, peak_ts: k.t, peak_return_5m: move, tier: tier(move) }];
+    }
+    return out;
   }
 
   // 현재 하루 수치와 저장된 분석 근거는 별개다. 장 마감 뒤에도 메인과 상세는 같은 시세를 쓴다.
@@ -1505,9 +1530,10 @@
       const moreOpen = silent && !!$(".mv-more[open]", el);      // 보는 중에 새 자료가 와도 목록 창을 닫지 않음
       el.innerHTML = nav + `<article class="day-card rc-day">${dayCardHtml(d, [], ds === latest)}</article>`;
       const art = $(".rc-day", el);
+      const evs = coarseIv ? d.events : withLiveMoves(d.events, d.bars, d.prev_close, ds);
       const closed = d.bars[d.bars.length - 1].t.slice(11) >= "15:30";
       chart = priceVolumeChart($(".day-chart", art), null, d.bars, {
-        events: d.events.filter((e) => !isDaily(e)), prevClose: d.prev_close, interactive: false, onEvent: (id) => openEvent(id),
+        events: evs.filter((e) => !isDaily(e)), prevClose: d.prev_close, interactive: false, onEvent: (id) => id && openEvent(id),
         // 같은 내용 묶음도 매체별 기사마다 그 기사가 나온 시각에 표시 (그날 나온 것만)
         news: [...(artDay[ds] || []).filter((r) => !r.untimed).map((r) => ({ ts: r.ts, k: r.k, title: r.office ? `${r.office} · ${r.title}` : r.title, id: r.id })),
           ...(discDay[ds] || []).filter((x) => !x.untimed).map((x) => ({ ts: x.ts, k: "disc", title: x.title, id: x.id }))],
@@ -1519,9 +1545,9 @@
       // 5건부터는 크게 움직인 4건 + 'N건 더' → 모두 담긴 작은 목록 창이 차트 위에 겹쳐 뜸 (차트·소식 자리는 그대로)
       const bar = document.createElement("div");
       bar.className = "chart-tools";
-      const moves = d.events.filter((e) => !isDaily(e)).sort((x, y) => (x.start_ts < y.start_ts ? -1 : 1));
-      const top = [...moves].sort((x, y) => Math.abs(y.peak_return_5m) - Math.abs(x.peak_return_5m)).slice(0, 4);
-      const mv = (e) => `<button type="button" class="mv" data-id="${e.id}" title="눌러서 자세히"><i class="${sgnCls(e.peak_return_5m)}"></i><span>${kindOf(e)}</span><span class="muted">${hhmm(e.peak_ts || e.start_ts)}</span><b class="${sgnCls(e.peak_return_5m)}">${pct(e.peak_return_5m, 1)}</b></button>`;
+      const moves = evs.filter((e) => !isDaily(e)).sort((x, y) => !!x.now - !!y.now || (x.start_ts < y.start_ts ? -1 : 1));
+      const top = [...moves].sort((x, y) => !!y.now - !!x.now || Math.abs(y.peak_return_5m) - Math.abs(x.peak_return_5m)).slice(0, 4);
+      const mv = (e) => `<${e.now ? 'span class="mv now" title="지금 움직이는 중입니다. 5분 넘게 유지되면 기록으로 남고 자세히 볼 수 있습니다"' : `button type="button" class="mv" data-id="${e.id}" title="눌러서 자세히"`}><i class="${sgnCls(e.peak_return_5m)}"></i><span>${kindOf(e)}${e.now ? " 진행 중" : ""}</span><span class="muted">${hhmm(e.peak_ts || e.start_ts)}</span><b class="${sgnCls(e.peak_return_5m)}">${pct(e.peak_return_5m, 1)}</b></${e.now ? "span" : "button"}>`;
       if (moves.length) bar.innerHTML = `<div class="moves">${moves.filter((e) => top.includes(e)).map(mv).join("")}${moves.length > 4
         ? `<details class="mv-more"${moreOpen ? " open" : ""}><summary>${moves.length - 4}건 더</summary><div class="mv-list"><small class="muted">급등·급락 ${moves.length}건</small>${moves.map(mv).join("")}</div></details>` : ""}</div>`;
       // 차트 오른쪽 위 'KOSDAQ 겹쳐 보기' 스위치 (KOSDAQ 분봉·전일 종가가 있을 때만)
