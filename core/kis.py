@@ -268,6 +268,19 @@ def investors_range(code: str, start: str, end: str) -> list[dict]:
     return [out[k] for k in sorted(out)]
 
 
+def investor_estimate(code: str) -> dict | None:
+    """장중 외국인·기관 추정 순매수 누계, 가장 최근 집계 {slot, foreign, organ} (종목별 외인기관 추정가집계, HHPTJ04160200).
+    slot(입력 구분): 1 = 09:30(외국인만), 2 = 10:00, 3 = 11:20, 4 = 13:20, 5 = 14:30. 응답에 날짜가 없음"""
+    rows = _get("/uapi/domestic-stock/v1/quotations/investor-trend-estimate", "HHPTJ04160200",
+                {"MKSC_SHRN_ISCD": code}).get("output2") or []
+    r = max(rows, key=lambda x: _num(x.get("bsop_hour_gb")) or 0, default=None)
+    slot = r and _num(r.get("bsop_hour_gb"))
+    if not slot:
+        return None
+    return {"slot": slot, "foreign": _num(r.get("frgn_fake_ntby_qty")),
+            "organ": _num(r.get("orgn_fake_ntby_qty")) if slot > 1 else None}
+
+
 def members(code: str, market: str = "J") -> dict:
     """거래원(회원사) 그날 누적: 거래소가 공개하는 매수 상위 5곳·매도 상위 5곳 (주식현재가 회원사, FHKST01010600)."""
     o = _get("/uapi/domestic-stock/v1/quotations/inquire-member", "FHKST01010600",

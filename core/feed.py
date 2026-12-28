@@ -384,10 +384,37 @@ def snapshot_traders(code: str, now: datetime | None = None) -> int:
         if info.get("foreign_buy") is not None or info.get("foreign_sell") is not None:
             conn.execute("INSERT OR REPLACE INTO broker_foreign_snapshots(symbol, ts, buy, sell) VALUES (?, ?, ?, ?)",
                          (code, ts, info.get("foreign_buy"), info.get("foreign_sell")))
-    # 함께 주는 외국계 창구 합계 (장중 순매수 칸용 — 거래소 개인·외국인·기관 확정치는 장 마감 뒤에만 나옴)
-    set_state(f"foreign_est:{code}", json.dumps({"date": now.date().isoformat(), "ts": ts,
-                                                  "buy": info.get("foreign_buy"), "sell": info.get("foreign_sell")}))
     return len(rows)
+
+
+EST_SLOTS = (time(9, 30), time(10, 0), time(11, 20), time(13, 20), time(14, 30))      # 추정가집계가 나오는 시각
+
+
+def _investor_est(code: str, now: datetime) -> dict:
+    s = get_state(f"investor_est:{code}")
+    est = json.loads(s["value"]) if s and s.get("value") else {}
+    return est if est.get("date") == now.date().isoformat() else {"date": now.date().isoformat()}
+
+
+def investor_est_due(code: str, now: datetime) -> bool:
+    """새 집계가 나왔을 시각인데 아직 못 받았으면 물음. 늦게 나오면 10분마다 다시 (한투 호출을 하루 몇 번으로)."""
+    est = _investor_est(code, now)
+    return est.get("slot", 0) < sum(t <= now.time() for t in EST_SLOTS) and (
+        not est.get("tried") or now - datetime.fromisoformat(est["tried"]) >= timedelta(minutes=10))
+
+
+def sync_investor_est(code: str, now: datetime) -> int:
+    """장중 외국인·기관 추정 순매수 (거래소 확정치는 장 마감 뒤에만 나옴). 받은 집계 차례를 돌려줌."""
+    from . import kis
+    key, est = f"investor_est:{code}", _investor_est(code, now)
+    est["tried"] = now.isoformat()
+    set_state(key, json.dumps(est))
+    got = kis.investor_estimate(code)
+    # 응답에 날짜가 없어, 아직 나올 때가 아닌 차례면 어제 값 → 버림
+    if got and est.get("slot", 0) < got["slot"] <= sum(t <= now.time() for t in EST_SLOTS):
+        set_state(key, json.dumps({**est, **got}))
+        return got["slot"]
+    return 0
 
 
 def save_trader_daily(code: str, info: dict, date: str):

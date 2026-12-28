@@ -1057,10 +1057,11 @@
     const discN = count(discs.filter((x) => x.ts && MAIN_DISC.has(x.pblntf)), (x) => x.ts.slice(0, 10));
     const won = (v) => (v == null ? "-" : Math.round(v).toLocaleString("ko-KR"));
     const net = (v) => (v == null ? "-" : `<span class="${sgnCls(v)}">${v > 0 ? "+" : ""}${Math.round(v).toLocaleString("ko-KR")}</span>`);
+    const netEst = (x, k) => (x[k] == null && x.investor_est?.[k] != null ? `<small class="muted">추정</small> ${net(x.investor_est[k])}` : net(x[k]));      // 장중: 확정치가 나오기 전까지 추정치
     const inRange = () => spanRows(daily, daysState);
     // 제목 [이름, 단위, 정렬할 값]: 누르면 큰 값부터, 한 번 더 누르면 작은 값부터
     const DAY_COLS = [["날짜", "", (x) => Date.parse(x.date)], ["고가", "", (x) => x.high], ["저가", "", (x) => x.low], ["종가", "", (x) => x.close], ["등락", "", (x) => x.change],
-      ["거래량", "", (x) => x.volume], ["거래대금", "억", (x) => x.value], ["외국인", "순매수", (x) => x.foreign], ["기관", "순매수", (x) => x.organ], ["개인", "순매수", (x) => x.individual],
+      ["거래량", "", (x) => x.volume], ["거래대금", "억", (x) => x.value], ["외국인", "순매수", (x) => x.foreign ?? x.investor_est?.foreign], ["기관", "순매수", (x) => x.organ ?? x.investor_est?.organ], ["개인", "순매수", (x) => x.individual],
       ["보도자료", "", (x) => prN[x.date] || 0], ["외부 기사", "", (x) => extN[x.date] || 0], ["주요 공시", "", (x) => discN[x.date] || 0]];
     box.innerHTML = `<section class="panel rec-card days-card"><div class="rec-top">${viewSeg("days")}${periodHtml(daily)}
         <div class="rec-tabs" role="tablist">${REC_RANGES.map(([v, t]) => `<button type="button" data-drange="${v}" aria-pressed="${daysState.range === v}">${t}</button>`).join("")}</div></div>
@@ -1109,7 +1110,7 @@
           <td class="num">${won(x.high)}</td><td class="num">${won(x.low)}</td><td class="num">${won(x.close)}</td>
           <td class="num ${sgnCls(x.change)}">${x.change == null ? "-" : pct(x.change)}</td><td class="num">${won(x.volume)}</td>
           <td class="num">${eok(x.value)}</td>
-          <td class="num">${net(x.foreign)}</td><td class="num">${net(x.organ)}</td><td class="num">${net(x.individual)}</td>
+          <td class="num">${netEst(x, "foreign")}</td><td class="num">${netEst(x, "organ")}</td><td class="num">${net(x.individual)}</td>
           <td class="num">${prN[x.date] || ""}</td><td class="num">${extN[x.date] || ""}</td><td class="num">${discN[x.date] || ""}</td></tr>${openDays.has(x.date) ? moreRow(x) : ""}`).join("");
     }
     draw();
@@ -1199,10 +1200,10 @@
           volume: rq.volume || lb.reduce((s, b) => s + (b.v || 0), 0), value: now && /억$/.test(STATUS.quote.value_text) ? parseFloat(STATUS.quote.value_text) * 1e8 : null, change: now ? now.chg : base ? close / base - 1 : null,
           kosdaq: kq != null ? kq : kc && last.kosdaq_close ? kc / last.kosdaq_close - 1 : null, kosdaq_close: kc,
           foreign: null, organ: null, individual: null, foreign_ratio: null, themes: lv.themes || null, theme_info: lv.theme_info || null,
-          foreign_est: lv.foreign_est || null, traders: lv.traders_live || null, live: true });
+          investor_est: lv.investor_est || null, traders: lv.traders_live || null, live: true });
         DAY_ROWS[lv.date] = daily[daily.length - 1];
-      } else if (lv && lv.date === last.date && lv.foreign_est && last.individual == null && last.foreign == null && last.organ == null) {
-        daily[daily.length - 1] = DAY_ROWS[last.date] = { ...last, foreign_est: lv.foreign_est };       // 장 마감 뒤 일봉은 생겼지만 거래소 개인·외국인·기관 확정치는 아직 → 장중 추정을 이어서 보여 줌
+      } else if (lv && lv.date === last.date && lv.investor_est && last.individual == null && last.foreign == null && last.organ == null) {
+        daily[daily.length - 1] = DAY_ROWS[last.date] = { ...last, investor_est: lv.investor_est };       // 장 마감 뒤 일봉은 생겼지만 거래소 개인·외국인·기관 확정치는 아직 → 장중 추정을 이어서 보여 줌
       }
     } catch (_) {}
     return daily;
@@ -1368,14 +1369,14 @@
         return `<div title="${b ? `${esc(b.date)} 종가 ${won(b.close)}원 → ${esc(ds)} ${won(close)}원` : "비교할 이전 기록 없음"}"><small>${label} 수익률</small><b class="${sgnCls(v)}">${v == null ? "-" : arrow + (Math.abs(v) * 100).toFixed(2) + "%"}</b></div>`;
       };
       const inv = px.individual != null || px.foreign != null || px.organ != null;
-      // 장중: 거래소 개인·외국인·기관은 장 마감 뒤에만 나오므로, 외국인 자리에 증권사 외국계 창구 추정(매수 − 매도)
-      const fe = !inv && px.foreign_est && px.foreign_est.date === ds && px.foreign_est.buy != null ? px.foreign_est : null;
+      // 장중: 거래소 개인·외국인·기관은 장 마감 뒤에만 나오므로, 그 전에는 외국인·기관 추정치 (한투 추정가집계)
+      const est = !inv && px.investor_est, EST = ' <em class="muted">추정</em>';
       return `<h4>${mdOf(ds)} 주요 숫자 ${tip("", ["시가·고가·저가는 거래소 정규장(09:00~15:30) 기준입니다."])}</h4>
         <div class="rs-52"><div class="rs-bar"><i style="left:${(pos * 100).toFixed(1)}%"></i></div>
           <div class="rs-52l"><span>${full ? "52주" : "기록 중"} 최저 <b>${won(lo52)}</b></span><span>최고 <b>${won(hi52)}</b></span></div></div>
         <dl class="rs-kv">${kv("기준가", base ? won(base) : "-")}${kv("시가", colored(op))}${kv("고가", colored(hi))}${kv("저가", colored(lo))}</dl>
         <div class="rs-inv">${inv ? `<div><small>개인</small><b>${signed(px.individual)}</b></div><div><small>외국인</small><b>${signed(px.foreign)}</b></div><div><small>기관</small><b>${signed(px.organ)}</b></div>`
-          : fe ? `<div><small>개인</small><b class="muted">-</b></div><div><small>외국인 <em class="muted">추정</em> ${tip("", [`${fe.ts ? `${hhmm(fe.ts)} 기준 ` : ""}외국계 창구 추정입니다.`, "개인·기관과 거래소 확정치는 장 마감 뒤에 나옵니다."])}</small><b>${signed(fe.buy - fe.sell)}</b></div><div><small>기관</small><b class="muted">-</b></div>`
+          : est ? `<div><small>개인</small><b class="muted">-</b></div><div><small>외국인${EST} ${tip("", [`${["09:30", "10:00", "11:20", "13:20", "14:30"][est.slot - 1]}쯤 집계한 추정치입니다.`, "하루 다섯 번 바뀌며, 개인과 거래소 확정치는 장 마감 뒤에 나옵니다."])}</small><b>${signed(est.foreign)}</b></div><div><small>기관${EST}</small><b>${signed(est.organ)}</b></div>`
           : `<p class="muted">개인·외국인·기관은 장 마감 뒤 집계</p>`}</div>
         <div class="rs-ret">${ret(1, "1개월")}${ret(3, "3개월")}${ret(12, "1년")}</div>
         <div class="rs-now b-seg">${segHtml()}</div>`;

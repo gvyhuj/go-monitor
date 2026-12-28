@@ -74,6 +74,11 @@ async function main() {
       assert.equal(await up.count(), 1);      // 같은 움직임이 두 번 나오지 않음
       assert.equal(await page.locator(".mv.now").count(), 0);
     },
+    async "외국인·기관 추정"() {
+      const { page } = await open(live, "2026-10-29T09:31:20+09:00");
+      await page.locator(".rs-inv", { hasText: "외국인" }).waitFor();
+      assert.match((await page.locator(".rs-inv").innerText()).replace(/\s+/g, " "), /개인 - 외국인 추정 .*\+8,000 기관 추정 [−-]1,200/);
+    },
     async "끊겨도 소식 유지"() {
       const s = await open(live, "2026-10-29T09:31:20+09:00"), { page } = s;
       const count = async () => (await page.locator("#q-news b").allInnerTexts()).map(Number).reduce((a, b) => a + b, 0);
