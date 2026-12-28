@@ -731,6 +731,13 @@ async function main() {
       await page.locator("#dash-office.mv-grow .dash-row .bar").first().waitFor({ state: "attached" });
       assert.ok(await page.locator("#dash-office .dash-row .bar").first().evaluate((el) => el.getAnimations().length > 0), "막대 자라기");
       assert.ok(await page.locator("#dash-office .ct b[data-count]").count() > 0);
+      // 기자명이 없는 기사는 기자 자리에 '-' (대시보드 목록·검색 결과)
+      assert.match(await page.locator("#dash-list li").first().innerText(), / · - · /);
+      await page.locator("#dash-reporter .dash-row", { hasText: "홍길동" }).click();
+      assert.match(await page.locator("#dash-list").innerText(), /3분기 실적 설명회 개최[\s\S]* · 홍길동 기자 · /);
+      assert.doesNotMatch(await page.locator("#dash-list").innerText(), / · - · /);
+      await page.goto(`${base}/#/search/${encodeURIComponent("렌즈 수주")}`);
+      assert.match(await page.locator("#search-out li", { hasText: "반도체 장비용 렌즈 수주" }).first().innerText(), / · -(\s|$)/);
       await page.goto(`${base}/#/days`);
       await page.locator("#days-body tr").first().waitFor();
       assert.deepEqual(errors, []);

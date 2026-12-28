@@ -2457,7 +2457,6 @@
     if (dim === "month") return r.ts.slice(0, 7) || "-";
     if (dim === "quarter") return y ? `${y} ${Math.ceil(m / 3)}분기` : "-";
     if (dim === "year") return y || "-";
-    if (dim === "reporter") return r.reporter || "(미확인)";
     return r[dim] || "-";
   };
   // 한 기준(dim)으로 세기: [{key, n, by: {구분: 건수}}] 많은 순 (시간 기준은 시간 순)
@@ -2625,7 +2624,7 @@
       $("#dash-list").innerHTML = shown.slice(pg.feed * DASH_PER, (pg.feed + 1) * DASH_PER).map((r) => `<li><div>
         <a href="#/pr/${esc(r.lead)}" class="t">${esc(r.title)}</a>
         <div class="meta"><span class="ktag ${r.kind === "자사 보도자료" ? "k-pr" : "k-ext"}">${r.kind === "자사 보도자료" ? "보도자료" : "외부"}</span>
-          <span class="muted">${r.ts.slice(0, 10)} ${hhmm(r.ts)} · ${esc(r.office)}${r.reporter ? ` · ${esc(r.reporter)} 기자` : ""} · ${esc(r.topic)}</span>
+          <span class="muted">${r.ts.slice(0, 10)} ${hhmm(r.ts)} · ${esc(r.office)} · ${r.reporter ? `${esc(r.reporter)} 기자` : "-"} · ${esc(r.topic)}</span>
           ${r.url ? `<a class="muted" href="${esc(r.url)}" target="_blank" rel="noopener">원문</a>` : ""}</div></div></li>`).join("")
         || `<li class="empty"><strong>조건에 맞는 기사가 없습니다.</strong></li>`;
     }
@@ -3734,7 +3733,7 @@
     const dayRow = (x) => `<li><a href="#/day/${esc(x.date)}"><span class="al-meta"><span class="num ${sgnCls(x.change)}">${x.change == null ? "-" : pct(x.change)}</span><span class="muted">KOSDAQ ${x.kosdaq == null ? "-" : pct(x.kosdaq)} · 거래량 ${Math.round(x.volume || 0).toLocaleString("ko-KR")}주</span></span><span class="t">${x.date.slice(0, 4)}년 ${dayLabel(x.date)} <span class="search-go-t">1일 차트 →</span></span></a></li>`;
     const html = notice
       + sec("날짜", days.length, days.slice(0, 300).map(dayRow).join("") + more(days.length, 300), monthLink)
-      + sec("기사", arts.length, arts.slice(0, 80).map((a) => li(`#/pr/${esc(a.id)}`, `${kindTag({ kind: a.kind })}<span class="muted">${dayLabel(a.ts)} ${hhmm(a.ts)} · ${esc(a.office || "")}${a.reporter ? ` · ${esc(a.reporter)} 기자` : ""}</span>`, a.title)).join("") + more(arts.length, 80))
+      + sec("기사", arts.length, arts.slice(0, 80).map((a) => li(`#/pr/${esc(a.id)}`, `${kindTag({ kind: a.kind })}<span class="muted">${dayLabel(a.ts)} ${hhmm(a.ts)} · ${esc(a.office || "")} · ${a.reporter ? `${esc(a.reporter)} 기자` : "-"}</span>`, a.title)).join("") + more(arts.length, 80))
       + sec("공시", discs.length, discs.slice(0, 80).map((x) => li(`#/pr/${esc(x.id)}`, `<span class="ktag k-disc">공시</span><span class="muted">${dayLabel(x.ts)} ${x.untimed ? "시각 미상" : hhmm(x.ts)} · ${esc(x.filer || "")}</span>`, x.title)).join("") + more(discs.length, 80));
     const kindLabel = mv ? `하루 등락 ${mv.sign === "-" ? `−${(mv.v * 100).toFixed(1)}% 이하` : `+${(mv.v * 100).toFixed(1)}% 이상`} · 그날 소식 포함`
       : dt ? `날짜로 찾음 · “${q}”` : `제목·매체·기자·제출인에서 찾음 · “${q}”`;
