@@ -86,6 +86,7 @@ def main(out: Path) -> None:
             conn.execute("INSERT INTO articles(id,symbol,ts,office,title,url,category,mention,story,first_seen) "
                          "VALUES (?,?,?,?,?,?,?,?,?,?)",
                          (aid, SYMBOL, ts, office, title, f"https://example.org/{aid}", category, "제목", aid, ts))
+        conn.execute("UPDATE articles SET reporter='홍길동' WHERE id='2002'")     # 나머지는 기자명 없음
         # 8개 기사에 동일 URL 두 건이 중복 수집되어도 8개만 표시·집계.
         for i in range(9):
             aid, ts = f"210{i}", f"2026-10-22T10:{6 + i:02d}"
