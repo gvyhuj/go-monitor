@@ -66,7 +66,24 @@ async function main() {
       return [n(document.querySelector("#days-avg tr").cells[2]), Math.round(v.reduce((a, b) => a + b, 0) / v.length)]; });
     assert.equal(avgVol, want);
     assert.equal(td[1], "11,000", "고가가 현재가보다 낮지 않음");
-    console.log("일별 표 장중 오늘 줄 검증 통과: 바로 열어도 보임 · 열어 둔 동안 저절로 새 값");
+    // 아래로 내려도 제목 줄은 화면 맨 위에 남고, 좌우로 밀면 칸과 함께 움직임 (2026-12-28)
+    for (const [w, h] of [[1440, 500], [390, 600]]) {
+      await p2.setViewportSize({ width: w, height: h });
+      const look = async (y, x) => { await p2.evaluate(([top, left]) => { scrollTo(0, top); document.querySelector(".days-wrap").scrollLeft = left; }, [y, x]); await p2.waitForTimeout(150);
+        return p2.evaluate(() => {
+          const seen = [...document.querySelectorAll(".days-card th")].filter((t) => /^종가|^거래량/.test(t.textContent)).map((t) => [t, t.getBoundingClientRect()])
+            .filter(([t, r]) => { const e = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2); return e && t.contains(e); });
+          const td = document.querySelector("#days-body tr").cells;
+          return seen.map(([t, r]) => { const c = td[t.cellIndex].getBoundingClientRect(); return { top: Math.round(r.top), off: Math.abs(r.left - c.left) + Math.abs(r.right - c.right) }; });
+        }); };
+      const y = await p2.evaluate(() => scrollY + document.querySelector("#days-body").getBoundingClientRect().top + 150);
+      for (const x of w < 500 ? [0, 200] : [0]) {
+        const got = await look(y, x);
+        assert.ok(got.length && got.every((g) => g.top === 0 && g.off < 2), `${w}px ${x}: 제목 줄이 고정되지 않거나 칸과 어긋남 ${JSON.stringify(got)}`);
+      }
+      assert.ok((await look(0, 0)).every((g) => g.off < 2));
+    }
+    console.log("일별 표 장중 오늘 줄 검증 통과: 바로 열어도 보임 · 열어 둔 동안 저절로 새 값 · 제목 줄 고정");
   } finally { await browser.close(); server.close(); await fs.rm(dir, { recursive: true, force: true }); }
 }
 main().catch((e) => { console.error(e); process.exit(1); });

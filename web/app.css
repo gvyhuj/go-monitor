@@ -946,7 +946,7 @@ section.evidence > .d-block:first-of-type { margin-top: 18px; }
 .dash-seg.seg a { display: inline-flex; align-items: center; gap: 6px; padding: 6px 14px; font-size: 13.5px; font-weight: 600; color: var(--ink-2); text-decoration: none; white-space: nowrap; }
 .dash-seg svg { width: 15px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
 @media (max-width: 720px) { .rec-top { gap: 8px; } .dash-seg span { display: none; } .dash-seg.seg a { padding: 8px 10px; } .dash-seg svg { width: 18px; height: 20px; }
-  .rec-top .rec-tabs { flex: 1 1 0; } .rec-top .rec-tabs button { flex: 1 1 auto; padding: 6px 4px; } .rec-top .rec-period { order: 1; flex: 1; } .rec-top .rec-period input { flex: 1; } .rec-period ::-webkit-datetime-edit, .rec-period ::-webkit-date-and-time-value { text-align: center; } .days-card .days-wrap { margin: 0 -20px; } }      /* 폰: 표는 칸 폭을 끝까지 씀 */
+  .rec-top .rec-tabs { flex: 1 1 0; } .rec-top .rec-tabs button { flex: 1 1 auto; padding: 6px 4px; } .rec-top .rec-period { order: 1; flex: 1; } .rec-top .rec-period input { flex: 1; } .rec-period ::-webkit-datetime-edit, .rec-period ::-webkit-date-and-time-value { text-align: center; } .days-card :is(.days-wrap, .days-head) { margin: 0 -20px; } }      /* 폰: 표는 칸 폭을 끝까지 씀 */
 /* 차트 ↔ 일별 표로 바뀌는 동안에만 */
 .vt .rec-card { view-transition-name: rec-card; }
 .vt .dash-seg a[aria-pressed="true"] { view-transition-name: view-on; }
@@ -1022,6 +1022,10 @@ table.pivot tfoot th, table.pivot tfoot td, table.pivot .tot { font-weight: 700;
 .day-tg[aria-expanded="true"]::after { transform: rotate(180deg); }
 /* 날짜를 누르면 펼쳐지는 칸: 휴대폰에서 표를 옆으로 밀어도 화면 폭에 맞춰 제자리에 */
 .days-wrap { container-type: inline-size; }
+.days-head { position: sticky; top: 0; z-index: 4; height: 0; }
+.days-head > div { overflow: hidden; }
+.days-head table { table-layout: fixed; }
+.days-head th { box-sizing: border-box; }
 .days-table .day-more > td { padding: 0; background: var(--canvas); white-space: normal; }
 .day-more > td > div { position: sticky; left: 0; box-sizing: border-box; width: 100cqw; padding: 14px 16px 16px; display: grid; grid-template-columns: 1.2fr 1fr; gap: 14px 32px; }
 .day-more h4 { margin: 0 0 4px; font-size: 14px; }

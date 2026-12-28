@@ -1060,9 +1060,21 @@
     const inRange = () => spanRows(daily, daysState);
     box.innerHTML = `<section class="panel rec-card days-card"><div class="rec-top">${viewSeg("days")}${periodHtml(daily)}
         <div class="rec-tabs" role="tablist">${REC_RANGES.map(([v, t]) => `<button type="button" data-drange="${v}" aria-pressed="${daysState.range === v}">${t}</button>`).join("")}</div></div>
+      <div class="days-head" aria-hidden="true"><div><table class="days-table"></table></div></div>
       <div class="table-wrap days-wrap"><table class="days-table"><thead><tr>
         <th>날짜</th><th>고가</th><th>저가</th><th>종가</th><th>등락</th><th>거래량</th><th>거래대금 <small>(억)</small></th>
         ${["외국인", "기관", "개인"].map((k) => `<th>${k} <small>(순매수)</small></th>`).join("")}<th>보도자료</th><th>외부 기사</th><th>주요 공시</th></tr></thead><tbody id="days-avg"></tbody><tbody id="days-body"></tbody></table></div></section>`;
+    // 아래로 내려도 남는 제목 줄: 표는 좌우로 미는 칸 안이라 화면에 고정되지 않아, 같은 제목 줄을 표 위에 겹쳐 두고 칸 너비·좌우 위치를 맞춤
+    const wrap = $(".days-wrap", box), pin = $(".days-head > div", box), ths = [...wrap.querySelectorAll("thead th")];
+    pin.firstChild.append(wrap.querySelector("thead").cloneNode(true));
+    const fitHead = () => {
+      pin.firstChild.style.width = `${wrap.firstChild.getBoundingClientRect().width}px`;
+      pin.querySelectorAll("th").forEach((t, i) => { t.style.width = `${ths[i].getBoundingClientRect().width}px`; });
+      pin.scrollLeft = wrap.scrollLeft;
+    };
+    wrap.addEventListener("scroll", () => { pin.scrollLeft = wrap.scrollLeft; }, { passive: true });
+    const headRO = new ResizeObserver(fitHead);
+    ths.forEach((t) => headRO.observe(t));
     const eok = (v) => (v == null ? "-" : (v / 1e8).toLocaleString("ko-KR", { minimumFractionDigits: 1, maximumFractionDigits: 1 }));
     // 표 첫 줄: 고른 기간의 하루 평균 (아직 쌓이는 중인 장중 오늘은 뺌)
     const avgRow = (span) => {
