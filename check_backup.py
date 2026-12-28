@@ -7,6 +7,7 @@ python check_backup.py <백업 파일> [<백업 파일> ...]   (열쇠: GO_DATA_
 """
 from __future__ import annotations
 
+import json
 import os
 import sqlite3
 import sys
@@ -20,12 +21,15 @@ from core.sitebuild import decrypt, derive_key, unpack_db
 # (표, 날짜 칸) — 날짜 칸이 있으면 마지막 날짜도 확인
 TABLES = [("daily_bars", "date"), ("minute_bars", "ts"), ("articles", "ts"), ("disclosures", "ts"),
           ("events", "start_ts"), ("investor_daily", None), ("trader_daily", "date")]
-FRESH_DAYS = {"daily_bars": 7, "minute_bars": 7, "articles": 10}     # 이보다 오래되면 자료가 멈춘 것 (긴 연휴 감안)
+FRESH_DAYS = {"daily_bars": 7, "minute_bars": 7}     # 이보다 오래되면 자료가 멈춘 것 (긴 연휴 감안)
+# 기사는 열흘 넘게 안 나오기도 하므로 마지막 기사 날짜가 아니라 수집이 마지막으로 성공한 날을 봄 (쉬는 날에도 30분마다 수집)
+ARTICLE_KEY, ARTICLE_OK_DAYS = "collect:이 종목 기사", 1
 
 
 def check(path: Path, password: str, today: date) -> list[str]:
     raw = path.read_bytes()
     problems = []
+    extra = 0 if path.name == "monitor.db.enc" else 7       # 주간 백업은 최대 1주 전 것
     try:
         data = unpack_db(decrypt(derive_key(password, raw[:16]), raw[16:]))
     except Exception as e:  # noqa: BLE001
@@ -50,10 +54,16 @@ def check(path: Path, password: str, today: date) -> list[str]:
                 if n == 0 and table in ("daily_bars", "minute_bars", "articles"):
                     problems.append(f"{path.name}: {table} 표가 비어 있음")
                 lim = FRESH_DAYS.get(table)
-                if lim and path.name != "monitor.db.enc":       # 주간 백업은 최대 1주 전 것
-                    lim += 7
+                if lim:
+                    lim += extra
                 if lim and last and str(last)[:10] < (today - timedelta(days=lim)).isoformat():
                     problems.append(f"{path.name}: {table} 마지막 자료가 {str(last)[:10]} ({lim}일 넘게 멈춤)")
+            row = conn.execute("SELECT value FROM system_state WHERE key=?", (ARTICLE_KEY,)).fetchone()
+            ok_day = str((json.loads(row[0]) if row else {}).get("last_ok") or "")[:10]
+            lim = ARTICLE_OK_DAYS + extra
+            print(f"\n기사 수집 마지막 성공: {ok_day or '-'}")
+            if ok_day < (today - timedelta(days=lim)).isoformat():
+                problems.append(f"{path.name}: 기사 수집이 마지막으로 성공한 날이 {ok_day or '없음'} ({lim}일 넘게 멈춤)")
     return problems
 
 
