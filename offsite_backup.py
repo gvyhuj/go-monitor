@@ -1,7 +1,7 @@
 """GitHub 밖 백업 사본: 복원 시험을 통과한 최신 백업을 매주 Cloudflare KV에도 둠 (GitHub 계정·저장소를 잃을 때 대비).
 
 - GitHub Secrets의 DATA_KEY는 다시 볼 수 없으므로 사본은 사이트 비밀번호로 다시 잠금 → 사이트 비밀번호만 알면 열림
-- 프로그램 코드(zip)도 함께 둠. 최근 KEEP번 것만 남김 (무료 한도 1GB)
+- 프로그램 코드(zip)도 함께 둠. 최근 KEEP개만 남김 (무료 한도 1GB)
 
 python offsite_backup.py push <백업 파일> <되받을 폴더>   (GO_SITE_PASSWORD, GO_DATA_KEY, CLOUDFLARE_API_TOKEN, CLOUDFLARE_ACCOUNT_ID)
 python offsite_backup.py pull <받을 폴더>   (CLOUDFLARE_API_TOKEN, CLOUDFLARE_ACCOUNT_ID)
@@ -21,7 +21,7 @@ from core.sitebuild import decrypt, derive_key, encrypt
 
 KV_TITLE = "go-backup"           # 중계(go-relay) 저장소와 따로 둠: 어떤 Worker에도 연결하지 않음
 PART = 24 * 1024 * 1024          # KV 값 하나는 25MiB까지
-KEEP = 2
+KEEP = 1                         # 새 사본을 끝까지 확인한 뒤에 옛것을 지움
 
 
 def _base(token: str, aid: str) -> str:

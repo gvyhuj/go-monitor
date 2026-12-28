@@ -38,7 +38,7 @@ def test_copy_opens_with_site_password_and_old_ones_are_removed(kv, tmp_path):
     raw = ob.relock((tmp_path / "bk" / "monitor.db.enc").read_bytes(), "data-key", "site-pw")
     for stamp in ("20261214", "20261221", "20261228"):
         ob.push(raw, b"zip", "t", "a", stamp)
-    assert {n.split("-")[0] for n in kv} == {"20261221", "20261228"}
+    assert {n.split("-")[0] for n in kv} == {"20261228"}
     assert sum("20261228-db" in n for n in kv) > 1
     assert ob.pull(tmp_path / "got", "t", "a") == "20261228"
     assert sitebuild.restore_db(tmp_path / "got", tmp_path / "back.db", "site-pw")
