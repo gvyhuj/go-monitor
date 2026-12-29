@@ -72,7 +72,8 @@ class Collector:
         self.last_error = None
         # 원인 분석용 수집 시각
         self.daily_synced_on = None
-        self.market_days_on = None
+        self.market_days_on = None      # 휴장일을 받은 날짜
+        self.market_days_at = datetime.min
         self.last_trader_minute = None
         self.last_news_at = datetime.min
         self.last_discl_at = datetime.min
@@ -158,9 +159,11 @@ class Collector:
             self._safe("종목토론방(최근 2주)", board.sync_board, self.code, now - timedelta(days=15), 20)
 
         from core import kis
-        if kis.enabled() and now.hour >= 7 and self.market_days_on != today:      # 하루 한 번만, 실패해도 다음 날 (0시 무렵엔 한투가 자주 500)
-            self.market_days_on = today
-            self._safe("휴장일", feed.sync_market_days, today)
+        # 하루 한 번 (0시 무렵엔 한투가 자주 500이라 7시부터). 한투가 가끔 연결을 안 받아서, 못 받았으면 1시간 뒤 다시
+        if kis.enabled() and now.hour >= 7 and self.market_days_on != today and now - self.market_days_at >= timedelta(hours=1):
+            self.market_days_at = now
+            if self._safe("휴장일", feed.sync_market_days, today):
+                self.market_days_on = today
 
         if feed.is_market_window(now):
             minute = now.replace(second=0, microsecond=0)

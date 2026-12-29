@@ -28,20 +28,20 @@ def test_market_days_are_merged(tmpdb, monkeypatch):
     assert "2027-01-05" in db.get_state("market_days")["value"]       # 못 받아도 받아 둔 것은 그대로
 
 
-def test_asked_once_a_day_even_if_it_fails(tmpdb, monkeypatch):
+def test_asked_once_a_day_and_hourly_until_it_works(tmpdb, monkeypatch):
     asked = []
     monkeypatch.setattr(kis, "enabled", lambda: True)
     monkeypatch.setattr(feed, "is_market_window", lambda now: False)
 
-    def fail(day):
-        asked.append(day)
-        raise kis.KisError("500")
-    monkeypatch.setattr(feed, "sync_market_days", fail)
+    def sync(day):
+        asked.append(now.strftime("%H:%M"))
+        if now.hour < 8:
+            raise kis.KisError("timed out")
+        return 20
+    monkeypatch.setattr(feed, "sync_market_days", sync)
     c = monitor.Collector("X", monitor.logging.getLogger("t"))
-    c.daily_synced_on = date(2027, 1, 4)
-    for h in (0, 6, 7, 8, 23):
-        now = datetime(2027, 1, 4, h, 30)
-        c.last_news_at = c.last_investor_at = now
-        c.eod_theme_on = c.eod_daily_on = c.eod_traders_on = c.overseas_on = now.date()
+    c.daily_synced_on = c.eod_theme_on = c.eod_daily_on = c.eod_traders_on = c.overseas_on = date(2027, 1, 4)
+    for hm in ((0, 30), (6, 50), (7, 5), (7, 20), (8, 10), (9, 30), (23, 0)):
+        now = c.last_news_at = c.last_investor_at = datetime(2027, 1, 4, *hm)
         c.collect_context(now)
-    assert asked == [date(2027, 1, 4)]
+    assert asked == ["07:05", "08:10"]        # 못 받으면 1시간 뒤 한 번 더, 받으면 그날은 끝
