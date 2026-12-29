@@ -185,6 +185,17 @@ def index_quote(no: str = KOSDAQ_INDEX) -> dict:
             "rate": _num(o.get("bstp_nmix_prdy_ctrt"))}
 
 
+def market_days(day: str) -> dict[str, bool]:
+    """그날(YYYY-MM-DD)부터의 날짜별 개장 여부 (임시 공휴일 포함). 한투 부탁대로 하루 한 번만 부를 것."""
+    rows = _get("/uapi/domestic-stock/v1/quotations/chk-holiday", "CTCA0903R",
+                {"BASS_DT": day.replace("-", ""), "CTX_AREA_FK": "", "CTX_AREA_NK": ""}).get("output") or []
+    out = {f"{d[:4]}-{d[4:6]}-{d[6:]}": r["opnd_yn"] == "Y" for r in rows
+           if len(d := r.get("bass_dt") or "") == 8 and r.get("opnd_yn") in ("Y", "N")}
+    if not out:
+        raise KisError("휴장일: 빈 응답")
+    return out
+
+
 def investors(code: str) -> list[dict]:
     rows = _get("/uapi/domestic-stock/v1/quotations/inquire-investor", "FHKST01010900",
                 {"FID_COND_MRKT_DIV_CODE": "J", "FID_INPUT_ISCD": code}).get("output") or []

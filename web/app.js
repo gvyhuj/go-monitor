@@ -3129,7 +3129,7 @@
       <div class="disc-pop-act">${x.url ? `<a class="btn small primary" href="${esc(x.url)}" target="_blank" rel="noopener">${src}에서 원문 보기</a>` : ""}${x.id ? `<a class="btn small" href="#/pr/${esc(x.id)}" data-pop-close>공시 화면으로</a>` : ""}<button type="button" class="btn small" data-pop-close>닫기</button></div></div>`;
     dlg.showModal();
   }
-  // 거래소가 쉬는 평일 (주말 제외). 해마다 다음 해 날짜를 더함
+  // 거래소가 쉬는 평일. 날마다 한투에서 받은 개장·휴장일(STATUS.market_days, 임시 공휴일 포함)이 먼저이고, 거기 없는 날짜만 이 목록으로 봄
   const KRX_CLOSED = new Set(["2026-12-31", "2027-01-01", "2027-02-08", "2027-02-09", "2027-03-01", "2027-05-03", "2027-05-05", "2027-05-13", "2027-07-19",
     "2027-08-16", "2027-09-14", "2027-09-15", "2027-09-16", "2027-10-04", "2027-10-11", "2027-12-27", "2027-12-31"]);
   // 단기과열종목 지정·지정 연장 공시(장 마감 뒤 나옴) → 다음 거래일부터 3거래일. 거래정지된 날도 기간에 들어감
@@ -3138,7 +3138,7 @@
     while (out.length < n) {
       d.setUTCDate(d.getUTCDate() + 1);
       const s = d.toISOString().slice(0, 10);
-      if (d.getUTCDay() % 6 && !KRX_CLOSED.has(s)) out.push(s);
+      if (((STATUS && STATUS.market_days) || {})[s] ?? (d.getUTCDay() % 6 && !KRX_CLOSED.has(s))) out.push(s);
     }
     return out;
   }
@@ -3874,8 +3874,7 @@
     // 처음 그리기 전에 실시간 값을 먼저 받아 둠 (정기 실행 때의 지난 값이 잠깐 보였다 바뀌지 않게). 장중이 아니거나 1.5초 안에 안 오면 그냥 그림
     // 첫 화면은 실시간 값을 기다리지 않고 바로 그림 (중계는 한투를 1초 간격으로 4번 물어 3초 넘게 걸릴 수 있음). 값이 오면 숫자만 바뀜
     const y = restoreView();
-    refreshStatus().then(() => { relayTick(); return route(); }).then(() => { if (y) window.scrollTo(0, y); });
-    singlePricePopup().catch(() => {});
+    refreshStatus().then(() => { relayTick(); singlePricePopup().catch(() => {}); return route(); }).then(() => { if (y) window.scrollTo(0, y); });
     setInterval(refreshStatus, STATIC ? 30000 : 10000);
     setInterval(relayTick, 15000);        // 장중에만 실제로 물음 (계정 보호: 15초 간격, 중계도 15초에 한 번까지만 한투를 부름)
     let resuming = false;

@@ -146,6 +146,8 @@ def main(out: Path) -> None:
         db.set_state(f"quote:{SYMBOL}", json.dumps({"price": 10000, "change": -200, "change_pct": -1.96, "open": 10100, "high": 10150, "low": 9900,
                      "volume": 121575, "value_text": "17.70억", "market_status": "CLOSE" if end else "OPEN",
                      "traded_at": f"2026-10-29T{'15:30' if end else '09:41'}:00", "fetched_at": f"2026-10-29T{'15:40' if end else '09:41'}:05"}))
+    if os.environ.get("GO_FIXTURE_SINGLE"):          # 10/30이 임시 공휴일이 됨 (코드의 휴장일 목록에는 없는 날)
+        db.set_state("market_days", json.dumps({"2026-10-29": True, "2026-10-30": os.environ["GO_FIXTURE_SINGLE"] != "holiday"}))
     db.set_state("relay:info", json.dumps({"url": "https://go-relay.test.workers.dev", "auth": "RELAY-AUTH", "ns": "ns", "fp": "x"}))
     items = sitebuild.refresh_items(datetime(2026, 10, 28, 18, 0))
     sitebuild.build(out, PASSWORD, SALT, items)

@@ -581,6 +581,16 @@ def sync_investor(code: str) -> int:
     return len(rows)
 
 
+def sync_market_days(today: date) -> int:
+    """거래소 개장·휴장일을 받아 쌓음 (단일가매매 안내 팝업의 종료일 계산용). 지난 것은 한 달만 둠."""
+    from . import kis
+    st = get_state("market_days")
+    days = {**(json.loads(st["value"]) if st else {}), **kis.market_days(today.isoformat())}
+    since = (today - timedelta(days=30)).isoformat()
+    set_state("market_days", json.dumps({d: v for d, v in days.items() if d >= since}))
+    return len(days)
+
+
 def investor_stale(code: str, today: date) -> bool:
     """투자자별 순매수 기록이 비었는지: 오늘 전 마지막 거래일(일봉 기준) 값이 없으면 True (장중이라도 바로 다시 받게)."""
     with connect() as conn:

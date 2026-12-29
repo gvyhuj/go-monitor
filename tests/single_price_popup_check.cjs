@@ -9,9 +9,14 @@ const { execFileSync } = require("node:child_process");
 const { chromium } = require("playwright");
 
 async function main() {
-  const root = await fs.mkdtemp(path.join(os.tmpdir(), "go-single-"));
-  execFileSync(process.env.PYTHON || "python3", [path.join(__dirname, "fixtures", "news_page_site.py"), root],
-    { stdio: "inherit", env: { ...process.env, GO_FIXTURE_SINGLE: "1" } });
+  const dir = await fs.mkdtemp(path.join(os.tmpdir(), "go-single-"));
+  const build = (kind) => {
+    const out = path.join(dir, kind);
+    execFileSync(process.env.PYTHON || "python3", [path.join(__dirname, "fixtures", "news_page_site.py"), out],
+      { stdio: "inherit", env: { ...process.env, GO_FIXTURE_SINGLE: kind } });
+    return out;
+  };
+  let root = build("1");
   const server = http.createServer(async (req, res) => {
     try {
       const p = decodeURIComponent(new URL(req.url, "http://x").pathname);
@@ -72,7 +77,12 @@ async function main() {
     await again.clock.setFixedTime(new Date("2026-10-29T11:00:00+09:00"));
     await again.goto(page.url());
     await pop(again).waitFor();
+    // 임시 공휴일(10/30)이 생기면 코드를 고치지 않아도 종료일·연장 종료일이 하루씩 밀림
+    root = build("holiday");
+    const late = await open("2026-11-02T10:00:00", { width: 1280, height: 800 });
+    const text = await pop(late).innerText();
+    for (const w of ["10월 29일 (목)", "11월 3일 (화)", "11월 6일 (금)까지"]) assert.ok(text.includes(w), `임시 공휴일: ${w} 없음\n${text}`);
     console.log("단기과열 안내 팝업 검증 통과: 시작일~종료일·연장·연말 휴장·접속마다 한 번");
-  } finally { await browser.close(); server.close(); await fs.rm(root, { recursive: true, force: true }); }
+  } finally { await browser.close(); server.close(); await fs.rm(dir, { recursive: true, force: true }); }
 }
 main().catch((e) => { console.error(e); process.exit(1); });
