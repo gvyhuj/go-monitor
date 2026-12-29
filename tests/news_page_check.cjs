@@ -256,6 +256,14 @@ async function main() {
       await page.keyboard.press("Escape");
       assert.equal(await pop.isVisible(), false, "Esc로 팝업 닫힘");
       assert.equal(await page.evaluate(() => location.hash), "#/pr/2003", "팝업은 기사 화면을 떠나지 않음");
+      // 공시 화면: 제목을 누르면 원문. 따로 있던 'DART에서 원문 보기' 링크는 없음 (2026-12-29)
+      await page.goto(`${base}/#/pr/d20261015000901`);
+      const discTitle = page.locator("#pr-detail .pr-title", { hasText: "단일판매ㆍ공급계약체결" });
+      await discTitle.waitFor();
+      assert.deepEqual(await discTitle.locator("a").evaluateAll((e) => e.map((x) => [x.href, x.target])),
+        [["https://dart.fss.or.kr/dsaf001/main.do?rcpNo=20261015000901", "_blank"]]);
+      assert.equal(await page.locator("#pr-detail .pr-meta a").count(), 0);
+      assert.match(await page.locator("#pr-detail .pr-meta").innerText(), /13:02 접수/);
 
       // 일별 표: 위 카드 줄 없이 고른 기간 한 줄 + 표 (기간 요약 카드·순매수 합계 줄은 뺌, 2026-12-25)
       await page.goto(`${base}/#/days`);
