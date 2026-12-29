@@ -264,6 +264,9 @@ async function main() {
         [["https://dart.fss.or.kr/dsaf001/main.do?rcpNo=20261015000901", "_blank"]]);
       assert.equal(await page.locator("#pr-detail .pr-meta a").count(), 0);
       assert.match(await page.locator("#pr-detail .pr-meta").innerText(), /13:02 접수/);
+      // 차트 버튼은 기사처럼 오른쪽 위에: 제출인·날짜 글 길이에 따라 자리가 달라지지 않게 (2026-12-29)
+      assert.equal(await page.locator(".pr-detail-actions .pr-daychart").count(), 1);
+      assert.equal(await page.locator(".pr-detail-actions #pr-close").count(), 1);
 
       // 일별 표: 위 카드 줄 없이 고른 기간 한 줄 + 표 (기간 요약 카드·순매수 합계 줄은 뺌, 2026-12-25)
       await page.goto(`${base}/#/days`);
