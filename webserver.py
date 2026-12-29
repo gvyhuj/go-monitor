@@ -739,7 +739,7 @@ def api_disclosures(_q):
                                               "url")},
                     "effect": {k: e.get(k) for k in ("reaction_day", "verdict", "verdict_cls", "measure", "off_session")},
                     "links": [x["id"] for x in links.get(r["id"], [])],
-                    **({"notice": notices[r["no"]]} if r["no"] in notices else {})})
+                    **({"notice": notices[r["no"]]} if r.get("no") in notices else {})})
     from core import dart
     from core.eventstudy import summary_critical_values
     return {"items": out, "types": {**dart.TYPES, "K": "거래소 조치"}, "source": "dart" if dart.enabled() else "naver",
