@@ -32,7 +32,7 @@ from core import causes, cloud, feed
 from core.db import DB_PATH, connect, get_state, init_db, set_state
 from core.detector import detect_symbol, load_settings
 
-FLAG_FIELDS = ["history_synced_on", "eod_done_on", "last_quote_at", "daily_synced_on", "last_trader_minute",
+FLAG_FIELDS = ["history_synced_on", "eod_done_on", "last_quote_at", "daily_synced_on", "market_days_on", "market_days_at", "last_trader_minute",
                "last_news_at", "last_discl_at", "last_related_at", "last_investor_at", "last_crosscheck_at",
                "eod_traders_on", "first_backfill_done", "last_macro_at", "last_theme_at", "eod_theme_on",
                "eod_daily_on", "overseas_on"]

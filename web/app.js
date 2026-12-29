@@ -3129,6 +3129,44 @@
       <div class="disc-pop-act">${x.url ? `<a class="btn small primary" href="${esc(x.url)}" target="_blank" rel="noopener">${src}에서 원문 보기</a>` : ""}${x.id ? `<a class="btn small" href="#/pr/${esc(x.id)}" data-pop-close>공시 화면으로</a>` : ""}<button type="button" class="btn small" data-pop-close>닫기</button></div></div>`;
     dlg.showModal();
   }
+  // 거래소가 쉬는 평일. 날마다 한투에서 받은 개장·휴장일(STATUS.market_days, 임시 공휴일 포함)이 먼저이고, 거기 없는 날짜만 이 목록으로 봄
+  const KRX_CLOSED = new Set(["2026-12-31", "2027-01-01", "2027-02-08", "2027-02-09", "2027-03-01", "2027-05-03", "2027-05-05", "2027-05-13", "2027-07-19",
+    "2027-08-16", "2027-09-14", "2027-09-15", "2027-09-16", "2027-10-04", "2027-10-11", "2027-12-27", "2027-12-31"]);
+  // 단기과열종목 지정·지정 연장 공시(장 마감 뒤 나옴) → 다음 거래일부터 3거래일. 거래정지된 날도 기간에 들어감
+  function singlePriceDays(date, n = 3) {
+    const out = [], d = new Date(`${date}T00:00:00Z`);
+    while (out.length < n) {
+      d.setUTCDate(d.getUTCDate() + 1);
+      const s = d.toISOString().slice(0, 10);
+      if (((STATUS && STATUS.market_days) || {})[s] ?? (d.getUTCDay() % 6 && !KRX_CLOSED.has(s))) out.push(s);
+    }
+    return out;
+  }
+  // 그 기간에 사이트를 열면 안내 팝업 (이 기기에서 공시마다 딱 한 번, 다시 들어와도 안 뜸)
+  async function singlePricePopup() {
+    const today = new Date(Date.now() + 9 * 3600e3).toISOString().slice(0, 10);
+    const { items } = await api("/api/disclosures");
+    for (const x of items || []) {
+      // 예고는 시작 전, 가격괴리율은 우선주 이야기, 정정은 처음 공시 날짜로 이미 셈
+      if (!/단기과열종목.*3거래일 단일가매매/.test(x.title) || /예고|가격괴리|정정/.test(x.title)) continue;
+      const days = singlePriceDays(x.date);
+      if (today < days[0] || today > days[2]) continue;
+      const key = `go_single:${x.id}`;
+      try { if (localStorage.getItem(key)) return; localStorage.setItem(key, "1"); } catch (_) { return; }
+      const dlg = document.createElement("dialog");
+      dlg.className = "disc-pop";
+      dlg.innerHTML = `<div class="disc-pop-body"><div class="disc-pop-head"><span class="lead-disc-tag">거래소 조치</span></div>
+        <h3>지금은 단일가매매 기간입니다</h3>
+        <dl><dt>기간</dt><dd><b>${dayLabel(days[0])} ~ ${dayLabel(days[2])}</b> · 3거래일</dd><dt>공시</dt><dd>${esc(x.title)}</dd></dl>
+        <p class="muted">단기과열종목으로 지정되어 30분마다 한 번씩만 체결됩니다.${/연장/.test(x.title) ? "" : ` 종료일 종가가 지정 전날 종가보다 20% 이상 높으면 한 번 연장되고, 그때는 ${dayLabel(singlePriceDays(x.date, 6)[5])}까지입니다.`}</p>
+        <div class="disc-pop-act"><button type="button" class="btn small primary" data-pop-close>확인</button>${x.url ? `<a class="btn small" href="${esc(x.url)}" target="_blank" rel="noopener">공시 원문</a>` : ""}</div></div>`;
+      dlg.addEventListener("click", (ev) => { if (ev.target === dlg || ev.target.closest("[data-pop-close]")) dlg.close(); });
+      dlg.addEventListener("close", () => dlg.remove());
+      document.body.appendChild(dlg);
+      dlg.showModal();
+      return;
+    }
+  }
   function timeForm(a) {
     if (a.manual) return "";
     const v = (a.own_ts || a.ts || "").slice(0, 16);
@@ -3836,7 +3874,7 @@
     // 처음 그리기 전에 실시간 값을 먼저 받아 둠 (정기 실행 때의 지난 값이 잠깐 보였다 바뀌지 않게). 장중이 아니거나 1.5초 안에 안 오면 그냥 그림
     // 첫 화면은 실시간 값을 기다리지 않고 바로 그림 (중계는 한투를 1초 간격으로 4번 물어 3초 넘게 걸릴 수 있음). 값이 오면 숫자만 바뀜
     const y = restoreView();
-    refreshStatus().then(() => { relayTick(); return route(); }).then(() => { if (y) window.scrollTo(0, y); });
+    refreshStatus().then(() => { relayTick(); singlePricePopup().catch(() => {}); return route(); }).then(() => { if (y) window.scrollTo(0, y); });
     setInterval(refreshStatus, STATIC ? 30000 : 10000);
     setInterval(relayTick, 15000);        // 장중에만 실제로 물음 (계정 보호: 15초 간격, 중계도 15초에 한 번까지만 한투를 부름)
     let resuming = false;

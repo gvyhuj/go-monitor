@@ -177,6 +177,7 @@ def api_status(_q):
         "engine": engine_state(s),
         "data": {"ok": not dv.startswith("error"), "message": dv[7:] if dv.startswith("error") else dv[4:],
                  "last_ok": data_ok["value"] if data_ok else None},
+        "market_days": state_json("market_days"),
         "last_bar_ts": last_bar, "first_bar_ts": first_bar, "bars_count": n_bars, "events_count": n_events,
         "collect": _collect_status(sym),
         "viewer": viewer, "share": share.status() if viewer == "local" else None,

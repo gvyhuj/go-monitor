@@ -72,6 +72,8 @@ class Collector:
         self.last_error = None
         # 원인 분석용 수집 시각
         self.daily_synced_on = None
+        self.market_days_on = None      # 휴장일을 받은 날짜
+        self.market_days_at = datetime.min
         self.last_trader_minute = None
         self.last_news_at = datetime.min
         self.last_discl_at = datetime.min
@@ -156,12 +158,18 @@ class Collector:
             self.last_news_at = self.last_discl_at = self.last_related_at = self.last_investor_at = now
             self._safe("종목토론방(최근 2주)", board.sync_board, self.code, now - timedelta(days=15), 20)
 
+        from core import kis
+        # 하루 한 번 (0시 무렵엔 한투가 자주 500이라 7시부터). 한투가 가끔 연결을 안 받아서, 못 받았으면 1시간 뒤 다시
+        if kis.enabled() and now.hour >= 7 and self.market_days_on != today and now - self.market_days_at >= timedelta(hours=1):
+            self.market_days_at = now
+            if self._safe("휴장일", feed.sync_market_days, today):
+                self.market_days_on = today
+
         if feed.is_market_window(now):
             minute = now.replace(second=0, microsecond=0)
             if minute != self.last_trader_minute:
                 self.last_trader_minute = minute
                 self._safe("거래원", feed.snapshot_traders, self.code, now)
-            from core import kis
             if kis.enabled() and self.traded_today(today) and feed.investor_est_due(self.code, now):
                 self.log.info("외국인·기관 추정: 받은 집계 %s", self._safe("외국인·기관 추정", feed.sync_investor_est, self.code, now))
             if now - self.last_news_at >= timedelta(minutes=5):
