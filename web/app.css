@@ -515,10 +515,9 @@ table.data tbody tr.day-head:hover td { background: var(--canvas); }
 .form-msg.err { color: var(--up); }
 .pr-title { font-size: 24px; font-weight: 760; letter-spacing: -.02em; margin: 0; }
 .pr-article-title { margin-bottom: 18px; }
-.pr-article-title a { color: inherit; text-decoration: none; }
-.pr-article-title a:hover, .pr-article-title a:focus-visible { color: var(--brand-blue); }
+.pr-title a { color: inherit; text-decoration: none; }
+.pr-title a:hover, .pr-title a:focus-visible { color: var(--brand-blue); }
 .pr-meta { color: var(--muted); margin: 4px 0 18px; font-size: 14px; }
-.pr-meta a { color: var(--brand-blue); white-space: nowrap; }
 .summary { font-size: 19px; font-weight: 600; line-height: 1.5; letter-spacing: -.01em; margin: 0 0 22px; max-width: 62ch; }
 
 .ladder { width: 100%; border-collapse: collapse; font-size: 14px; margin-bottom: 8px; }

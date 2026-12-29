@@ -3179,8 +3179,8 @@
         })() : "";
     const closeButton = `<button type="button" class="btn small" id="pr-close" title="이 기사 선택을 풀고, 지금 목록 기사 전체를 한 그래프로 겹쳐 봅니다">← 전체 기사 보기</button>`;
     let html = `<div class="pr-close-row"><span class="obs-eyebrow">선택한 ${noun}</span>${isDisc ? closeButton : `<div class="pr-detail-actions">${dayChartButton}${closeButton}</div>`}</div>
-      <h2 class="pr-title${isDisc ? "" : " pr-article-title"}">${!isDisc && a.url ? `<a href="${esc(a.url)}" target="_blank" rel="noopener">${esc(a.title)}</a>` : esc(a.title)}</h2>`;
-    if (isDisc) html += `<p class="pr-meta">${a.office ? `${esc(a.office)} 제출 · ` : ""}${dayLabel(a.ts)} ${a.untimed ? "접수 (시각 미상)" : `${hhmm(a.ts)} 접수`}${a.url ? ` · <a href="${esc(a.url)}" target="_blank" rel="noopener">${a.pblntf === "K" ? "KIND에서 원문 보기" : "DART에서 원문 보기"}</a>` : ""}${dayChartButton}</p>`;
+      <h2 class="pr-title${isDisc ? "" : " pr-article-title"}">${a.url ? `<a href="${esc(a.url)}" target="_blank" rel="noopener">${esc(a.title)}</a>` : esc(a.title)}</h2>`;
+    if (isDisc) html += `<p class="pr-meta">${a.office ? `${esc(a.office)} 제출 · ` : ""}${dayLabel(a.ts)} ${a.untimed ? "접수 (시각 미상)" : `${hhmm(a.ts)} 접수`}${dayChartButton}</p>`;
     if (!isDisc) html += timeForm(a);
     const leadDisc = e.disclosure ? [...discById.values()].find((x) => x.ts === e.disclosure.ts && x.title === e.disclosure.title) || e.disclosure : null;
     if (leadDisc) {

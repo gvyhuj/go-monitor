@@ -256,6 +256,14 @@ async function main() {
       await page.keyboard.press("Escape");
       assert.equal(await pop.isVisible(), false, "Esc로 팝업 닫힘");
       assert.equal(await page.evaluate(() => location.hash), "#/pr/2003", "팝업은 기사 화면을 떠나지 않음");
+      // 공시 화면: 제목을 누르면 원문. 따로 있던 'DART에서 원문 보기' 링크는 없음 (2026-12-29)
+      await page.goto(`${base}/#/pr/d20261015000901`);
+      const discTitle = page.locator("#pr-detail .pr-title", { hasText: "단일판매ㆍ공급계약체결" });
+      await discTitle.waitFor();
+      assert.deepEqual(await discTitle.locator("a").evaluateAll((e) => e.map((x) => [x.href, x.target])),
+        [["https://dart.fss.or.kr/dsaf001/main.do?rcpNo=20261015000901", "_blank"]]);
+      assert.equal(await page.locator("#pr-detail .pr-meta a").count(), 0);
+      assert.match(await page.locator("#pr-detail .pr-meta").innerText(), /13:02 접수/);
 
       // 일별 표: 위 카드 줄 없이 고른 기간 한 줄 + 표 (기간 요약 카드·순매수 합계 줄은 뺌, 2026-12-25)
       await page.goto(`${base}/#/days`);
@@ -519,7 +527,6 @@ async function main() {
       assert.match(await rel.innerText(), /그날 테마 등락[\s\S]*방위산업\/전쟁 및 테러[\s\S]*\+0\.80%[\s\S]*우주항공산업[\s\S]*−2\.40%/);
       assert.doesNotMatch(await page.locator("#drawer-body").innerText(), /사업 분야별 비교 종목|업종/);
       assert.equal(await rel.getByRole("link", { name: /우주항공산업/ }).getAttribute("href"), "https://stock.naver.com/market/stock/kr/theme/1?no=7");
-      if (process.env.SHOT_DIR) { await page.waitForTimeout(800); await page.screenshot({ path: path.join(process.env.SHOT_DIR, "day-theme-drawer.png") }); }
       await page.keyboard.press("Escape");
       // 테마 기록 전 날: WICS로 채우지 않고 '-' + '기록 전' (마우스를 올리면 이유), 눌러도 링크는 있음
       await page.locator('.rec-tabs button[data-range="1d"]').click();
