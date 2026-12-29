@@ -191,17 +191,23 @@ jobs:
           timeout 60 gh workflow run stall-timer.yml -R "$GITHUB_REPOSITORY" --ref main -f market="$market" || echo "::warning::멈춤 감시 타이머를 시작하지 못했습니다."
           sleep $wait
           # gh 호출이 응답 없이 멈추면 작업 시간 제한에 걸려 다음 실행이 안 잡힘 (2026-12-04 04:03~09:16 멈춤) → 60초에 끊음
-          # 대기 중인 실행을 못 물어보면 그냥 예약 (겹쳐도 concurrency가 대기 중 실행을 하나로 줄임)
-          # 작업이 생기지 않은 채 6분 넘게 대기한 예약은 다음 예약을 막지 않게 함. 진행 중 실행에는 기존 1시간 기준 적용.
-          others=$(timeout 60 gh run list -R "$GITHUB_REPOSITORY" --workflow monitor.yml --limit 20 --json databaseId,status,createdAt \
-            --jq "[.[] | select(.status != \"completed\" and .databaseId != ${GITHUB_RUN_ID} and (.createdAt | fromdateiso8601) > now - (if .status == \"queued\" then 360 else 3600 end))] | length") || others=0
-          if [ "$others" = "0" ]; then
-            # GitHub API가 잠깐 오류(HTTP 500 등)를 내면 다음 실행이 안 잡혀 감시가 멈춤 (2026-11-06 08:24) → 30·60·90초 뒤 다시 (최대 4번)
-            for i in 1 2 3 4; do
-              if timeout 60 gh workflow run monitor.yml -R "$GITHUB_REPOSITORY" --ref main; then echo "다음 실행을 예약했습니다 (${wait}초 대기 후)."; break; fi
-              [ "$i" = 4 ] && exit 1
-              sleep $((i * 30))
+          # 예약해도 GitHub이 작업을 만들지 않고 '대기 중'으로 굳히는 때가 있음 (2026-12-29 09:46·10:31, 8분씩 멈춤)
+          # → 작업이 있는 다른 실행이 보일 때까지 확인하며 다시 예약 (겹쳐도 concurrency가 대기 중 실행을 하나로 줄임)
+          sent=0
+          alive() {
+            # 목록을 못 물어보면 확인할 수 없으니, 이미 예약했으면 된 것으로 봄
+            ids=$(timeout 60 gh run list -R "$GITHUB_REPOSITORY" --workflow monitor.yml --limit 20 --json databaseId,status,createdAt \
+              --jq ".[] | select(.status != \"completed\" and .databaseId != ${GITHUB_RUN_ID} and (.createdAt | fromdateiso8601) > now - 3600) | .databaseId") || { [ "$sent" = 1 ]; return; }
+            for id in $ids; do
+              n=$(timeout 60 gh api "repos/$GITHUB_REPOSITORY/actions/runs/$id/jobs" --jq .total_count) || n=0
+              if [ "$n" -gt 0 ]; then return 0; fi
             done
-          else
-            echo "다른 실행이 이미 대기 중이라 예약하지 않습니다."
-          fi
+            return 1
+          }
+          # GitHub API가 잠깐 오류(HTTP 500 등)를 내면 다음 실행이 안 잡혀 감시가 멈춤 (2026-11-06 08:24) → 30·60·90초 뒤 다시 (최대 4번)
+          for wait in 30 60 90 30; do
+            if alive; then echo "다음 실행이 준비됐습니다."; exit 0; fi
+            if timeout 60 gh workflow run monitor.yml -R "$GITHUB_REPOSITORY" --ref main; then sent=1; echo "다음 실행을 예약했습니다."; fi
+            sleep $wait
+          done
+          alive
