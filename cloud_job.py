@@ -646,6 +646,14 @@ def main(argv) -> int:
         set_state("articles:reporter_retry_v7", now.isoformat(timespec="minutes"))
         annotate("notice", f"기자명 빈 기사 {n_re}건 다시 읽기 (파이낸셜뉴스 형식 추가)")
 
+    # 한 번만: 회사가 주어인 주가 기사를 받게 고친 뒤, 시황으로 버렸던 그런 기사가 다시 들어올 수 있게 함
+    if not get_state("articles:restore_noise_v1"):
+        from core import relevance
+        from core.articles import company_name
+        n_re = relevance.restore_noise(company_name())
+        set_state("articles:restore_noise_v1", now.isoformat(timespec="minutes"))
+        annotate("notice", f"시황으로 버렸던 회사 기사 {n_re}건 다시 받을 수 있게 함")
+
     # 매번: 아직 기자명을 안 읽은 기사가 있으면 한 번에 많이 읽어 바로 채움 (평소엔 수집할 때 15건씩)
     try:
         from core import reporters

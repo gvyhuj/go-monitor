@@ -2,6 +2,7 @@
 
 - 막은 매체(BLOCKED_OFFICES)는 받지도 않고, 이미 있던 기사도 지움.
 - 분류가 단순 언급·시황·특징주(NOISE_CATEGORIES)인 기사도 받지 않고, 이미 있던 기사도 지움.
+  (제목의 주어가 회사인 주가 기사는 '언론 분석'이라 받음, articles.PRICE_WORDS)
 - 이름만 언급: 제목에 회사 이름이 없고 원문 전체에 이름이 2번 이하로만 나오는 기사.
   예) 방산주 시황 기사 끝 종목 나열, 부고·인사 기사의 가족 직함('○○ (회사) 이사'),
       증권사 IPO 기사의 지난 주관 실적 나열('…(회사) IPO를 이끌었다').
@@ -54,6 +55,16 @@ def drop(conn, row: dict, reason: str) -> None:
                  (row["id"], row.get("symbol"), row.get("url"), row.get("office"), row.get("title"), reason,
                   datetime.now().isoformat(timespec="minutes")))
     conn.execute("DELETE FROM articles WHERE id=?", (row["id"],))
+
+
+def restore_noise(name: str) -> int:
+    """단순 언급·시황으로 버렸지만 지금 규칙으로는 받는 기사를 버린 목록에서 뺌 (다음 수집 때 다시 들어옴). 뺀 개수."""
+    from .articles import classify
+    with connect() as conn:
+        ids = [(r[0],) for r in conn.execute("SELECT id, title, office FROM dropped_articles WHERE reason='noise'")
+               if classify(r[1], "", name, r[2] or "")[0] not in NOISE_CATEGORIES]
+        conn.executemany("DELETE FROM dropped_articles WHERE id=?", ids)
+    return len(ids)
 
 
 def purge_blocked(symbol: str, log=None) -> int:
