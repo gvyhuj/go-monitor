@@ -1627,7 +1627,7 @@ table { background: var(--surface); }
 .single-bar { padding-top: 16px; }
 .single-bar button { display: flex; justify-content: space-between; align-items: center; gap: 12px; width: 100%; padding: 10px 16px; border: 1px solid #f0cf9a; border-radius: 12px;
   background: #fdf3e3; color: #b45309; font: inherit; font-size: 14px; font-weight: 700; text-align: left; cursor: pointer; }
-.single-bar i { font-style: normal; font-weight: 600; white-space: nowrap; margin-left: 6px; }
+.single-bar i { font-style: normal; font-weight: 600; white-space: nowrap; }
 .single-bar span:last-child { font-size: 13px; white-space: nowrap; }
 .single-bar:not([hidden]) ~ main { padding-top: 12px; }
 @media (max-width: 700px) { .single-bar button { padding: 10px 12px; font-size: 13px; } }
