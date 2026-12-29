@@ -716,7 +716,6 @@ b.cl { font-weight: 650; color: var(--ink); margin-right: 8px; }
 .modal-panel.modal-wide { width: min(860px, 100%); }
 .dm-sub { margin: -6px 0 10px; font-size: 13.5px; color: var(--ink-2); }
 .dm-chart { height: 320px; margin: 0 -6px; }
-.pr-daychart { margin-left: 8px; vertical-align: 1px; }
 .nw-mk.cur svg { stroke-width: 3; filter: drop-shadow(0 0 3px color-mix(in srgb, var(--ink) 45%, transparent)); }
 .nw-mk.cur { transform: translate(-50%, -50%) scale(1.3); z-index: 6; }
 .share-link { display: flex; gap: 8px; }
@@ -1467,7 +1466,6 @@ a.muted:hover { color: var(--brand-blue); text-decoration: underline; text-under
 .art-list.is-multi .al-rx { display: none; }
 .pr-close-row { display: flex; justify-content: space-between; align-items: center; gap: 8px; margin-bottom: 2px; }
 .pr-detail-actions { display: flex; justify-content: flex-end; flex-wrap: wrap; gap: 6px; }
-.pr-detail-actions .pr-daychart { margin-left: 0; }
 #pr-close { white-space: nowrap; }
 .rx-tabs { display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap; margin: 8px 0 6px; }
 .rx-cmp { font-size: 12px; color: var(--ink-2); background: var(--canvas); border-radius: var(--r-sm); padding: 4px 9px; }
