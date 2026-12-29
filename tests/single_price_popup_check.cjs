@@ -59,6 +59,8 @@ async function main() {
         const text = await pop(page).innerText();
         for (const w of [...want, `단기과열종목(3거래일 단일가매매) ${at.startsWith("2026-11-03") ? "지정 연장" : "지정"}`]) assert.ok(text.includes(w), `${at}: ${w} 없음\n${text}`);
       }
+      // 공시 원문 문장은 지정 공시에만 (연장 공시는 원문이 다름)
+      if (want) assert.equal((await pop(page).innerText()).includes("지정일 포함 3거래일간 30분 단위로 매매거래가 체결되는 단일가매매방식 적용"), !at.startsWith("2026-11-03"), at);
       assert.equal(await page.locator("#single-bar button").isVisible(), !!want, `${at}: 안내 줄`);
       await page.context().close();
     }

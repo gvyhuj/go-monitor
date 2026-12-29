@@ -3143,7 +3143,11 @@
     return out;
   }
   // 그 기간 동안: 어느 화면에서든 맨 위에 안내 줄, 처음 접속하면 팝업 (이 기기에서 공시마다 딱 한 번). 줄을 누르면 팝업을 다시 봄.
-  // 문구는 거래소 공시 제목 그대로 (풀어 쓰다 뜻이 달라지지 않게)
+  // 문구는 거래소 지정 공시(2026-12-28)의 글자 그대로. 고쳐 쓰지 않음. 연장 공시는 원문이 달라서 넣지 않음
+  const SINGLE_TEXT = [["시장조치 내용", ["지정일 포함 3거래일간 30분 단위로 매매거래가 체결되는 단일가매매방식 적용"]],
+    ["투자유의사항", ["종료일의 다음 매매거래일(해제일)부터 단기과열종목 지정이 해제됩니다.",
+      "단, 종료일 종가가 지정일 전일의 종가보다 20% 이상 높은 경우에는 단기과열종목 지정기간을 3거래일간 연장하여(1회에 한함) 단일가매매 계속 적용",
+      "단일가매매 기간 중 거래정지시 정지일수도 단일가매매 기간에 포함됨"]]];
   async function singlePriceNotice() {
     const today = new Date(Date.now() + 9 * 3600e3).toISOString().slice(0, 10), bar = $("#single-bar");
     const { items } = await api("/api/disclosures");
@@ -3160,6 +3164,7 @@
       dlg.innerHTML = `<div class="disc-pop-body"><div class="disc-pop-head"><span class="lead-disc-tag">거래소 조치</span></div>
         <h3>${esc(x.title)}</h3>
         <dl><dt>기간</dt><dd><b>${dayLabel(days[0])} ~ ${dayLabel(days[2])}</b></dd></dl>
+        ${/연장/.test(x.title) ? "" : SINGLE_TEXT.map(([h, ps]) => `<h4>${h}</h4>${ps.map((p) => `<p>${p}</p>`).join("")}`).join("")}
         <div class="disc-pop-act"><button type="button" class="btn small primary" data-pop-close>확인</button>${x.url ? `<a class="btn small" href="${esc(x.url)}" target="_blank" rel="noopener">공시 원문</a>` : ""}</div></div>`;
       dlg.addEventListener("click", (ev) => { if (ev.target === dlg || ev.target.closest("[data-pop-close]")) dlg.close(); });
       dlg.addEventListener("close", () => dlg.remove());

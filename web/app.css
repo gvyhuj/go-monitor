@@ -1623,7 +1623,9 @@ thead th { background: var(--tint); color: var(--ink-2); }
 table { background: var(--surface); }
 @media (prefers-color-scheme: dark) { .art-list button[aria-current="true"], .art-list button[aria-current="true"]:is(:hover, :focus-visible) { background: #1D2C48; box-shadow: inset 4px 0 0 var(--lens); } }
 
-/* 단일가매매 기간 안내 줄 */
+/* 단일가매매 기간 안내 팝업·줄 */
+#single-pop h4 { margin: 14px 0 4px; font-size: 13px; color: var(--muted); }
+#single-pop p { margin: 0 0 8px; font-size: 14px; line-height: 1.6; word-break: keep-all; }
 .single-bar { padding-top: 16px; }
 .single-bar button { display: flex; justify-content: space-between; align-items: center; gap: 12px; width: 100%; padding: 10px 16px; border: 1px solid #f0cf9a; border-radius: 12px;
   background: #fdf3e3; color: #b45309; font: inherit; font-size: 14px; font-weight: 700; text-align: left; cursor: pointer; }
