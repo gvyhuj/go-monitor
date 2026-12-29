@@ -731,13 +731,15 @@ def api_disclosures(_q):
     sym = s["symbol"]
     stamp = _data_stamp(sym)
     links = _disc_links(sym, stamp)
+    notices = state_json("single_notice") or {}
     out = []
     for r in articles.disclosure_rows(sym):
         e = _disc_effect(sym, r, stamp)
         out.append({**{k: r.get(k) for k in ("id", "no", "date", "ts", "untimed", "title", "kind", "pblntf", "filer", "rm",
                                               "url")},
                     "effect": {k: e.get(k) for k in ("reaction_day", "verdict", "verdict_cls", "measure", "off_session")},
-                    "links": [x["id"] for x in links.get(r["id"], [])]})
+                    "links": [x["id"] for x in links.get(r["id"], [])],
+                    **({"notice": notices[r["no"]]} if r["no"] in notices else {})})
     from core import dart
     from core.eventstudy import summary_critical_values
     return {"items": out, "types": {**dart.TYPES, "K": "거래소 조치"}, "source": "dart" if dart.enabled() else "naver",

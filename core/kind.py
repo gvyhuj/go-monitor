@@ -9,12 +9,13 @@ https://kind.krx.co.kr/disclosure/details.do (method=searchDetailsSub)
 from __future__ import annotations
 
 import html
+import json
 import re
 import urllib.parse
 import urllib.request
 from datetime import date, timedelta
 
-from .db import connect
+from .db import connect, get_state, set_state
 
 URL = "https://kind.krx.co.kr/disclosure/details.do"
 VIEWER = "https://kind.krx.co.kr/common/disclsviewer.do?method=search&acptno={}"
@@ -87,3 +88,54 @@ def fill_times(code: str, since: date, until: date, add_exchange: bool = False) 
                     "VALUES (?, ?, ?, ?, ?, '거래소 조치', '', ?, 'K', ?)",
                     (f"K{k['no']}", code, k["ts"][:10], k["ts"], k["title"], k["ts"], k["filer"])).rowcount
     return n
+
+
+def _page(url: str) -> str:
+    req = urllib.request.Request(url, headers={"User-Agent": "Mozilla/5.0", "Referer": f"{URL}?method=searchDetailsMain"})
+    with urllib.request.urlopen(req, timeout=15) as r:
+        raw = r.read()
+    try:
+        return raw.decode("utf-8")
+    except UnicodeDecodeError:
+        return raw.decode("cp949", errors="replace")
+
+
+def parse_notice(page: str) -> dict[str, list[str]]:
+    """공시 원문의 표를 {항목 이름: [문단]}으로 (글자는 원문 그대로)."""
+    out = {}
+    for row in re.findall(r"<tr[^>]*>(.*?)</tr>", page, re.S | re.I):
+        cells = [html.unescape(re.sub(r"<[^>]+>", "", re.sub(r"<br\s*/?>|</p>|</div>", "\n", re.sub(r"\s+", " ", c), flags=re.I)))
+                 for c in re.findall(r"<t[dh][^>]*>(.*?)</t[dh]>", row, re.S | re.I)]
+        if len(cells) == 2:
+            out[re.sub(r"\s+", " ", cells[0]).strip()] = [t for t in (re.sub(r"\s+", " ", x).strip() for x in cells[1].split("\n")) if t]
+    return out
+
+
+def notice(acptno: str) -> dict[str, list[str]]:
+    """접수번호 → 공시 원문의 표. 보기 화면에서 문서 번호, 그 문서의 주소, 원문 순서로 찾아감."""
+    base = "https://kind.krx.co.kr/common/disclsviewer.do?method="
+    doc = re.search(r"<option[^>]*value=['\"](\d+)\|", _page(viewer_url(acptno)))
+    if not doc:
+        raise ValueError("KIND 원문: 문서 번호를 찾지 못함")
+    path = re.search(r"(?:https?://kind\.krx\.co\.kr)?/external/[^'\"]+\.htm", _page(f"{base}searchContents&docNo={doc[1]}"))
+    if not path:
+        raise ValueError("KIND 원문: 주소를 찾지 못함")
+    return parse_notice(_page(urllib.parse.urljoin(URL, path[0])))
+
+
+def sync_single_notice(code: str, today: date) -> int:
+    """단기과열종목(단일가매매) 지정·연장 공시가 나오면 원문을 한 번 읽어 둠 (안내 팝업용)."""
+    with connect() as conn:
+        nos = [r[0] for r in conn.execute(
+            "SELECT no FROM disclosures WHERE symbol=? AND date>=? AND pblntf='K' AND title LIKE '%단기과열종목%3거래일 단일가매매%' "
+            "AND title NOT LIKE '%예고%' AND title NOT LIKE '%가격괴리%'", (code, (today - timedelta(days=20)).isoformat()))]
+    st = get_state("single_notice")
+    saved = json.loads(st["value"]) if st else {}
+    new = [no for no in nos if no not in saved]
+    for no in new:
+        d = notice(no[1:])
+        saved[no] = {k: d[k] for k in ("종료일", "시장조치 내용", "투자유의사항") if d.get(k)}
+        if len(saved[no]) < 2:
+            raise ValueError(f"KIND 원문: 항목이 다름 {list(d)[:12]}")
+        set_state("single_notice", json.dumps({n: saved[n] for n in nos if n in saved}, ensure_ascii=False))
+    return len(new)

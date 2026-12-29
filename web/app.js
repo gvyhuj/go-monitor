@@ -3142,29 +3142,28 @@
     }
     return out;
   }
+  // [시작일, 종료일]. 원문의 종료일과 계산이 다르면 늦은 쪽 (공시 뒤에 임시 공휴일이 생기면 계산이, 휴장일을 못 받았으면 원문이 맞음)
+  const singlePricePeriod = (x) => { const d = singlePriceDays(x.date), end = ((x.notice || {})["종료일"] || [""])[0].slice(0, 10);
+    return [d[0], /^\d{4}-\d\d-\d\d$/.test(end) && end > d[2] ? end : d[2]]; };
   // 그 기간 동안: 어느 화면에서든 맨 위에 안내 줄, 처음 접속하면 팝업 (이 기기에서 공시마다 딱 한 번). 줄을 누르면 팝업을 다시 봄.
-  // 문구는 거래소 지정 공시(2026-12-28)의 글자 그대로. 고쳐 쓰지 않음. 연장 공시는 원문이 달라서 넣지 않음
-  const SINGLE_TEXT = [["시장조치 내용", ["지정일 포함 3거래일간 30분 단위로 매매거래가 체결되는 단일가매매방식 적용"]],
-    ["투자유의사항", ["종료일의 다음 매매거래일(해제일)부터 단기과열종목 지정이 해제됩니다.",
-      "단, 종료일 종가가 지정일 전일의 종가보다 20% 이상 높은 경우에는 단기과열종목 지정기간을 3거래일간 연장하여(1회에 한함) 단일가매매 계속 적용",
-      "단일가매매 기간 중 거래정지시 정지일수도 단일가매매 기간에 포함됨"]]];
+  // 내용은 공시가 나올 때 수집이 거래소 원문에서 읽어 둔 것(x.notice)을 글자 그대로. 못 읽었으면 제목·기간·링크만
   async function singlePriceNotice() {
     const today = new Date(Date.now() + 9 * 3600e3).toISOString().slice(0, 10), bar = $("#single-bar");
     const { items } = await api("/api/disclosures");
     // 예고는 시작 전, 가격괴리율은 우선주 이야기, 정정은 처음 공시 날짜로 이미 셈
     const x = (items || []).find((r) => /단기과열종목.*3거래일 단일가매매/.test(r.title) && !/예고|가격괴리|정정/.test(r.title)
-      && singlePriceDays(r.date)[0] <= today && today <= singlePriceDays(r.date)[2]);
+      && singlePricePeriod(r)[0] <= today && today <= singlePricePeriod(r)[1]);
     bar.hidden = !x;
     if (!x) return;
-    const days = singlePriceDays(x.date), md = (d) => `${+d.slice(5, 7)}/${+d.slice(8)}`;
+    const [from, to] = singlePricePeriod(x), md = (d) => `${+d.slice(5, 7)}/${+d.slice(8)}`;
     const open = () => {
       if ($("#single-pop")) return;
       const dlg = document.createElement("dialog");
       dlg.id = "single-pop"; dlg.className = "disc-pop";
       dlg.innerHTML = `<div class="disc-pop-body"><div class="disc-pop-head"><span class="lead-disc-tag">거래소 조치</span></div>
         <h3>${esc(x.title)}</h3>
-        <dl><dt>기간</dt><dd><b>${dayLabel(days[0])} ~ ${dayLabel(days[2])}</b></dd></dl>
-        ${/연장/.test(x.title) ? "" : SINGLE_TEXT.map(([h, ps]) => `<h4>${h}</h4>${ps.map((p) => `<p>${p}</p>`).join("")}`).join("")}
+        <dl><dt>기간</dt><dd><b>${dayLabel(from)} ~ ${dayLabel(to)}</b></dd></dl>
+        ${["시장조치 내용", "투자유의사항"].filter((h) => x.notice && x.notice[h]).map((h) => `<h4>${h}</h4>${x.notice[h].map((p) => `<p>${esc(p)}</p>`).join("")}`).join("")}
         <div class="disc-pop-act"><button type="button" class="btn small primary" data-pop-close>확인</button>${x.url ? `<a class="btn small" href="${esc(x.url)}" target="_blank" rel="noopener">공시 원문</a>` : ""}</div></div>`;
       dlg.addEventListener("click", (ev) => { if (ev.target === dlg || ev.target.closest("[data-pop-close]")) dlg.close(); });
       dlg.addEventListener("close", () => dlg.remove());
@@ -3172,7 +3171,7 @@
       dlg.showModal();
     };
     const btn = $("button", bar);
-    btn.innerHTML = `<span>${esc(x.title)} <i>${md(days[0])} ~ ${md(days[2])}</i></span><span>자세히 ›</span>`;
+    btn.innerHTML = `<span>${esc(x.title)} <i>${md(from)} ~ ${md(to)}</i></span><span>자세히 ›</span>`;
     btn.onclick = open;
     const key = `go_single:${x.id}`;
     try { if (localStorage.getItem(key)) return; localStorage.setItem(key, "1"); } catch (_) { return; }
