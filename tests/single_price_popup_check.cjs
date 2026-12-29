@@ -62,7 +62,7 @@ async function main() {
       }
       await page.context().close();
     }
-    // 닫은 뒤 새로고침·메뉴 이동에는 다시 안 뜨고, 새로 접속하면 다시 뜸
+    // 한 번 본 사람에게는 새로고침해도, 다음 날 새로 접속해도 다시 안 뜸. 연장 공시는 새 안내라 한 번 더 뜸
     const page = await open("2026-10-29T10:00:00", { width: 390, height: 800 });
     if (process.env.SHOT) await page.screenshot({ path: process.env.SHOT });
     const box = await pop(page).boundingBox();
@@ -74,15 +74,20 @@ async function main() {
     await page.waitForTimeout(500);
     assert.equal(await pop(page).count(), 0, "새로고침에는 다시 안 뜸");
     const again = await page.context().newPage();
-    await again.clock.setFixedTime(new Date("2026-10-29T11:00:00+09:00"));
-    await again.goto(page.url());
-    await pop(again).waitFor();
+    for (const [at, n] of [["2026-10-30T11:00:00", 0], ["2026-11-03T09:00:00", 1], ["2026-11-04T09:00:00", 0]]) {
+      await again.clock.setFixedTime(new Date(`${at}+09:00`));
+      await again.goto("about:blank");
+      await again.goto(page.url());
+      await again.locator(".rh-p").waitFor();
+      await again.waitForTimeout(500);
+      assert.equal(await pop(again).count(), n, `다시 접속 ${at}`);
+    }
     // 임시 공휴일(10/30)이 생기면 코드를 고치지 않아도 종료일·연장 종료일이 하루씩 밀림
     root = build("holiday");
     const late = await open("2026-11-02T10:00:00", { width: 1280, height: 800 });
     const text = await pop(late).innerText();
     for (const w of ["10월 29일 (목)", "11월 3일 (화)", "11월 6일 (금)까지"]) assert.ok(text.includes(w), `임시 공휴일: ${w} 없음\n${text}`);
-    console.log("단기과열 안내 팝업 검증 통과: 시작일~종료일·연장·연말 휴장·접속마다 한 번");
+    console.log("단기과열 안내 팝업 검증 통과: 시작일~종료일·연장·연말 휴장·처음 한 번만");
   } finally { await browser.close(); server.close(); await fs.rm(dir, { recursive: true, force: true }); }
 }
 main().catch((e) => { console.error(e); process.exit(1); });

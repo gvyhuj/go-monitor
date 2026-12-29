@@ -3142,7 +3142,7 @@
     }
     return out;
   }
-  // 그 기간에 사이트를 열면 안내 팝업 (접속마다 한 번, 새로고침에는 다시 안 뜸)
+  // 그 기간에 사이트를 열면 안내 팝업 (이 기기에서 공시마다 딱 한 번, 다시 들어와도 안 뜸)
   async function singlePricePopup() {
     const today = new Date(Date.now() + 9 * 3600e3).toISOString().slice(0, 10);
     const { items } = await api("/api/disclosures");
@@ -3152,7 +3152,7 @@
       const days = singlePriceDays(x.date);
       if (today < days[0] || today > days[2]) continue;
       const key = `go_single:${x.id}`;
-      try { if (sessionStorage.getItem(key)) return; sessionStorage.setItem(key, "1"); } catch (_) {}
+      try { if (localStorage.getItem(key)) return; localStorage.setItem(key, "1"); } catch (_) { return; }
       const dlg = document.createElement("dialog");
       dlg.className = "disc-pop";
       dlg.innerHTML = `<div class="disc-pop-body"><div class="disc-pop-head"><span class="lead-disc-tag">거래소 조치</span></div>
