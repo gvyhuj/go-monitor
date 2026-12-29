@@ -17,15 +17,11 @@ jobs:
           import re
           from core import kind
           no = "20261210000894"          # 코스닥 종목의 '지정' 공시 하나
-          try:
-              d = kind.notice(no)
-              print("항목", list(d))
-              for k in ("지정일", "종료일", "시장조치 내용", "투자유의사항"): print(k, d.get(k))
-          except Exception as e:
-              print("실패", repr(e))
-              v = kind._page(kind.viewer_url(no))
-              print("보기 화면", len(v), re.findall(r"<option[^>]*>", v)[:5])
-              for doc in re.findall(r"value=['\"](\d{8,})", v)[:1]:
-                  s = kind._page("https://kind.krx.co.kr/common/disclsviewer.do?method=searchContents&docNo=" + doc)
-                  print("내용 화면", len(s), re.findall(r"[^\s'\"]*external[^\s'\"]*", s)[:3])
+          orig = kind.parse_notice
+          def show(page):
+              for row in re.findall(r"(?is)<tr[^>]*>.*?</tr>", page):
+                  if "투자유의사항" in row or "시장조치" in row: print("원본", repr(row))
+              return orig(page)
+          kind.parse_notice = show
+          print("항목", list(kind.notice(no)))
           PY
