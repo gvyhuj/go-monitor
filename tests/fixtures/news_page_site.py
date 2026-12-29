@@ -112,6 +112,10 @@ def main(out: Path) -> None:
         # 2003 기사보다 8분 먼저 접수된 같은 내용의 공시 → 기사 화면에 '선행 공시'
         conn.execute("INSERT INTO disclosures(no,symbol,date,ts,title,kind,pblntf,filer) VALUES (?,?,?,?,?,?,?,?)",
                      ("20261015000901", SYMBOL, "2026-10-15", "2026-10-15T13:02", "단일판매ㆍ공급계약체결", "공급계약", "I", "검증 종목"))
+        if os.environ.get("GO_FIXTURE_SINGLE"):       # 거래소 단기과열 안내: 예고 → 지정 → 연장, 연말 휴장이 낀 지정
+            conn.executemany("INSERT INTO disclosures(no,symbol,date,ts,title,kind,pblntf,filer) VALUES (?,?,?,?,?,'거래소 조치','K','코스닥시장본부')",
+                             [(f"K{d.replace('-', '')}000001", SYMBOL, d, f"{d}T20:00", f"단기과열종목(3거래일 단일가매매) {t}")
+                              for d, t in (("2026-10-26", "지정예고"), ("2026-10-28", "지정"), ("2026-11-02", "지정 연장"), ("2026-12-28", "지정"))])
         # 같은 주제 기사(충북TP)가 예전 기록에 따로 남은 경우 → 유사 사건에는 한 줄만
         for aid, ts in (("2005", "2026-10-16T10:00"), ("2006", "2026-10-19T10:30")):
             conn.execute("INSERT INTO articles(id,symbol,ts,office,title,url,category,mention,story,first_seen) VALUES (?,?,?,?,?,?,?,?,?,?)",
