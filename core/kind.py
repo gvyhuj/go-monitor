@@ -104,7 +104,7 @@ def parse_notice(page: str) -> dict[str, list[str]]:
     """공시 원문의 표를 {항목 이름: [문단]}으로 (글자는 원문 그대로)."""
     out = {}
     for row in re.findall(r"<tr[^>]*>(.*?)</tr>", page, re.S | re.I):
-        cells = [html.unescape(re.sub(r"<[^>]+>", "", re.sub(r"<br\s*/?>|</p>|</div>", "\n", re.sub(r"\s+", " ", c), flags=re.I)))
+        cells = [html.unescape(re.sub(r"<[^>]+>", "", re.sub(r"<br[^>]*>|</p>|</div>", "\n", re.sub(r"\s+", " ", c), flags=re.I)))
                  for c in re.findall(r"<t[dh][^>]*>(.*?)</t[dh]>", row, re.S | re.I)]
         if len(cells) == 2:
             out[re.sub(r"\s+", " ", cells[0]).strip()] = [t for t in (re.sub(r"\s+", " ", x).strip() for x in cells[1].split("\n")) if t]

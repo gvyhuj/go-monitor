@@ -70,7 +70,7 @@ NOTICE = """<html><body><table><tr><td colspan="2">다음 종목은 지정하오
 <tr><td><span>시장조치&nbsp;내용</span></td><td><span>3거래일간 30분 단위로
  단일가매매방식 적용</span></td></tr>
 <tr><td><span>종료일</span></td><td><span>2027-01-04</span></td></tr>
-<tr><td><span>투자유의사항</span></td><td><span>종료일의 다음 날 해제됩니다.<br><br>단, 20% 이상 높은 경우 연장</span></td></tr></table></body></html>"""
+<tr><td><span>투자유의사항</span></td><td><span>종료일의 다음 날 해제됩니다. <br xmlns:java="http://xml.apache.org/xalan/java"> <br xmlns:java="http://xml.apache.org/xalan/java">단, 20% 이상 높은 경우 연장</span></td></tr></table></body></html>"""
 
 
 def test_single_price_notice_is_read_once_from_the_original(tmpdb, monkeypatch):
