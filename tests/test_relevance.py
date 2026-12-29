@@ -93,7 +93,7 @@ def test_noise_category_is_never_saved_and_old_rows_are_purged(tmpdb):
         conn.execute("INSERT INTO articles(id, symbol, ts, office, title, url, category) VALUES ('m1', '000', '2026-08-19T15:23', "
                      "'이데일리', '특징주 모음', 'https://news.example.com/m1', '시황·특징주')")
     assert relevance.purge_blocked("000") == 1
-    n = articles._save("000", [_item("s1", f"[특징주] {NAME}, 상한가"), _item("s2", "오늘의 특징주 모음"),
+    n = articles._save("000", [_item("s1", f"[특징주] {NAME}·다라전자, 상한가"), _item("s2", "오늘의 특징주 모음"),
                                _item("s3", f"{NAME} 공급계약")], "naver")
     assert n == 1
     with db.connect() as conn:
@@ -178,3 +178,28 @@ def test_dropped_office_day_takes_same_story_same_day(tmpdb, monkeypatch):
     with db.connect() as conn:
         assert sorted(r[0] for r in conn.execute("SELECT id FROM articles")) == ["j2", "j4"]
     assert seen == ["사용자가 지우라고 한 기사: 중앙일보 2026-03-20 1건 · 같은 날 같은 내용 1건"]
+
+
+def test_price_article_about_the_company_is_kept(tmpdb):
+    """제목에 회사가 나온 주가 기사는 특징주·상한가류도 받고, 여러 종목 나열과 회사가 없는 시황은 계속 버림."""
+    keep = [f"{NAME}, 이달 주가 40% 급등…수출 기대감", f"{NAME} 주가, 수주 소식에 6% 상승", f"[특징주] {NAME}, 수출 기대에 급등",
+            f"다라전자에 부품 공급 계약한 {NAME}, 주가 껑충", f"{NAME} 강세"]
+    toss = [f"{NAME}·다라전자 주가 급등", f"[특징주] 다라전자·{NAME} 강세", "우주항공주 급등"]
+    for t in keep:
+        assert articles.classify(t, "", NAME)[0] == "언론 분석", t
+    for t in toss:
+        assert articles.classify(t, "", NAME)[0] == "시황·특징주", t
+    assert articles._save("000", [_item(f"k{i}", t) for i, t in enumerate(keep + toss)], "google") == len(keep)
+
+
+def test_restore_noise_lets_only_now_allowed_articles_back(tmpdb):
+    kept, tossed = _item("r1", f"{NAME}, 이달 주가 40% 급등"), _item("r2", f"[특징주] {NAME}·다라전자 급등")
+    with db.connect() as conn:
+        relevance.drop(conn, kept, "noise")
+        relevance.drop(conn, tossed, "noise")
+        relevance.drop(conn, _item("r3", f"{NAME}, 지난달 주가 급락"), "blocked")
+    assert articles._save("000", [kept], "google") == 0
+    assert relevance.restore_noise(NAME) == 1
+    assert articles._save("000", [kept, tossed], "google") == 1
+    with db.connect() as conn:
+        assert relevance.dropped_ids(conn) == {"r2", "r3"}

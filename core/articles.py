@@ -75,7 +75,9 @@ def classify(title: str, body: str, name: str | None = None, office: str = "") -
         return "단순 언급", mention
     has_company = any(w in t for w in COMPANY)
     if any(w in t for w in MARKET_STRONG) or (in_title and any(w in t for w in MARKET_WEAK) and not has_company):
-        return "시황·특징주", mention
+        # 제목에 이 회사가 나오면 회사를 다룬 기사라 받음 (사용자 요청). '회사·다른 회사'처럼 여러 종목을 나열한 제목은 시황
+        listed = re.search(rf"[·ㆍ]\s*{re.escape(name)}|{re.escape(name)}\s*[·ㆍ]", t)
+        return ("언론 분석" if in_title and not listed else "시황·특징주"), mention
     if any(w in t for w in RESEARCH) or (in_title and any(w in b[:90] for w in RESEARCH) and not has_company):
         return "리서치", mention
     if in_title:
