@@ -3133,9 +3133,9 @@
   const KRX_CLOSED = new Set(["2026-12-31", "2027-01-01", "2027-02-08", "2027-02-09", "2027-03-01", "2027-05-03", "2027-05-05", "2027-05-13", "2027-07-19",
     "2027-08-16", "2027-09-14", "2027-09-15", "2027-09-16", "2027-10-04", "2027-10-11", "2027-12-27", "2027-12-31"]);
   // 단기과열종목 지정·지정 연장 공시(장 마감 뒤 나옴) → 다음 거래일부터 3거래일. 거래정지된 날도 기간에 들어감
-  function singlePriceDays(date) {
+  function singlePriceDays(date, n = 3) {
     const out = [], d = new Date(`${date}T00:00:00Z`);
-    while (out.length < 3) {
+    while (out.length < n) {
       d.setUTCDate(d.getUTCDate() + 1);
       const s = d.toISOString().slice(0, 10);
       if (d.getUTCDay() % 6 && !KRX_CLOSED.has(s)) out.push(s);
@@ -3147,7 +3147,8 @@
     const today = new Date(Date.now() + 9 * 3600e3).toISOString().slice(0, 10);
     const { items } = await api("/api/disclosures");
     for (const x of items || []) {
-      if (!/단기과열종목\(3거래일 단일가매매\)\s*지정(?!\s*예고)/.test(x.title)) continue;
+      // 예고는 시작 전, 가격괴리율은 우선주 이야기, 정정은 처음 공시 날짜로 이미 셈
+      if (!/단기과열종목.*3거래일 단일가매매/.test(x.title) || /예고|가격괴리|정정/.test(x.title)) continue;
       const days = singlePriceDays(x.date);
       if (today < days[0] || today > days[2]) continue;
       const key = `go_single:${x.id}`;
@@ -3157,7 +3158,7 @@
       dlg.innerHTML = `<div class="disc-pop-body"><div class="disc-pop-head"><span class="lead-disc-tag">거래소 조치</span></div>
         <h3>지금은 단일가매매 기간입니다</h3>
         <dl><dt>기간</dt><dd><b>${dayLabel(days[0])} ~ ${dayLabel(days[2])}</b> · 3거래일</dd><dt>공시</dt><dd>${esc(x.title)}</dd></dl>
-        <p class="muted">단기과열종목으로 지정되어 30분마다 한 번씩만 체결됩니다.${/연장/.test(x.title) ? "" : " 종료일 종가에 따라 한 번 연장될 수 있습니다."}</p>
+        <p class="muted">단기과열종목으로 지정되어 30분마다 한 번씩만 체결됩니다.${/연장/.test(x.title) ? "" : ` 종료일 종가가 지정 전날 종가보다 20% 이상 높으면 한 번 연장되고, 그때는 ${dayLabel(singlePriceDays(x.date, 6)[5])}까지입니다.`}</p>
         <div class="disc-pop-act"><button type="button" class="btn small primary" data-pop-close>확인</button>${x.url ? `<a class="btn small" href="${esc(x.url)}" target="_blank" rel="noopener">공시 원문</a>` : ""}</div></div>`;
       dlg.addEventListener("click", (ev) => { if (ev.target === dlg || ev.target.closest("[data-pop-close]")) dlg.close(); });
       dlg.addEventListener("close", () => dlg.remove());
