@@ -31,7 +31,6 @@ CATEGORIES = ["회사 발표", "언론 분석", "리서치", "테마·수혜주"
 
 MARKET_STRONG = ("특징주", "상한가", "하한가", "핫종목", "급등", "급락", "신고가", "52주", "주가", "초고수", "상승률", "하락률",
                  "들썩", "껑충", "줄상승", "[종목NOW]", "서울데이터랩")
-PRICE_WORDS = ("주가", "급등", "급락")      # 이 말만 걸렸고 제목의 주어가 회사이면 시황 단신이 아니라 회사를 다룬 기사 (사용자 요청)
 MARKET_WEAK = ("↑", "↓", "강세", "약세", "오름세", "내림세")
 RESEARCH = ("리서치", "밸류파인더", "목표주가", "투자의견", "리포트", "보고서", "연구원", "커버리지", "기업분석")
 COMPANY = ("수주", "계약", "공급", "MOU", "협약", "체결", "선정", "참여", "참가", "개발", "출시", "양산", "인증", "실적",
@@ -75,11 +74,10 @@ def classify(title: str, body: str, name: str | None = None, office: str = "") -
     if office in NOISE_OFFICE or NOISE_TITLE.search(t):
         return "단순 언급", mention
     has_company = any(w in t for w in COMPANY)
-    if re.match(rf"\s*(\[[^\]]*\]\s*)*{re.escape(name)}(?![·ㆍ])", t) and any(w in t for w in PRICE_WORDS) \
-            and not any(w in t for w in MARKET_STRONG if w not in PRICE_WORDS):
-        return "언론 분석", mention
     if any(w in t for w in MARKET_STRONG) or (in_title and any(w in t for w in MARKET_WEAK) and not has_company):
-        return "시황·특징주", mention
+        # 제목에 이 회사가 나오면 회사를 다룬 기사라 받음 (사용자 요청). '회사·다른 회사'처럼 여러 종목을 나열한 제목은 시황
+        listed = re.search(rf"[·ㆍ]\s*{re.escape(name)}|{re.escape(name)}\s*[·ㆍ]", t)
+        return ("언론 분석" if in_title and not listed else "시황·특징주"), mention
     if any(w in t for w in RESEARCH) or (in_title and any(w in b[:90] for w in RESEARCH) and not has_company):
         return "리서치", mention
     if in_title:

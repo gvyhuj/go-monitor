@@ -93,7 +93,7 @@ def test_noise_category_is_never_saved_and_old_rows_are_purged(tmpdb):
         conn.execute("INSERT INTO articles(id, symbol, ts, office, title, url, category) VALUES ('m1', '000', '2026-08-19T15:23', "
                      "'이데일리', '특징주 모음', 'https://news.example.com/m1', '시황·특징주')")
     assert relevance.purge_blocked("000") == 1
-    n = articles._save("000", [_item("s1", f"[특징주] {NAME}, 상한가"), _item("s2", "오늘의 특징주 모음"),
+    n = articles._save("000", [_item("s1", f"[특징주] {NAME}·다라전자, 상한가"), _item("s2", "오늘의 특징주 모음"),
                                _item("s3", f"{NAME} 공급계약")], "naver")
     assert n == 1
     with db.connect() as conn:
@@ -181,10 +181,10 @@ def test_dropped_office_day_takes_same_story_same_day(tmpdb, monkeypatch):
 
 
 def test_price_article_about_the_company_is_kept(tmpdb):
-    """제목의 주어가 회사인 주가 기사는 받고, 특징주·상한가류 단신과 여러 종목 나열은 계속 버림."""
-    keep = [f"{NAME}, 이달 주가 40% 급등…수출 기대감", f"{NAME} 주가, 수주 소식에 6% 상승", f"[기획] {NAME}이 급락한 까닭"]
-    toss = [f"[특징주] {NAME}, 수출 기대에 급등", f"{NAME} 주가 상한가", f"{NAME} 주가 껑충", f"{NAME}·다라전자 주가 급등",
-            f"다라전자 급등에 {NAME} 주가도 상승", "우주항공주 급등"]
+    """제목에 회사가 나온 주가 기사는 특징주·상한가류도 받고, 여러 종목 나열과 회사가 없는 시황은 계속 버림."""
+    keep = [f"{NAME}, 이달 주가 40% 급등…수출 기대감", f"{NAME} 주가, 수주 소식에 6% 상승", f"[특징주] {NAME}, 수출 기대에 급등",
+            f"다라전자에 부품 공급 계약한 {NAME}, 주가 껑충", f"{NAME} 강세"]
+    toss = [f"{NAME}·다라전자 주가 급등", f"[특징주] 다라전자·{NAME} 강세", "우주항공주 급등"]
     for t in keep:
         assert articles.classify(t, "", NAME)[0] == "언론 분석", t
     for t in toss:
@@ -193,7 +193,7 @@ def test_price_article_about_the_company_is_kept(tmpdb):
 
 
 def test_restore_noise_lets_only_now_allowed_articles_back(tmpdb):
-    kept, tossed = _item("r1", f"{NAME}, 이달 주가 40% 급등"), _item("r2", f"[특징주] {NAME} 급등")
+    kept, tossed = _item("r1", f"{NAME}, 이달 주가 40% 급등"), _item("r2", f"[특징주] {NAME}·다라전자 급등")
     with db.connect() as conn:
         relevance.drop(conn, kept, "noise")
         relevance.drop(conn, tossed, "noise")
