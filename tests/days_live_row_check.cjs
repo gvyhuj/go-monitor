@@ -101,6 +101,10 @@ async function main() {
       await p2.locator(".days-head th", { hasText: name }).click();
       assert.ok(ordered(await col(i), 1), `${name}: 작은 값부터가 아님`);
       assert.equal(await headOf(name).getAttribute("aria-sort"), "ascending");
+      await p2.locator(".days-head th", { hasText: name }).click();      // 세 번째는 처음 순서(최신 날짜부터)로 (2026-12-29)
+      assert.deepEqual(await col(0), dates, `${name}: 세 번 눌러도 처음 순서로 안 돌아감`);
+      assert.equal(await headOf(name).getAttribute("aria-sort"), null);
+      assert.equal(await headOf("날짜").getAttribute("aria-sort"), "descending");
     }
     assert.deepEqual(await widths(), wide, "정렬 표시 때문에 칸이 움직이지 않음");
     // 내려 둔 채 고정된 제목을 누르면 정렬한 표의 처음부터 보임
@@ -111,6 +115,8 @@ async function main() {
     assert.deepEqual(await col(0), dates);
     await p2.locator(".days-head th", { hasText: "날짜" }).click();
     assert.deepEqual(await col(0), [...dates].reverse());
+    await p2.locator(".days-head th", { hasText: "날짜" }).click();
+    assert.deepEqual(await col(0), dates);
     // 폰: 제목 줄 위에서 밀어도 표가 옆으로 넘어가고, 고정된 제목을 눌러 정렬도 됨 (2026-12-28: 고정한 제목이 손가락을 가로막았음)
     const p3 = await (await browser.newContext({ viewport: { width: 390, height: 700 }, hasTouch: true, isMobile: true })).newPage(), wrong = [];
     await p3.clock.setFixedTime(new Date("2026-10-29T09:41:20+09:00"));

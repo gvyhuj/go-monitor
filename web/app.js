@@ -1059,7 +1059,7 @@
     const net = (v) => (v == null ? "-" : `<span class="${sgnCls(v)}">${v > 0 ? "+" : ""}${Math.round(v).toLocaleString("ko-KR")}</span>`);
     const netEst = (x, k) => (x[k] == null && x.investor_est?.[k] != null ? `<small class="muted">추정</small> ${net(x.investor_est[k])}` : net(x[k]));      // 장중: 확정치가 나오기 전까지 추정치
     const inRange = () => spanRows(daily, daysState);
-    // 제목 [이름, 단위, 정렬할 값]: 누르면 큰 값부터, 한 번 더 누르면 작은 값부터
+    // 제목 [이름, 단위, 정렬할 값]: 누르면 큰 값부터, 한 번 더 누르면 작은 값부터, 또 누르면 처음 순서(최신 날짜부터)
     const DAY_COLS = [["날짜", "", (x) => Date.parse(x.date)], ["고가", "", (x) => x.high], ["저가", "", (x) => x.low], ["종가", "", (x) => x.close], ["등락", "", (x) => x.change],
       ["거래량", "", (x) => x.volume], ["거래대금", "억", (x) => x.value], ["외국인", "순매수", (x) => x.foreign ?? x.investor_est?.foreign], ["기관", "순매수", (x) => x.organ ?? x.investor_est?.organ], ["개인", "순매수", (x) => x.individual],
       ["보도자료", "", (x) => prN[x.date] || 0], ["외부 기사", "", (x) => extN[x.date] || 0], ["주요 공시", "", (x) => discN[x.date] || 0]];
@@ -1134,8 +1134,9 @@
       if (st) {
         ev.preventDefault();      // 제목에 가려진 링크로 넘어가지 않게
         const i = +st.dataset.sort;
-        daysState.asc = daysState.sort === i && !daysState.asc;
-        daysState.sort = i;
+        const again = daysState.sort === i, reset = again && daysState.asc;
+        daysState.asc = again && !reset;
+        daysState.sort = reset ? 0 : i;
         draw();
         const top = wrap.getBoundingClientRect().top;
         if (top < 0) window.scrollBy(0, top);      // 내려 둔 채 눌렀으면 정렬한 표의 처음부터
