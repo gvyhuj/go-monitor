@@ -63,3 +63,35 @@ def test_untimed_disclosure_uses_same_day_only(tmpdb, monkeypatch):
     # 거래일: 그날 하루, 14시 이후 2일 누적 규칙은 쓰지 않음
     e = articles.effect("X", datetime(2025, 11, 14, 15, 30), 0, "공시", "", untimed=True)
     assert e["reaction_day"] == "2025-11-14" and not e["late"] and e["minute"] is None
+
+
+NOTICE = """<html><body><table><tr><td colspan="2">다음 종목은 지정하오니 투자에 유의하시기 바랍니다.</td></tr>
+<tr><td><span>대상종목</span></td><td><span>가나광학(KR7000000000)</span></td></tr>
+<tr><td><span>시장조치&nbsp;내용</span></td><td><span>3거래일간 30분 단위로
+ 단일가매매방식 적용</span></td></tr>
+<tr><td><span>종료일</span></td><td><span>2027-01-04</span></td></tr>
+<tr><td><span>투자유의사항</span></td><td><span>종료일의 다음 날 해제됩니다. <br xmlns:java="http://xml.apache.org/xalan/java"> <br xmlns:java="http://xml.apache.org/xalan/java">단, 20% 이상 높은 경우 연장</span></td></tr></table></body></html>"""
+
+
+def test_single_price_notice_is_read_once_from_the_original(tmpdb, monkeypatch):
+    import json
+    with db.connect() as conn:
+        for no, d, t in [("K1", "2026-12-28", "단기과열종목(3거래일 단일가매매) 지정"), ("K2", "2026-12-20", "(예고)단기과열종목 지정예고"),
+                         ("K3", "2026-10-01", "단기과열종목(3거래일 단일가매매) 지정")]:
+            conn.execute("INSERT INTO disclosures(no, symbol, date, title, pblntf) VALUES (?,'X',?,?,'K')", (no, d, t))
+    asked = []
+
+    def page(url):
+        asked.append(url)
+        if "method=search&" in url:
+            return "<select id='mainDoc'><option value=''>본문선택</option><option value='777|Y'>지정</option></select>"
+        if "docNo=777" in url:
+            return "<script>parent.setPath('','https://kind.krx.co.kr/external/2026/12/28/000001/777/70725.htm','')</script>"
+        return NOTICE
+    monkeypatch.setattr(kind, "_page", page)
+    assert kind.sync_single_notice("X", date(2026, 12, 29)) == 1
+    assert asked[-1] == "https://kind.krx.co.kr/external/2026/12/28/000001/777/70725.htm"
+    assert json.loads(db.get_state("single_notice")["value"]) == {"K1": {
+        "종료일": ["2027-01-04"], "시장조치 내용": ["3거래일간 30분 단위로 단일가매매방식 적용"],
+        "투자유의사항": ["종료일의 다음 날 해제됩니다.", "단, 20% 이상 높은 경우 연장"]}}
+    assert kind.sync_single_notice("X", date(2026, 12, 30)) == 0 and len(asked) == 3      # 읽어 둔 것은 다시 묻지 않음
