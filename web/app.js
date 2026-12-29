@@ -1200,10 +1200,13 @@
       const lv = await api("/api/intraday"), lb = (lv && lv.bars) || [], last = daily[daily.length - 1];
       if (lv && lv.date > last.date && lb.length) {
         // 현재가·등락·KOSDAQ은 첫 화면 큰 가격과 같은 값 (1분봉은 1분마다 받아 15초마다 받는 현재가보다 늦음)
-        const now = liveFor(lv.date), rq = now && now.open && STATUS.quote.relay ? STATUS.quote : {}, k = now && STATUS.kosdaq, kq = k && k.change_pct != null && k.traded_at?.slice(0, 10) === lv.date ? k.change_pct / 100 : null;
+        const now = liveFor(lv.date), k = now && STATUS.kosdaq, kq = k && k.change_pct != null && k.traded_at?.slice(0, 10) === lv.date ? k.change_pct / 100 : null;
+        // 거래량·시가·고가·저가도 현재가 자료의 누적값: 30분 단일가 매매인 날은 1분봉이 거의 다 빈 봉(거래량 0·직전 가격)이라 더해도 안 맞음.
+        // 16시부터 받은 현재가는 애프터마켓이 섞이므로 정규장 1분봉으로
+        const rq = now && !now.ext && (now.open || (STATUS.quote.fetched_at || "").slice(11, 16) < "16:00") ? STATUS.quote : {};
         const close = now ? now.price : lb[lb.length - 1].c, kc = kq != null && k.price ? k.price : lv.kosdaq && lv.kosdaq.length ? lv.kosdaq[lv.kosdaq.length - 1].c : null;
         const base = lv.prev_close || last.close, hl = now && now.ext ? [] : [close];      // 고가·저가는 정규장만: 장외 가격은 섞지 않음
-        daily.push({ date: lv.date, close, base: now && STATUS.quote.change != null ? now.price - STATUS.quote.change : base, open: lb[0].o, high: Math.max(...hl, rq.high || 0, ...lb.map((b) => b.h)), low: Math.min(...hl, rq.low || Infinity, ...lb.map((b) => b.l)),
+        daily.push({ date: lv.date, close, base: now && STATUS.quote.change != null ? now.price - STATUS.quote.change : base, open: rq.open || lb[0].o, high: Math.max(...hl, ...(rq.high ? [rq.high] : lb.map((b) => b.h))), low: Math.min(...hl, ...(rq.low ? [rq.low] : lb.map((b) => b.l))),
           volume: rq.volume || lb.reduce((s, b) => s + (b.v || 0), 0), value: now && /억$/.test(STATUS.quote.value_text) ? parseFloat(STATUS.quote.value_text) * 1e8 : null, change: now ? now.chg : base ? close / base - 1 : null,
           kosdaq: kq != null ? kq : kc && last.kosdaq_close ? kc / last.kosdaq_close - 1 : null, kosdaq_close: kc,
           foreign: null, organ: null, individual: null, foreign_ratio: null, themes: lv.themes || null, theme_info: lv.theme_info || null,

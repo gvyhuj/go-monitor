@@ -10,10 +10,10 @@ const { chromium } = require("playwright");
 
 async function main() {
   const dir = await fs.mkdtemp(path.join(os.tmpdir(), "go-days-live-"));
-  const build = (name, minutes) => {
+  const build = (name, minutes, env = {}) => {
     const out = path.join(dir, name);
     execFileSync(process.env.PYTHON || "python3", [path.join(__dirname, "fixtures", "news_page_site.py"), out],
-      { stdio: "inherit", env: { ...process.env, GO_FIXTURE_LIVE_DAY: "1", GO_FIXTURE_LIVE_MINUTES: String(minutes) } });
+      { stdio: "inherit", env: { ...process.env, GO_FIXTURE_LIVE_DAY: "1", GO_FIXTURE_LIVE_MINUTES: String(minutes), ...env } });
     return out;
   };
   const sites = [build("a", 31), build("b", 41)];      // b: 그 뒤 10분 더 쌓인 다음 판
@@ -140,6 +140,18 @@ async function main() {
     const tabs = await p3.evaluate(() => { const t = document.querySelector(".rec-top .rec-tabs"); return [t.clientWidth, t.scrollWidth]; });
     if (tabs[0] < tabs[1]) wrong.push(`기간 버튼이 잘림 ${tabs}`);
     assert.deepEqual(wrong, []);
+    // 30분 단일가 매매: 1분봉이 전부 빈 봉이어도 거래량·고가·저가는 현재가 자료의 값 (2026-12-29: 거래량 0, 고가는 전날 종가로 나옴)
+    for (const [name, t] of [["open", "09:41:20"], ["close", "15:41:00"]]) {      // 장중, 그리고 장 마감 뒤 일봉이 쌓이기 전
+      root = build(name, 41, { GO_FIXTURE_LIVE_CALL: name });
+      const p4 = await browser.newPage();
+      await p4.clock.setFixedTime(new Date(`2026-10-29T${t}+09:00`));
+      await p4.goto(`http://127.0.0.1:${server.address().port}/#/days`);
+      await p4.getByPlaceholder("비밀번호", { exact: true }).fill("public-site-password");
+      await p4.getByRole("button", { name: "들어가기", exact: true }).click();
+      await p4.locator("#days-body tr").first().waitFor();
+      const c = await p4.locator("#days-body tr").first().locator("td").allInnerTexts();
+      assert.deepEqual([c[1], c[2], c[3], c[5], c[6]], ["10,150", "9,900", "10,000", "121,575", "17.7"], name);
+    }
     console.log("일별 표 장중 오늘 줄 검증 통과: 바로 열어도 보임 · 열어 둔 동안 저절로 새 값 · 제목 줄 고정 · 제목 눌러 정렬");
   } finally { await browser.close(); server.close(); await fs.rm(dir, { recursive: true, force: true }); }
 }

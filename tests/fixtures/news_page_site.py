@@ -80,8 +80,8 @@ def main(out: Path) -> None:
             for m in range(int(os.environ.get("GO_FIXTURE_LIVE_MINUTES", "31"))):
                 stamp = (datetime(2026, 10, 29, 9, 0) + timedelta(minutes=m)).isoformat(timespec="minutes")
                 for symbol, value in ((SYMBOL, price * (1 + 0.001 * m)), (yahoo.INDEX, index)):
-                    conn.execute("INSERT INTO minute_bars(symbol,ts,open,high,low,close,volume,source) VALUES(?,?,?,?,?,?,2,'kis')",
-                                 (symbol, stamp, value, value, value, value))
+                    conn.execute("INSERT INTO minute_bars(symbol,ts,open,high,low,close,volume,source) VALUES(?,?,?,?,?,?,?,'kis')",
+                                 (symbol, stamp, value, value, value, value, 0 if os.environ.get("GO_FIXTURE_LIVE_CALL") else 2))
         for aid, ts, office, title, category, _ in ARTICLES:
             conn.execute("INSERT INTO articles(id,symbol,ts,office,title,url,category,mention,story,first_seen) "
                          "VALUES (?,?,?,?,?,?,?,?,?,?)",
@@ -137,6 +137,11 @@ def main(out: Path) -> None:
     db.set_state(f"after_days:{SYMBOL}", json.dumps({"2026-10-27": {"price": 12345, "volume": 5}}))
     # 실시간 중계 (주소·들어가는 값은 암호화된 상태 자료에만)
     db.set_state(f"investor_est:{SYMBOL}", json.dumps({"date": "2026-10-29", "slot": 3, "foreign": 8000, "organ": -1200}))
+    if os.environ.get("GO_FIXTURE_LIVE_CALL"):       # 30분 단일가 매매: 1분봉은 전부 빈 봉(거래량 0), 정확한 값은 현재가에만
+        end = os.environ["GO_FIXTURE_LIVE_CALL"] == "close"
+        db.set_state(f"quote:{SYMBOL}", json.dumps({"price": 10000, "change": -200, "change_pct": -1.96, "open": 10100, "high": 10150, "low": 9900,
+                     "volume": 121575, "value_text": "17.70억", "market_status": "CLOSE" if end else "OPEN",
+                     "traded_at": f"2026-10-29T{'15:30' if end else '09:41'}:00", "fetched_at": f"2026-10-29T{'15:40' if end else '09:41'}:05"}))
     db.set_state("relay:info", json.dumps({"url": "https://go-relay.test.workers.dev", "auth": "RELAY-AUTH", "ns": "ns", "fp": "x"}))
     items = sitebuild.refresh_items(datetime(2026, 10, 28, 18, 0))
     sitebuild.build(out, PASSWORD, SALT, items)
