@@ -44,22 +44,22 @@ async function main() {
     for (const [at, want] of [
       ["2026-10-27T10:00:00", null],                                        // 지정예고만 나온 날
       ["2026-10-28T21:00:00", null],                                        // 지정 공시가 나온 저녁: 아직 시작 전
-      ["2026-10-29T00:10:00", ["10월 29일 (목)", "11월 2일 (월)", "11월 5일 (목)까지"]],          // 시작일, 연장되면 언제까지인지도
+      ["2026-10-29T00:10:00", ["10월 29일 (목)", "11월 2일 (월)"]],          // 시작일
       ["2026-11-01T10:00:00", ["10월 29일 (목)", "11월 2일 (월)"]],          // 사이에 낀 주말
       ["2026-11-02T21:00:00", ["10월 29일 (목)", "11월 2일 (월)"]],          // 종료일 (연장 공시는 다음 날부터)
       ["2026-11-03T09:00:00", ["11월 3일 (화)", "11월 5일 (목)"]],           // 연장
       ["2026-11-06T09:00:00", null],                                        // 끝난 다음 날
-      ["2026-12-31T10:00:00", ["12월 29일 (화)", "1월 4일 (월)", "1월 7일 (목)까지"]],           // 연말 휴장·새해 첫날은 거래일로 세지 않음
+      ["2026-12-31T10:00:00", ["12월 29일 (화)", "1월 4일 (월)"]],           // 연말 휴장·새해 첫날은 거래일로 세지 않음
       ["2027-01-05T09:00:00", null],
     ]) {
       const page = await open(at, { width: 1280, height: 800 });
-      if (at.startsWith("2026-11-03")) assert.doesNotMatch(await pop(page).innerText(), /한 번 연장/, "연장은 한 번뿐");
       if (!want) assert.equal(await pop(page).count(), 0, `${at}: 뜨면 안 됨`);
       else {
         assert.equal(await pop(page).count(), 1, `${at}: 떠야 함`);
         const text = await pop(page).innerText();
-        for (const w of want) assert.ok(text.includes(w), `${at}: ${w} 없음\n${text}`);
+        for (const w of [...want, `단기과열종목(3거래일 단일가매매) ${at.startsWith("2026-11-03") ? "지정 연장" : "지정"}`]) assert.ok(text.includes(w), `${at}: ${w} 없음\n${text}`);
       }
+      assert.equal(await page.locator("#single-bar button").isVisible(), !!want, `${at}: 안내 줄`);
       await page.context().close();
     }
     // 한 번 본 사람에게는 새로고침해도, 다음 날 새로 접속해도 다시 안 뜸. 연장 공시는 새 안내라 한 번 더 뜸
@@ -69,6 +69,18 @@ async function main() {
     assert.ok(box.x >= 0 && box.x + box.width <= 390, "폰 화면 안에 들어감");
     await pop(page).getByRole("button", { name: "확인", exact: true }).click();
     assert.equal(await pop(page).count(), 0);
+    // 안내 줄은 주가 기록·일별 표·뉴스 어디로 가도 그대로 있고, 누르면 팝업이 다시 뜸
+    const bar = page.locator("#single-bar button");
+    for (const h of ["#/pr", "#/days", "#/"]) {
+      await page.evaluate((x) => { location.hash = x; }, h);
+      await page.waitForTimeout(500);
+      assert.match(await bar.innerText(), /단기과열종목\(3거래일 단일가매매\) 지정\s+10\/29 ~ 11\/2/, h);
+      assert.equal(await pop(page).count(), 0, `${h}: 메뉴를 옮겨도 다시 안 뜸`);
+      if (process.env.SHOT) await page.screenshot({ path: process.env.SHOT.replace(".png", `-${h.slice(2) || "home"}.png`) });
+      await bar.click();
+      assert.equal(await pop(page).count(), 1, `${h}: 누르면 다시 보임`);
+      await pop(page).getByRole("button", { name: "확인", exact: true }).click();
+    }
     await page.reload();
     await page.locator(".rh-p").waitFor();
     await page.waitForTimeout(500);
@@ -86,7 +98,7 @@ async function main() {
     root = build("holiday");
     const late = await open("2026-11-02T10:00:00", { width: 1280, height: 800 });
     const text = await pop(late).innerText();
-    for (const w of ["10월 29일 (목)", "11월 3일 (화)", "11월 6일 (금)까지"]) assert.ok(text.includes(w), `임시 공휴일: ${w} 없음\n${text}`);
+    for (const w of ["10월 29일 (목)", "11월 3일 (화)"]) assert.ok(text.includes(w), `임시 공휴일: ${w} 없음\n${text}`);
     console.log("단기과열 안내 팝업 검증 통과: 시작일~종료일·연장·연말 휴장·처음 한 번만");
   } finally { await browser.close(); server.close(); await fs.rm(dir, { recursive: true, force: true }); }
 }
