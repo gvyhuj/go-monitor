@@ -57,5 +57,5 @@
 
 ## 참고
 
-- git 작성자 정보가 이 PC에 설정돼 있지 않습니다. 커밋할 때는 `git -c user.name="gvyhuj" -c user.email="csforkj@gmail.com" commit …`을 쓰세요.
+- git 작성자 정보가 이 PC에 설정돼 있지 않습니다. 커밋할 때는 `git -c user.name="gvyhuj" -c user.email="<GitHub 가림 주소>" commit …`을 쓰세요.
 - 커밋과 push는 묻지 않고 진행해도 됩니다(사용자 설정).
